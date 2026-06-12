@@ -4,11 +4,13 @@ namespace App\Imports\Teacher;
 
 use App\Models\ExamCode;
 use App\Models\ExamStudent;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
 {
@@ -34,11 +36,13 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                 $this->getFirstValue($rowArray, [
                     'mssv',
                     'ma_sv',
+                    'masv',
                     'ma_sinh_vien',
                     'ma_so_sinh_vien',
+                    'ma_so_sv',
                     'student_code',
                     'student_id',
-                    'masv',
+                    'id_sinh_vien',
                 ])
             );
 
@@ -48,28 +52,33 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                 continue;
             }
 
-            $studentName = $this->normalizeText(
-                $this->getFirstValue($rowArray, [
-                    'ho_ten',
-                    'ho_va_ten',
-                    'ten_sinh_vien',
-                    'student_name',
-                    'name',
-                    'ten',
-                ])
-            );
+            $studentName = $this->normalizeStudentName($rowArray);
 
             if ($studentName === '') {
-                $this->warnings[] = "Dòng {$rowNumber}: MSSV {$studentCode} chưa có họ tên.";
+                $this->warnings[] = "Dòng {$rowNumber}: MSSV {$studentCode} chưa đọc được họ tên.";
             }
+
+            $dateOfBirth = $this->normalizeDateOfBirth(
+                $this->getFirstValue($rowArray, [
+                    'ngay_sinh',
+                    'ngaysinh',
+                    'date_of_birth',
+                    'birth_date',
+                    'dob',
+                    'ngay_thang_nam_sinh',
+                ])
+            );
 
             $classGroup = $this->normalizeText(
                 $this->getFirstValue($rowArray, [
                     'lop',
                     'lop_hoc',
+                    'ma_lop',
                     'class',
                     'class_group',
                     'nhom_lop',
+                    'lop_sinh_hoat',
+                    'lop_hoc_phan',
                 ])
             );
 
@@ -77,9 +86,10 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                 $this->getFirstValue($rowArray, [
                     'stt',
                     'so_thu_tu',
-                    'số_thứ_tự',
+                    'so_tt',
                     'sheet_number',
                     'so_bao_danh',
+                    'sbd',
                 ])
             );
 
@@ -87,8 +97,10 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                 $this->getFirstValue($rowArray, [
                     'ma_de',
                     'ma_de_thi',
+                    'made',
                     'exam_code',
                     'code',
+                    'de',
                 ])
             );
 
@@ -109,6 +121,7 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                 [
                     'exam_id' => $this->examCode->exam_id,
                     'student_name' => $studentName !== '' ? $studentName : null,
+                    'date_of_birth' => $dateOfBirth,
                     'class_group' => $classGroup !== '' ? $classGroup : null,
                     'sheet_number' => $sheetNumber !== '' ? $sheetNumber : null,
                     'sort_order' => is_numeric($sheetNumber) ? (int) $sheetNumber : ($rowIndex + 1),
@@ -127,6 +140,55 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                 $this->importedCount++;
             }
         }
+    }
+
+    private function normalizeStudentName(array $row): string
+    {
+        $fullName = $this->normalizeText(
+            $this->getFirstValue($row, [
+                'ho_ten',
+                'hoten',
+                'ho_va_ten',
+                'ho_ten_sinh_vien',
+                'ten_sinh_vien',
+                'student_name',
+                'full_name',
+                'name',
+            ])
+        );
+
+        if ($fullName !== '') {
+            return $this->cleanName($fullName);
+        }
+
+        $lastNamePart = $this->normalizeText(
+            $this->getFirstValue($row, [
+                'ho',
+                'ho_lot',
+                'ho_dem',
+                'ho_va_ten_dem',
+                'last_name',
+                'surname',
+            ])
+        );
+
+        $firstNamePart = $this->normalizeText(
+            $this->getFirstValue($row, [
+                'ten',
+                'ten_sv',
+                'first_name',
+                'given_name',
+            ])
+        );
+
+        return $this->cleanName(trim($lastNamePart . ' ' . $firstNamePart));
+    }
+
+    private function cleanName(string $value): string
+    {
+        $value = preg_replace('/\s+/', ' ', trim($value));
+
+        return $value ?: '';
     }
 
     private function getFirstValue(array $row, array $keys): mixed
@@ -173,6 +235,58 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
         }
 
         return strtoupper($value);
+    }
+
+    private function normalizeDateOfBirth(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->format('Y-m-d');
+        }
+
+        if (is_numeric($value)) {
+            try {
+                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $value))->format('Y-m-d');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $value = trim((string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        $formats = [
+            'd/m/Y',
+            'd-m-Y',
+            'd.m.Y',
+            'Y-m-d',
+            'Y/m/d',
+            'm/d/Y',
+        ];
+
+        foreach ($formats as $format) {
+            try {
+                $date = Carbon::createFromFormat($format, $value);
+
+                if ($date) {
+                    return $date->format('Y-m-d');
+                }
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+
+        try {
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function normalizeText(mixed $value): string

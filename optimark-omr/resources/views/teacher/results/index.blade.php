@@ -100,7 +100,7 @@
 
         <section class="app-card overflow-hidden ui-reveal">
             <div class="px-4 py-4">
-                <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                     <div class="min-w-0">
                         <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span
@@ -126,24 +126,82 @@
                             Kết quả chấm bài
                         </h1>
 
-                        <p class="mt-1 max-w-[820px] text-[11px] leading-5 text-slate-500 dark:text-slate-400">
+                        <p class="mt-1 max-w-[760px] text-[11px] leading-5 text-slate-500 dark:text-slate-400">
                             Tổng hợp điểm sau khi AI chấm bài và giảng viên hiệu chỉnh. Nên kiểm tra các bài có cảnh báo
                             trước khi xuất bảng điểm chính thức.
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap gap-2">
-                        <a href="{{ route('teacher.grading.index') }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                            <span class="material-symbols-outlined text-[15px]">fact_check</span>
-                            Chấm bài
-                        </a>
+                    <div class="flex shrink-0 flex-col items-start gap-2 xl:items-end">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('teacher.grading.index') }}"
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                <span class="material-symbols-outlined text-[15px]">fact_check</span>
+                                Chấm bài
+                            </a>
 
-                        <a href="{{ route('teacher.results.export', request()->query()) }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-800">
-                            <span class="material-symbols-outlined text-[15px]">download</span>
-                            Xuất Excel
-                        </a>
+                            <a href="{{ route('teacher.results.export', request()->query()) }}"
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                                <span class="material-symbols-outlined text-[15px]">download</span>
+                                Xuất bài đã chấm
+                            </a>
+                        </div>
+
+                        @if ($selectedCompleteExamCode)
+                            <div
+                                class="flex max-w-full flex-wrap items-center justify-end gap-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-2 dark:border-emerald-900 dark:bg-emerald-950/40">
+                                <span
+                                    class="inline-flex h-7 items-center gap-1 rounded-[2px] bg-white px-2 text-[10px] font-bold text-emerald-700 dark:bg-slate-900 dark:text-emerald-300">
+                                    <span class="material-symbols-outlined text-[13px]">description</span>
+                                    {{ $selectedCompleteExamCode->exam->subject_code ?? 'Kỳ thi' }}
+                                </span>
+
+                                <span
+                                    class="inline-flex h-7 items-center rounded-[2px] bg-white px-2 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                    Mã đề {{ $selectedCompleteExamCode->code }}
+                                </span>
+
+                                <form method="GET" action="{{ route('teacher.results.export') }}"
+                                    class="flex flex-wrap items-center gap-2">
+                                    @foreach (request()->except(['format', 'include_extra', 'exam_code_id']) as $key => $value)
+                                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                                    @endforeach
+
+                                    <input type="hidden" name="exam_code_id" value="{{ $selectedCompleteExamCode->id }}">
+
+                                    <label
+                                        class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-amber-200 bg-amber-50 px-2 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                        <input type="checkbox" name="include_extra" value="1"
+                                            class="h-3.5 w-3.5 rounded-[2px] border-amber-300 text-amber-600 focus:ring-amber-500">
+                                        Kèm bài ngoài DS
+                                    </label>
+
+                                    <button type="submit" name="format" value="score_sheet"
+                                        class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-2 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
+                                        <span class="material-symbols-outlined text-[13px]">download</span>
+                                        Xuất phiếu ghi điểm
+                                    </button>
+
+                                    <button type="submit" name="format" value="score_sheet_pdf"
+                                        class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-2 text-[10px] font-semibold text-white transition hover:bg-red-800">
+                                        <span class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+                                        Xuất PDF
+                                    </button>
+
+                                    <button type="submit" name="format" value="table"
+                                        class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-2 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                                        <span class="material-symbols-outlined text-[13px]">table</span>
+                                        Xuất bảng
+                                    </button>
+                                </form>
+                            </div>
+                        @else
+                            <div
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-amber-200 bg-amber-50 px-3 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                <span class="material-symbols-outlined text-[14px]">info</span>
+                                Chọn mã đề để xuất DS hoàn chỉnh
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -677,13 +735,14 @@
                                     <col class="w-[5%]">
                                     <col class="w-[12%]">
                                     <col class="w-[14%]">
-                                    <col class="w-[9%]">
+                                    <col class="w-[10%]">
+                                    <col class="w-[8%]">
                                     <col class="w-[7%]">
                                     <col class="w-[7%]">
                                     <col class="w-[8%]">
                                     <col class="w-[10%]">
-                                    <col class="w-[20%]">
-                                    <col class="w-[8%]">
+                                    <col class="w-[13%]">
+                                    <col class="w-[6%]">
                                 </colgroup>
 
                                 <thead
@@ -692,6 +751,7 @@
                                         <th class="px-2 py-2">STT</th>
                                         <th class="px-2 py-2">MSSV</th>
                                         <th class="px-2 py-2">Họ tên</th>
+                                        <th class="px-2 py-2">Ngày sinh</th>
                                         <th class="px-2 py-2">Lớp</th>
                                         <th class="px-2 py-2">Mã đề</th>
                                         <th class="px-2 py-2">Điểm</th>
@@ -748,6 +808,13 @@
                                                 <div class="truncate"
                                                     title="{{ $student->student_name ?: 'Chưa có tên' }}">
                                                     {{ $student->student_name ?: '--' }}
+                                                </div>
+                                            </td>
+
+                                            <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                <div class="truncate"
+                                                    title="{{ optional($student->date_of_birth)->format('d/m/Y') ?: '--' }}">
+                                                    {{ optional($student->date_of_birth)->format('d/m/Y') ?: '--' }}
                                                 </div>
                                             </td>
 
@@ -831,7 +898,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="10" class="px-3 py-8 text-center text-slate-500">
+                                            <td colspan="11" class="px-3 py-8 text-center text-slate-500">
                                                 Chưa có sinh viên nào trong danh sách import của mã đề này.
                                             </td>
                                         </tr>
@@ -891,6 +958,10 @@
                                 <div class="mt-3 flex flex-wrap gap-2 text-[10px] font-bold">
                                     <span class="rounded-[2px] bg-slate-100 px-2 py-1 font-mono dark:bg-slate-800">
                                         STT {{ $student->sheet_number ?: '--' }}
+                                    </span>
+
+                                    <span class="rounded-[2px] bg-slate-100 px-2 py-1 font-mono dark:bg-slate-800">
+                                        {{ optional($student->date_of_birth)->format('d/m/Y') ?: 'Chưa có ngày sinh' }}
                                     </span>
 
                                     <span class="rounded-[2px] bg-slate-100 px-2 py-1 font-mono dark:bg-slate-800">

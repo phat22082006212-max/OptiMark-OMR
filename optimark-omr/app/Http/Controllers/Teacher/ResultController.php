@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Teacher;
 
+
+use Barryvdh\DomPDF\Facade\Pdf;
+use App\Exports\Teacher\ScoreSheetExport;
+use App\Exports\Teacher\CompleteResultsExport;
 use App\Exports\Teacher\ResultsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\ImportExamStudentsRequest;
@@ -98,6 +102,55 @@ class ResultController extends Controller
     {
         $teacherId = $request->user()->id;
 
+        if ($request->filled('exam_code_id')) {
+            $completeData = $this->buildCompleteResults(
+                teacherId: $teacherId,
+                request: $request
+            );
+
+            $hasImportedStudentList = ($completeData['summary']['total_students'] ?? 0) > 0;
+
+            if ($completeData['exam_code'] && $hasImportedStudentList) {
+                $examCode = $completeData['exam_code'];
+                $format = $request->input('format', 'score_sheet');
+                $includeExtra = $request->boolean('include_extra');
+
+                if (!$includeExtra) {
+                    $completeData['extra_submissions'] = collect();
+                    $completeData['summary']['extra'] = 0;
+                }
+
+                if ($format === 'table') {
+                    $filename = 'bang-diem-hoan-chinh-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.xlsx';
+
+                    return Excel::download(
+                        new CompleteResultsExport($completeData),
+                        $filename
+                    );
+                }
+
+                if ($format === 'score_sheet_pdf') {
+                    $filename = 'phieu-ghi-diem-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.pdf';
+
+                    $pdf = Pdf::loadView('teacher.results.pdf.score-sheet', [
+                        'rows' => $completeData['rows'],
+                        'extraSubmissions' => $completeData['extra_submissions'],
+                        'examCode' => $examCode,
+                        'includeExtra' => $includeExtra,
+                    ])->setPaper('a4', 'portrait');
+
+                    return $pdf->download($filename);
+                }
+
+                $filename = 'phieu-ghi-diem-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.xlsx';
+
+                return Excel::download(
+                    new ScoreSheetExport($completeData),
+                    $filename
+                );
+            }
+        }
+
         $resultsQuery = $this->baseResultsQuery($teacherId);
         $this->applyFilters($resultsQuery, $request);
 
@@ -105,7 +158,7 @@ class ResultController extends Controller
             return back()->with('error', 'Không có dữ liệu phù hợp để xuất Excel.');
         }
 
-        $filename = 'bang-diem-optimark-' . now()->format('Ymd-His') . '.xlsx';
+        $filename = 'bang-diem-bai-cham-optimark-' . now()->format('Ymd-His') . '.xlsx';
 
         return Excel::download(
             new ResultsExport($resultsQuery),

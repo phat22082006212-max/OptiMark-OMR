@@ -12,6 +12,7 @@ class ExamStudent extends Model
         'exam_code_id',
         'student_code',
         'student_name',
+        'date_of_birth',
         'class_group',
         'sheet_number',
         'sort_order',
@@ -21,6 +22,7 @@ class ExamStudent extends Model
     ];
 
     protected $casts = [
+        'date_of_birth' => 'date',
         'imported_at' => 'datetime',
         'extra_data' => 'array',
     ];

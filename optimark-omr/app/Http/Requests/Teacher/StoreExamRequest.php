@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Teacher;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreExamRequest extends FormRequest
 {
@@ -36,6 +35,7 @@ class StoreExamRequest extends FormRequest
                 'max:100',
             ],
 
+            // Field cũ đang dùng trên form
             'credits' => [
                 'required',
                 'integer',
@@ -49,6 +49,7 @@ class StoreExamRequest extends FormRequest
                 'max:50',
             ],
 
+            // Field cũ đang dùng trên form
             'school_year' => [
                 'required',
                 'string',
@@ -67,6 +68,7 @@ class StoreExamRequest extends FormRequest
                 'max:50',
             ],
 
+            // Field cũ đang dùng trên form
             'room' => [
                 'nullable',
                 'string',
@@ -85,6 +87,40 @@ class StoreExamRequest extends FormRequest
                 'numeric',
                 'min:1',
                 'max:100',
+            ],
+
+            // Field mới dùng cho phiếu ghi điểm/export
+            'academic_year' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^[0-9]{4}\s*-\s*[0-9]{4}$/',
+            ],
+
+            'credit_count' => [
+                'nullable',
+                'integer',
+                'min:1',
+                'max:10',
+            ],
+
+            'exam_room' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
+            'process_percent' => [
+                'nullable',
+                'integer',
+                'min:0',
+                'max:100',
+            ],
+
+            'lecturer_name' => [
+                'nullable',
+                'string',
+                'max:150',
             ],
         ];
     }
@@ -129,19 +165,55 @@ class StoreExamRequest extends FormRequest
             'score_scale.numeric' => 'Thang điểm phải là số.',
             'score_scale.min' => 'Thang điểm tối thiểu là 1.',
             'score_scale.max' => 'Thang điểm tối đa là 100.',
+
+            'academic_year.regex' => 'Năm học trên phiếu ghi điểm phải có dạng 2025 - 2026.',
+            'credit_count.integer' => 'Số tín chỉ trên phiếu ghi điểm phải là số nguyên.',
+            'credit_count.min' => 'Số tín chỉ trên phiếu ghi điểm tối thiểu là 1.',
+            'credit_count.max' => 'Số tín chỉ trên phiếu ghi điểm tối đa là 10.',
+            'exam_room.max' => 'Phòng thi trên phiếu ghi điểm không được vượt quá 100 ký tự.',
+            'process_percent.integer' => '%KT phải là số nguyên.',
+            'process_percent.min' => '%KT tối thiểu là 0.',
+            'process_percent.max' => '%KT tối đa là 100.',
+            'lecturer_name.max' => 'Tên CBGD không được vượt quá 150 ký tự.',
         ];
     }
 
     protected function prepareForValidation(): void
     {
+        $schoolYear = preg_replace('/\s+/', ' ', trim((string) $this->school_year));
+        $academicYear = preg_replace('/\s*-\s*/', '-', $schoolYear);
+
+        $room = $this->room !== null ? trim((string) $this->room) : null;
+
         $this->merge([
             'subject_name' => trim((string) $this->subject_name),
             'subject_code' => strtoupper(trim((string) $this->subject_code)),
             'class_group' => $this->class_group !== null ? trim((string) $this->class_group) : null,
             'semester' => trim((string) $this->semester),
-            'school_year' => preg_replace('/\s+/', ' ', trim((string) $this->school_year)),
+            'school_year' => $schoolYear,
             'exam_shift' => $this->exam_shift !== null ? trim((string) $this->exam_shift) : null,
-            'room' => $this->room !== null ? trim((string) $this->room) : null,
+            'room' => $room,
+
+            // Đồng bộ field mới cho xuất phiếu ghi điểm.
+            'academic_year' => $this->filled('academic_year')
+                ? preg_replace('/\s*-\s*/', '-', trim((string) $this->academic_year))
+                : $academicYear,
+
+            'credit_count' => $this->filled('credit_count')
+                ? $this->credit_count
+                : $this->credits,
+
+            'exam_room' => $this->filled('exam_room')
+                ? trim((string) $this->exam_room)
+                : $room,
+
+            'process_percent' => $this->filled('process_percent')
+                ? $this->process_percent
+                : null,
+
+            'lecturer_name' => $this->filled('lecturer_name')
+                ? trim((string) $this->lecturer_name)
+                : null,
         ]);
     }
 }

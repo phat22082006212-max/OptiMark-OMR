@@ -149,7 +149,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-5">
                         <div>
                             <label for="exam_date"
                                 class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -186,6 +186,34 @@
                                 class="app-input @error('room') border-red-400 dark:border-red-600 @enderror"
                                 placeholder="VD: A101">
                             @error('room')
+                                <p class="mt-1 text-[10px] font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="process_percent"
+                                class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                %KT
+                            </label>
+                            <input id="process_percent" name="process_percent" type="number" min="0"
+                                max="100" value="{{ old('process_percent', $exam->process_percent) }}"
+                                class="app-input @error('process_percent') border-red-400 dark:border-red-600 @enderror"
+                                placeholder="VD: 40">
+                            @error('process_percent')
+                                <p class="mt-1 text-[10px] font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="lecturer_name"
+                                class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                CBGD
+                            </label>
+                            <input id="lecturer_name" name="lecturer_name" type="text"
+                                value="{{ old('lecturer_name', $exam->lecturer_name) }}"
+                                class="app-input @error('lecturer_name') border-red-400 dark:border-red-600 @enderror"
+                                placeholder="VD: Nguyễn Văn A">
+                            @error('lecturer_name')
                                 <p class="mt-1 text-[10px] font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
                             @enderror
                         </div>

@@ -31,6 +31,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
             'STT',
             'MSSV',
             'Họ tên',
+            'Ngày sinh',
             'Lớp',
             'Mã đề danh sách',
             'Mã đề AI đọc',
@@ -61,6 +62,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
                 $student->sheet_number ?: $orderNumber,
                 (string) $student->student_code,
                 (string) ($student->student_name ?: ''),
+                optional($student->date_of_birth)->format('d/m/Y') ?: '',
                 (string) ($student->class_group ?: ''),
                 (string) optional($this->examCode)->code,
                 $submission ? (string) ($submission->detected_exam_code ?: '') : '',
@@ -81,28 +83,11 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
         }
 
         if ($this->extraSubmissions->count() > 0) {
-            $data[] = [
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-            ];
+            $data[] = $this->emptyRow();
 
             $data[] = [
                 'BÀI NGOÀI DANH SÁCH',
+                '',
                 '',
                 '',
                 '',
@@ -127,6 +112,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
                     (string) $extraSubmission->student_code,
                     (string) ($extraSubmission->student_name ?: ''),
                     '',
+                    '',
                     (string) optional($this->examCode)->code,
                     (string) ($extraSubmission->detected_exam_code ?: ''),
                     (float) $extraSubmission->score,
@@ -150,10 +136,11 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
     public function columnFormats(): array
     {
         return [
-            'B' => NumberFormat::FORMAT_TEXT, // MSSV không mất số 0 đầu
-            'E' => NumberFormat::FORMAT_TEXT, // Mã đề danh sách
-            'F' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
-            'G' => '0.00',                    // Điểm
+            'B' => NumberFormat::FORMAT_TEXT, // MSSV
+            'D' => NumberFormat::FORMAT_TEXT, // Ngày sinh
+            'F' => NumberFormat::FORMAT_TEXT, // Mã đề danh sách
+            'G' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
+            'H' => '0.00',                    // Điểm
         ];
     }
 
@@ -167,6 +154,11 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
         $sheet->freezePane('A2');
 
         return [];
+    }
+
+    private function emptyRow(): array
+    {
+        return array_fill(0, count($this->headings()), '');
     }
 
     private function getSubmissionStatusLabel(string $status): string

@@ -65,11 +65,20 @@ class ExamController extends Controller
         $exam->loadCount([
             'examCodes',
             'answerKeys',
+            'examStudents',
+            'submissions',
+            'submissionBatches',
         ]);
 
         $exam->load([
             'teacher',
-            'examCodes' => fn($query) => $query->withCount('answerKeys')->latest(),
+            'examCodes' => fn($query) => $query
+                ->withCount([
+                    'answerKeys',
+                    'examStudents',
+                    'submissions',
+                ])
+                ->latest(),
         ]);
 
         return view('teacher.exams.show', compact('exam'));

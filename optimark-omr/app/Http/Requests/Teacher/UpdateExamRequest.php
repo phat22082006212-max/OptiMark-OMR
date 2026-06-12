@@ -42,6 +42,11 @@ class UpdateExamRequest extends FormRequest
                 'max:100',
             ],
 
+            /*
+            |--------------------------------------------------------------------------
+            | Field cũ đang dùng trên form
+            |--------------------------------------------------------------------------
+            */
             'credits' => [
                 'required',
                 'integer',
@@ -98,6 +103,44 @@ class UpdateExamRequest extends FormRequest
                 'string',
                 'in:draft,ready,grading,reviewing,completed,published,archived',
             ],
+
+            /*
+            |--------------------------------------------------------------------------
+            | Field mới dùng cho phiếu ghi điểm / export
+            |--------------------------------------------------------------------------
+            */
+            'academic_year' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^[0-9]{4}\s*-\s*[0-9]{4}$/',
+            ],
+
+            'credit_count' => [
+                'nullable',
+                'integer',
+                'min:1',
+                'max:10',
+            ],
+
+            'exam_room' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
+            'process_percent' => [
+                'nullable',
+                'integer',
+                'min:0',
+                'max:100',
+            ],
+
+            'lecturer_name' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
         ];
     }
 
@@ -143,20 +186,98 @@ class UpdateExamRequest extends FormRequest
             'score_scale.max' => 'Thang điểm tối đa là 100.',
 
             'status.in' => 'Trạng thái kỳ thi không hợp lệ.',
+
+            'academic_year.regex' => 'Năm học trên phiếu ghi điểm phải có dạng 2025 - 2026.',
+
+            'credit_count.integer' => 'Số tín chỉ trên phiếu ghi điểm phải là số nguyên.',
+            'credit_count.min' => 'Số tín chỉ trên phiếu ghi điểm tối thiểu là 1.',
+            'credit_count.max' => 'Số tín chỉ trên phiếu ghi điểm tối đa là 10.',
+
+            'exam_room.max' => 'Phòng thi trên phiếu ghi điểm không được vượt quá 100 ký tự.',
+
+            'process_percent.integer' => '%KT phải là số nguyên.',
+            'process_percent.min' => '%KT tối thiểu là 0.',
+            'process_percent.max' => '%KT tối đa là 100.',
+
+            'lecturer_name.max' => 'Tên CBGD không được vượt quá 150 ký tự.',
         ];
     }
 
     protected function prepareForValidation(): void
     {
+        $subjectName = trim((string) $this->subject_name);
+        $subjectCode = strtoupper(trim((string) $this->subject_code));
+
+        $classGroup = $this->class_group !== null
+            ? trim((string) $this->class_group)
+            : null;
+
+        $semester = trim((string) $this->semester);
+
+        $schoolYear = preg_replace('/\s+/', ' ', trim((string) $this->school_year));
+        $academicYearFromSchoolYear = preg_replace('/\s*-\s*/', '-', $schoolYear);
+
+        $examShift = $this->exam_shift !== null
+            ? trim((string) $this->exam_shift)
+            : null;
+
+        $room = $this->room !== null
+            ? trim((string) $this->room)
+            : null;
+
+        $status = $this->status !== null
+            ? trim((string) $this->status)
+            : null;
+
+        $academicYear = $this->filled('academic_year')
+            ? preg_replace('/\s*-\s*/', '-', trim((string) $this->academic_year))
+            : $academicYearFromSchoolYear;
+
+        $creditCount = $this->filled('credit_count')
+            ? $this->credit_count
+            : $this->credits;
+
+        $examRoom = $this->filled('exam_room')
+            ? trim((string) $this->exam_room)
+            : $room;
+
+        $processPercent = $this->filled('process_percent')
+            ? $this->process_percent
+            : null;
+
+        $lecturerName = $this->filled('lecturer_name')
+            ? trim((string) $this->lecturer_name)
+            : null;
+
         $this->merge([
-            'subject_name' => trim((string) $this->subject_name),
-            'subject_code' => strtoupper(trim((string) $this->subject_code)),
-            'class_group' => $this->class_group !== null ? trim((string) $this->class_group) : null,
-            'semester' => trim((string) $this->semester),
-            'school_year' => preg_replace('/\s+/', ' ', trim((string) $this->school_year)),
-            'exam_shift' => $this->exam_shift !== null ? trim((string) $this->exam_shift) : null,
-            'room' => $this->room !== null ? trim((string) $this->room) : null,
-            'status' => $this->status !== null ? trim((string) $this->status) : null,
+            'subject_name' => $subjectName,
+            'subject_code' => $subjectCode,
+            'class_group' => $classGroup,
+            'semester' => $semester,
+            'school_year' => $schoolYear,
+            'exam_shift' => $examShift,
+            'room' => $room,
+            'status' => $status,
+
+            /*
+            |--------------------------------------------------------------------------
+            | Đồng bộ field mới cho xuất phiếu ghi điểm
+            |--------------------------------------------------------------------------
+            | Form hiện tại vẫn dùng:
+            | - credits
+            | - school_year
+            | - room
+            |
+            | Export phiếu ghi điểm ưu tiên:
+            | - credit_count
+            | - academic_year
+            | - exam_room
+            */
+            'academic_year' => $academicYear,
+            'credit_count' => $creditCount,
+            'exam_room' => $examRoom,
+            'process_percent' => $processPercent,
+            'lecturer_name' => $lecturerName,
         ]);
     }
 }

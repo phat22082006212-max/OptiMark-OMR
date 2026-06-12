@@ -24,6 +24,12 @@ class Exam extends Model
         'status',
         'is_published',
         'published_at',
+
+        'academic_year',
+        'credit_count',
+        'exam_room',
+        'process_percent',
+        'lecturer_name',
     ];
 
     protected $casts = [
@@ -46,5 +52,20 @@ class Exam extends Model
     public function answerKeys(): HasMany
     {
         return $this->hasMany(AnswerKey::class);
+    }
+
+    public function examStudents(): HasMany
+    {
+        return $this->hasMany(ExamStudent::class);
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
+
+    public function submissionBatches(): HasMany
+    {
+        return $this->hasMany(SubmissionBatch::class);
     }
 }
