@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Requests\Teacher;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class GradeSubmissionRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'exam_code_id' => [
+                'required',
+                'integer',
+                'exists:exam_codes,id',
+            ],
+
+            // Dùng cho upload nhiều ảnh.
+            'images' => [
+                'nullable',
+                'array',
+                'max:50',
+            ],
+
+            'images.*' => [
+                'required',
+                'file',
+                'image',
+                'mimes:jpg,jpeg,png',
+                'max:10240',
+            ],
+
+            // Giữ lại để không vỡ code chấm 1 ảnh cũ.
+            'image' => [
+                'nullable',
+                'file',
+                'image',
+                'mimes:jpg,jpeg,png',
+                'max:10240',
+            ],
+
+            'batch_title' => [
+                'nullable',
+                'string',
+                'max:180',
+            ],
+
+            'note' => [
+                'nullable',
+                'string',
+                'max:1000',
+            ],
+        ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $hasSingleImage = $this->hasFile('image');
+            $hasMultipleImages = $this->hasFile('images');
+
+            if (!$hasSingleImage && !$hasMultipleImages) {
+                $validator->errors()->add(
+                    'images',
+                    'Vui lòng chọn ít nhất một ảnh phiếu trả lời.'
+                );
+            }
+        });
+    }
+
+    public function messages(): array
+    {
+        return [
+            'exam_code_id.required' => 'Vui lòng chọn mã đề.',
+            'exam_code_id.integer' => 'Mã đề không hợp lệ.',
+            'exam_code_id.exists' => 'Mã đề không tồn tại.',
+
+            'images.array' => 'Danh sách ảnh tải lên không hợp lệ.',
+            'images.max' => 'Mỗi lần chỉ nên tải tối đa 50 ảnh để hệ thống xử lý ổn định.',
+
+            'images.*.required' => 'Ảnh phiếu trả lời không hợp lệ.',
+            'images.*.file' => 'Tệp tải lên không hợp lệ.',
+            'images.*.image' => 'Tệp tải lên phải là hình ảnh.',
+            'images.*.mimes' => 'Ảnh phiếu trả lời phải có định dạng JPG, JPEG hoặc PNG.',
+            'images.*.max' => 'Mỗi ảnh phiếu trả lời không được vượt quá 10MB.',
+
+            'image.file' => 'Tệp tải lên không hợp lệ.',
+            'image.image' => 'Tệp tải lên phải là hình ảnh.',
+            'image.mimes' => 'Ảnh phiếu trả lời phải có định dạng JPG, JPEG hoặc PNG.',
+            'image.max' => 'Ảnh phiếu trả lời không được vượt quá 10MB.',
+
+            'batch_title.string' => 'Tên đợt chấm không hợp lệ.',
+            'batch_title.max' => 'Tên đợt chấm không được vượt quá 180 ký tự.',
+
+            'note.string' => 'Ghi chú không hợp lệ.',
+            'note.max' => 'Ghi chú không được vượt quá 1000 ký tự.',
+        ];
+    }
+}
