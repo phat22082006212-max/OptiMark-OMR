@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Teacher;
 
-
+use App\Support\StudentCodeHelper;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Exports\Teacher\ScoreSheetExport;
 use App\Exports\Teacher\CompleteResultsExport;
@@ -42,6 +42,15 @@ class ResultController extends Controller
             ->latest()
             ->limit(30)
             ->get();
+
+        $selectedBatch = null;
+
+        if ($request->filled('batch_id')) {
+            $selectedBatch = SubmissionBatch::query()
+                ->where('teacher_id', $teacherId)
+                ->with(['exam', 'examCode'])
+                ->find($request->integer('batch_id'));
+        }
 
         $studentListStats = ExamStudent::query()
             ->whereHas('exam', function ($query) use ($teacherId) {
@@ -90,6 +99,7 @@ class ResultController extends Controller
             'batches',
             'results',
             'summary',
+            'selectedBatch',
             'studentListStats',
             'completeResults',
             'extraSubmissions',
@@ -240,12 +250,18 @@ class ResultController extends Controller
 
         if ($request->filled('student_code')) {
             $keyword = trim((string) $request->input('student_code'));
+            $keywordMatchKey = StudentCodeHelper::matchKey($keyword);
 
-            $query->where(function ($subQuery) use ($keyword) {
+            $query->where(function ($subQuery) use ($keyword, $keywordMatchKey) {
                 $subQuery->where('student_code', 'like', '%' . $keyword . '%')
                     ->orWhere('student_name', 'like', '%' . $keyword . '%')
                     ->orWhere('original_filename', 'like', '%' . $keyword . '%')
-                    ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%');
+                    ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%')
+                    ->orWhere('sheet_number', 'like', '%' . $keyword . '%');
+
+                if ($keywordMatchKey !== '') {
+                    $subQuery->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
+                }
             });
         }
     }
@@ -265,6 +281,8 @@ class ResultController extends Controller
                 'extra' => 0,
                 'warning' => 0,
                 'reviewed' => 0,
+                'matched_by_student_code' => 0,
+                'matched_by_sheet_number' => 0,
             ],
             'exam_code' => null,
         ];
@@ -287,12 +305,17 @@ class ResultController extends Controller
 
         if ($request->filled('student_code')) {
             $keyword = trim((string) $request->input('student_code'));
+            $keywordMatchKey = StudentCodeHelper::matchKey($keyword);
 
-            $studentsQuery->where(function ($query) use ($keyword) {
+            $studentsQuery->where(function ($query) use ($keyword, $keywordMatchKey) {
                 $query->where('student_code', 'like', '%' . $keyword . '%')
                     ->orWhere('student_name', 'like', '%' . $keyword . '%')
                     ->orWhere('class_group', 'like', '%' . $keyword . '%')
                     ->orWhere('sheet_number', 'like', '%' . $keyword . '%');
+
+                if ($keywordMatchKey !== '') {
+                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
+                }
             });
         }
 
@@ -309,16 +332,37 @@ class ResultController extends Controller
             ->latest('graded_at')
             ->get();
 
-        $submissionsByStudentCode = $submissions->groupBy(function ($submission) {
-            return strtoupper(trim((string) $submission->student_code));
-        });
+        $submissionsByStudentCode = $submissions
+            ->filter(function ($submission) {
+                return $this->makeStudentCodeMatchKey($submission->student_code) !== '';
+            })
+            ->groupBy(function ($submission) {
+                return $this->makeStudentCodeMatchKey($submission->student_code);
+            });
 
         $studentCodes = $students
             ->pluck('student_code')
-            ->map(fn($code) => strtoupper(trim((string) $code)))
+            ->map(fn($code) => $this->makeStudentCodeMatchKey($code))
             ->filter()
             ->unique()
             ->values();
+
+        $submissionsBySheetNumber = $submissions
+            ->filter(function ($submission) {
+                return trim((string) $submission->sheet_number) !== '';
+            })
+            ->groupBy(function ($submission) {
+                return trim((string) $submission->sheet_number);
+            });
+
+        $studentSheetNumbers = $students
+            ->pluck('sheet_number')
+            ->map(fn($sheetNumber) => trim((string) $sheetNumber))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $usedSubmissionIds = collect();
 
         $summary = [
             'total_students' => $students->count(),
@@ -329,12 +373,29 @@ class ResultController extends Controller
             'extra' => 0,
             'warning' => 0,
             'reviewed' => 0,
+            'matched_by_student_code' => 0,
+            'matched_by_sheet_number' => 0,
         ];
 
-        $rows = $students->map(function ($student) use ($submissionsByStudentCode, $examCode, &$summary) {
-            $studentCode = strtoupper(trim((string) $student->student_code));
+        $rows = $students->map(function ($student) use (
+            $submissionsByStudentCode,
+            $submissionsBySheetNumber,
+            $examCode,
+            &$summary,
+            &$usedSubmissionIds,
+        ) {
+            $studentCode = $this->makeStudentCodeMatchKey($student->student_code);
+            $studentSheetNumber = trim((string) $student->sheet_number);
 
-            $matchedSubmissions = $submissionsByStudentCode->get($studentCode, collect());
+            $matchedBy = 'student_code';
+
+            $matchedSubmissions = $studentCode !== ''
+                ? $submissionsByStudentCode->get($studentCode, collect())
+                : collect();
+            if ($matchedSubmissions->isEmpty() && $studentSheetNumber !== '') {
+                $matchedSubmissions = $submissionsBySheetNumber->get($studentSheetNumber, collect());
+                $matchedBy = 'sheet_number';
+            }
 
             if ($matchedSubmissions->isEmpty()) {
                 $summary['missing']++;
@@ -343,6 +404,7 @@ class ResultController extends Controller
                     'student' => $student,
                     'submission' => null,
                     'submission_count' => 0,
+                    'matched_by' => null,
                     'status' => 'missing',
                     'status_label' => 'Chưa có bài',
                     'note' => 'Sinh viên có trong danh sách nhưng chưa có bài chấm.',
@@ -351,14 +413,25 @@ class ResultController extends Controller
 
             $bestSubmission = $this->pickBestSubmission($matchedSubmissions);
 
+            $usedSubmissionIds->push($bestSubmission->id);
+            if ($matchedBy === 'sheet_number') {
+                $summary['matched_by_sheet_number']++;
+            } else {
+                $summary['matched_by_student_code']++;
+            }
+
             $status = 'matched';
             $statusLabel = 'Đã khớp';
-            $note = 'Đã khớp bài chấm theo MSSV.';
+            $note = $matchedBy === 'sheet_number'
+                ? 'Đã ghép dự phòng theo STT/Số tờ.'
+                : 'Đã khớp bài chấm theo 10 số cuối MSSV.';
 
             if ($matchedSubmissions->count() > 1) {
                 $status = 'duplicate';
                 $statusLabel = 'Trùng bài';
-                $note = 'MSSV này có nhiều bài chấm. Hệ thống đang lấy bài ưu tiên mới nhất/đã hiệu chỉnh.';
+                $note = $matchedBy === 'sheet_number'
+                    ? 'STT/Số tờ này có nhiều bài chấm. Hệ thống đang lấy bài ưu tiên mới nhất/đã hiệu chỉnh.'
+                    : 'MSSV này có nhiều bài chấm. Hệ thống đang lấy bài ưu tiên mới nhất/đã hiệu chỉnh.';
                 $summary['duplicate']++;
             }
 
@@ -368,7 +441,9 @@ class ResultController extends Controller
             ) {
                 $status = 'mismatch';
                 $statusLabel = 'Sai mã đề';
-                $note = 'Mã đề AI đọc khác mã đề trong danh sách.';
+                $note = $matchedBy === 'sheet_number'
+                    ? 'Đã ghép theo STT/Số tờ, nhưng mã đề AI đọc khác mã đề trong danh sách.'
+                    : 'Mã đề AI đọc khác mã đề trong danh sách.';
                 $summary['mismatch']++;
             } elseif (in_array($bestSubmission->status, ['warning', 'manual_review'], true)) {
                 $status = 'warning';
@@ -388,6 +463,7 @@ class ResultController extends Controller
                 'student' => $student,
                 'submission' => $bestSubmission,
                 'submission_count' => $matchedSubmissions->count(),
+                'matched_by' => $matchedBy,
                 'status' => $status,
                 'status_label' => $statusLabel,
                 'note' => $note,
@@ -395,10 +471,23 @@ class ResultController extends Controller
         });
 
         $extraSubmissions = $submissions
-            ->reject(function ($submission) use ($studentCodes) {
-                $studentCode = strtoupper(trim((string) $submission->student_code));
+            ->reject(function ($submission) use ($studentCodes, $studentSheetNumbers, $usedSubmissionIds) {
+                if ($usedSubmissionIds->contains($submission->id)) {
+                    return true;
+                }
 
-                return $studentCodes->contains($studentCode);
+                $studentCode = $this->makeStudentCodeMatchKey($submission->student_code);
+                $sheetNumber = trim((string) $submission->sheet_number);
+
+                if ($studentCode !== '' && $studentCodes->contains($studentCode)) {
+                    return true;
+                }
+
+                if ($sheetNumber !== '' && $studentSheetNumbers->contains($sheetNumber)) {
+                    return true;
+                }
+
+                return false;
             })
             ->values();
 
@@ -429,5 +518,10 @@ class ResultController extends Controller
                 return sprintf('%02d-%010d', $statusPriority, 9999999999 - $timestamp);
             })
             ->first();
+    }
+
+    private function makeStudentCodeMatchKey(?string $studentCode): string
+    {
+        return StudentCodeHelper::matchKey($studentCode);
     }
 }

@@ -42,6 +42,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
             'Số câu trống',
             'Số câu tô đôi',
             'Trạng thái ghép',
+            'Cách ghép',
             'Trạng thái bài chấm',
             'Ghi chú',
             'Tên file gốc',
@@ -73,6 +74,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
                 $submission ? (int) $submission->blank_count : null,
                 $submission ? (int) $submission->multiple_count : null,
                 (string) $row['status_label'],
+                $this->getMatchedByLabel($row['matched_by'] ?? null),
                 $submission ? $this->getSubmissionStatusLabel((string) $submission->status) : '',
                 (string) $row['note'],
                 $submission ? (string) ($submission->original_filename ?: '') : '',
@@ -85,26 +87,10 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
         if ($this->extraSubmissions->count() > 0) {
             $data[] = $this->emptyRow();
 
-            $data[] = [
-                'BÀI NGOÀI DANH SÁCH',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                'Các bài này có MSSV không nằm trong danh sách import của mã đề.',
-                '',
-                '',
-            ];
+            $sectionRow = $this->emptyRow();
+            $sectionRow[0] = 'BÀI NGOÀI DANH SÁCH';
+            $sectionRow[16] = 'Các bài này có MSSV/STT không nằm trong danh sách import của mã đề.';
+            $data[] = $sectionRow;
 
             foreach ($this->extraSubmissions as $extraSubmission) {
                 $data[] = [
@@ -122,8 +108,9 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
                     (int) $extraSubmission->blank_count,
                     (int) $extraSubmission->multiple_count,
                     'Bài ngoài danh sách',
+                    'Không ghép',
                     $this->getSubmissionStatusLabel((string) $extraSubmission->status),
-                    'MSSV không nằm trong danh sách sinh viên đã import.',
+                    'MSSV/STT không nằm trong danh sách sinh viên đã import.',
                     (string) ($extraSubmission->original_filename ?: ''),
                     optional($extraSubmission->graded_at)->format('d/m/Y H:i:s'),
                 ];
@@ -159,6 +146,15 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
     private function emptyRow(): array
     {
         return array_fill(0, count($this->headings()), '');
+    }
+
+    private function getMatchedByLabel(?string $matchedBy): string
+    {
+        return match ($matchedBy) {
+            'student_code' => 'Theo 10 số cuối MSSV',
+            'sheet_number' => 'Theo STT/Số tờ',
+            default => '',
+        };
     }
 
     private function getSubmissionStatusLabel(string $status): string

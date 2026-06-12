@@ -74,6 +74,8 @@
             'extra' => 0,
             'warning' => 0,
             'reviewed' => 0,
+            'matched_by_student_code' => 0,
+            'matched_by_sheet_number' => 0,
         ];
 
         $selectedCompleteExamCode = $selectedCompleteExamCode ?? null;
@@ -131,6 +133,40 @@
                             trước khi xuất bảng điểm chính thức.
                         </p>
                     </div>
+                    @if (request()->filled('batch_id'))
+                        <div
+                            class="mt-3 flex flex-col gap-2 rounded-[2px] border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="flex min-w-0 items-start gap-2">
+                                <span class="material-symbols-outlined mt-0.5 text-[15px]">filter_alt</span>
+
+                                <div class="min-w-0">
+                                    <div class="font-bold">
+                                        Đang xem kết quả trong đợt chấm
+                                    </div>
+
+                                    <div class="mt-0.5 truncate">
+                                        @if (!empty($selectedBatch))
+                                            {{ $selectedBatch->title }}
+                                            @if ($selectedBatch->exam)
+                                                · {{ $selectedBatch->exam->subject_code }}
+                                            @endif
+                                            @if ($selectedBatch->examCode)
+                                                · Mã đề {{ $selectedBatch->examCode->code }}
+                                            @endif
+                                        @else
+                                            Đợt #{{ request('batch_id') }}
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+
+                            <a href="{{ route('teacher.results.index', request()->except('batch_id')) }}"
+                                class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-2 text-[10px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
+                                <span class="material-symbols-outlined text-[13px]">close</span>
+                                Bỏ lọc đợt
+                            </a>
+                        </div>
+                    @endif
 
                     <div class="flex shrink-0 flex-col items-start gap-2 xl:items-end">
                         <div class="flex flex-wrap items-center gap-2">
@@ -543,6 +579,9 @@
 
                     <form method="GET" action="{{ route('teacher.results.index') }}"
                         class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
+                        @if (request()->filled('batch_id'))
+                            <input type="hidden" name="batch_id" value="{{ request('batch_id') }}">
+                        @endif
                         <select name="exam_id" class="app-select">
                             <option value="">Tất cả kỳ thi</option>
                             @foreach ($exams as $exam)
@@ -605,8 +644,9 @@
                             </h2>
 
                             <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                Lấy danh sách sinh viên đã import làm gốc, sau đó ghép với bài chấm theo MSSV để
-                                phát hiện thiếu bài, trùng bài, sai mã đề hoặc bài ngoài danh sách.
+                                Lấy danh sách sinh viên đã import làm gốc, sau đó ghép với bài chấm theo MSSV.
+                                Nếu MSSV chưa đọc được, hệ thống sẽ ghép dự phòng theo STT/Số tờ để phát hiện thiếu bài,
+                                trùng bài, sai mã đề hoặc bài ngoài danh sách.
                             </p>
                         </div>
 
@@ -770,6 +810,7 @@
                                             $completeStatus = $row['status'];
                                             $completeLabel = $row['status_label'];
                                             $note = $row['note'];
+                                            $matchedBy = $row['matched_by'] ?? null;
 
                                             $completeBadge = match ($completeStatus) {
                                                 'matched' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
@@ -865,6 +906,33 @@
                                                     title="{{ $completeLabel }}">
                                                     <span class="truncate">{{ $completeLabel }}</span>
                                                 </span>
+                                                @if ($matchedBy === 'sheet_number')
+                                                    <div
+                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[8px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+                                                        <span class="material-symbols-outlined text-[10px]">pin</span>
+                                                        <span class="truncate">Ghép STT</span>
+                                                    </div>
+                                                @elseif ($matchedBy === 'student_code')
+                                                    <div
+                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                        <span class="material-symbols-outlined text-[10px]">badge</span>
+                                                        <span class="truncate">Ghép MSSV</span>
+                                                    </div>
+                                                @endif
+
+                                                @if ($matchedBy === 'sheet_number')
+                                                    <div
+                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[8px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+                                                        <span class="material-symbols-outlined text-[10px]">pin</span>
+                                                        <span class="truncate">Ghép STT</span>
+                                                    </div>
+                                                @elseif ($matchedBy === 'student_code')
+                                                    <div
+                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                        <span class="material-symbols-outlined text-[10px]">badge</span>
+                                                        <span class="truncate">Ghép MSSV</span>
+                                                    </div>
+                                                @endif
 
                                                 @if (($row['submission_count'] ?? 0) > 1)
                                                     <div class="mt-1 truncate text-[8px] font-bold text-orange-700">
@@ -915,6 +983,7 @@
                                 $submission = $row['submission'];
                                 $completeStatus = $row['status'];
                                 $completeLabel = $row['status_label'];
+                                $matchedBy = $row['matched_by'] ?? null;
 
                                 $mobileCardClass = match ($completeStatus) {
                                     'matched'
@@ -971,6 +1040,17 @@
                                     <span class="rounded-[2px] border px-2 py-1">
                                         {{ $completeLabel }}
                                     </span>
+                                    @if ($matchedBy === 'sheet_number')
+                                        <span
+                                            class="rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700">
+                                            Ghép theo STT
+                                        </span>
+                                    @elseif ($matchedBy === 'student_code')
+                                        <span
+                                            class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700">
+                                            Ghép theo MSSV
+                                        </span>
+                                    @endif
 
                                     @if (($row['submission_count'] ?? 0) > 1)
                                         <span

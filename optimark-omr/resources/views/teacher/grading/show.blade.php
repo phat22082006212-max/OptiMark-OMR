@@ -65,16 +65,28 @@
         $questionGroups = array_chunk(range(1, $questionCount), 20);
         $sheetColumnCount = max(1, count($questionGroups));
 
-        $studentCodeValue = preg_replace('/\D/', '', (string) $submission->student_code);
-        $detectedExamCodeValue = preg_replace('/\D/', '', (string) $submission->detected_exam_code);
-        $sheetNumberValue = preg_replace('/\D/', '', (string) $submission->sheet_number);
+        $cleanDigitValue = function ($value, int $maxLength = 10) {
+            $value = trim((string) $value);
+
+            if ($value === '' || str_starts_with(strtoupper($value), 'UNKNOWN')) {
+                return '';
+            }
+
+            $digits = preg_replace('/\D/', '', $value);
+
+            return strlen($digits) > $maxLength ? substr($digits, -$maxLength) : $digits;
+        };
+
+        $studentCodeValue = $cleanDigitValue($submission->student_code);
+        $detectedExamCodeValue = $cleanDigitValue($submission->detected_exam_code);
+        $sheetNumberValue = $cleanDigitValue($submission->sheet_number);
 
         $digitRows = range(0, 9);
 
         $digitFields = [
             [
                 'id' => 'student_code',
-                'label' => 'Mã số sinh viên',
+                'label' => 'Mã số sinh viên trên phiếu',
                 'length' => 10,
                 'value' => $studentCodeValue,
                 'hidden_id' => 'review-student-code',
@@ -124,6 +136,19 @@
             'class' =>
                 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
         ];
+        $backToGradingUrl = route(
+            'teacher.grading.index',
+            request()->only(['exam_id', 'exam_code_id', 'status', 'student_code', 'batch_id']),
+        );
+
+        $backToResultsUrl = route(
+            'teacher.results.index',
+            array_filter([
+                'exam_id' => $submission->exam_id,
+                'exam_code_id' => $submission->exam_code_id,
+                'batch_id' => request('batch_id'),
+            ]),
+        );
     @endphp
 
     <style>
@@ -221,6 +246,13 @@
                                 </span>
                             @endif
 
+                            @if ($submission->sheet_number)
+                                <span
+                                    class="inline-flex items-center rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+                                    STT {{ $submission->sheet_number }}
+                                </span>
+                            @endif
+
                             <span
                                 class="inline-flex items-center rounded-[2px] bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                                 {{ $questionCount }} câu
@@ -230,6 +262,7 @@
                                 class="inline-flex items-center rounded-[2px] border px-2 py-1 text-[10px] font-bold {{ $statusSummary['class'] }}">
                                 {{ $statusSummary['label'] }}
                             </span>
+
                         </div>
 
                         <h1 class="truncate text-[20px] font-extrabold text-slate-900 dark:text-slate-100">
@@ -242,11 +275,52 @@
                         </p>
                     </div>
 
+                    @if (!empty($previousSubmission))
+                        <a href="{{ route('teacher.grading.show', array_merge(['submission' => $previousSubmission->id], request()->query())) }}"
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <span class="material-symbols-outlined text-[15px]">chevron_left</span>
+                            Bài trước
+                        </a>
+                    @else
+                        <span
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold text-slate-400 dark:border-slate-800 dark:bg-slate-950">
+                            <span class="material-symbols-outlined text-[15px]">chevron_left</span>
+                            Bài trước
+                        </span>
+                    @endif
+
+                    @if (!empty($totalInNav) && $totalInNav > 0)
+                        <span
+                            class="inline-flex items-center rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
+                            Bài {{ $currentPosition ?? 1 }}/{{ $totalInNav }}
+                        </span>
+                    @endif
+
+                    @if (!empty($nextSubmission))
+                        <a href="{{ route('teacher.grading.show', array_merge(['submission' => $nextSubmission->id], request()->query())) }}"
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            Bài sau
+                            <span class="material-symbols-outlined text-[15px]">chevron_right</span>
+                        </a>
+                    @else
+                        <span
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold text-slate-400 dark:border-slate-800 dark:bg-slate-950">
+                            Bài sau
+                            <span class="material-symbols-outlined text-[15px]">chevron_right</span>
+                        </span>
+                    @endif
+
                     <div class="flex shrink-0 flex-wrap items-center gap-2">
-                        <a href="{{ route('teacher.grading.index') }}"
+                        <a href="{{ $backToGradingUrl }}"
                             class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
                             <span class="material-symbols-outlined text-[15px]">arrow_back</span>
-                            Quay lại
+                            Quay lại danh sách
+                        </a>
+
+                        <a href="{{ $backToResultsUrl }}"
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
+                            <span class="material-symbols-outlined text-[15px]">leaderboard</span>
+                            Xem kết quả
                         </a>
                     </div>
                 </div>
@@ -812,11 +886,20 @@
 
                                     @php
                                         $changed = $log->changed_questions ?? [];
-                                        $metadataChanges = data_get(
-                                            $submission->manual_overrides,
-                                            '_metadata.changes',
-                                            [],
-                                        );
+
+                                        if (is_string($changed)) {
+                                            $decodedChanged = json_decode($changed, true);
+                                            $changed = is_array($decodedChanged) ? $decodedChanged : [];
+                                        }
+
+                                        $metadataChanges = $log->metadata_changes ?? [];
+
+                                        if (is_string($metadataChanges)) {
+                                            $decodedMetadataChanges = json_decode($metadataChanges, true);
+                                            $metadataChanges = is_array($decodedMetadataChanges)
+                                                ? $decodedMetadataChanges
+                                                : [];
+                                        }
                                     @endphp
 
                                     <div class="text-[10px] font-bold">Sửa {{ count($changed) }} câu</div>

@@ -2,6 +2,7 @@
 
 namespace App\Imports\Teacher;
 
+use App\Support\StudentCodeHelper;
 use App\Models\ExamCode;
 use App\Models\ExamStudent;
 use Carbon\Carbon;
@@ -20,6 +21,8 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
 
     public array $errors = [];
     public array $warnings = [];
+
+    private array $matchKeysInFile = [];
 
     public function __construct(
         private readonly ExamCode $examCode,
@@ -45,12 +48,40 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
                     'id_sinh_vien',
                 ])
             );
+            $matchKey = $this->makeStudentCodeMatchKey($studentCode);
 
-            if ($studentCode === '') {
+            if ($matchKey === '') {
+                $this->errors[] = "Dòng {$rowNumber}: MSSV không hợp lệ hoặc không đủ 10 chữ số.";
                 $this->skippedCount++;
-                $this->errors[] = "Dòng {$rowNumber}: thiếu MSSV nên đã bỏ qua.";
+
                 continue;
             }
+
+            if (isset($this->matchKeysInFile[$matchKey]) && $this->matchKeysInFile[$matchKey] !== $studentCode) {
+                $this->errors[] = "Dòng {$rowNumber}: MSSV {$studentCode} bị trùng 10 số cuối với MSSV {$this->matchKeysInFile[$matchKey]}.";
+
+                $this->skippedCount++;
+
+                continue;
+            }
+
+            $existingSameMatchKey = ExamStudent::query()
+                ->where('exam_code_id', $this->examCode->id)
+                ->get(['student_code'])
+                ->first(function ($student) use ($matchKey, $studentCode) {
+                    return $this->makeStudentCodeMatchKey($student->student_code) === $matchKey
+                        && (string) $student->student_code !== (string) $studentCode;
+                });
+
+            if ($existingSameMatchKey) {
+                $this->errors[] = "Dòng {$rowNumber}: MSSV {$studentCode} bị trùng 10 số cuối với MSSV {$existingSameMatchKey->student_code} đã có trong danh sách.";
+
+                $this->skippedCount++;
+
+                continue;
+            }
+
+            $this->matchKeysInFile[$matchKey] = $studentCode;
 
             $studentName = $this->normalizeStudentName($rowArray);
 
@@ -300,5 +331,9 @@ class ExamStudentsImport implements ToCollection, WithHeadingRow, SkipsEmptyRows
         }
 
         return trim((string) $value);
+    }
+    private function makeStudentCodeMatchKey(?string $studentCode): string
+    {
+        return StudentCodeHelper::matchKey($studentCode);
     }
 }

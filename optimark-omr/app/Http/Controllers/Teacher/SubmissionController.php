@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Teacher;
 
+use App\Support\StudentCodeHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\GradeSubmissionRequest;
 use App\Http\Requests\Teacher\ReviewSubmissionRequest;
@@ -62,11 +63,17 @@ class SubmissionController extends Controller
 
         if ($request->filled('student_code')) {
             $keyword = trim((string) $request->input('student_code'));
+            $keywordMatchKey = StudentCodeHelper::matchKey($keyword);
 
-            $submissionsQuery->where(function ($query) use ($keyword) {
+            $submissionsQuery->where(function ($query) use ($keyword, $keywordMatchKey) {
                 $query->where('student_code', 'like', '%' . $keyword . '%')
+                    ->orWhere('sheet_number', 'like', '%' . $keyword . '%')
                     ->orWhere('original_filename', 'like', '%' . $keyword . '%')
                     ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%');
+
+                if ($keywordMatchKey !== '') {
+                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
+                }
             });
         }
 
@@ -204,6 +211,14 @@ class SubmissionController extends Controller
                 $warnings = $payload['warnings'] ?? [];
                 $detectedExamCode = trim((string) ($payload['detected_exam_code'] ?? $payload['exam_code'] ?? ''));
                 $sheetNumber = trim((string) ($payload['sheet_number'] ?? ''));
+
+                if (!is_array($answers)) {
+                    $answers = [];
+                }
+
+                if (!is_array($warnings)) {
+                    $warnings = [];
+                }
 
                 if ($studentCode === '') {
                     $studentCode = 'UNKNOWN_' . now()->format('YmdHis') . '_' . ($index + 1);
@@ -423,7 +438,68 @@ class SubmissionController extends Controller
             abort(403, 'Bạn không có quyền xem bài chấm này.');
         }
 
-        return view('teacher.grading.show', compact('submission'));
+        $navQuery = Submission::query()
+            ->whereHas('exam', function ($query) use ($request) {
+                $query->where('teacher_id', $request->user()->id);
+            });
+
+        if ($request->filled('batch_id')) {
+            $navQuery->where('submission_batch_id', $request->integer('batch_id'));
+        } else {
+            $navQuery->where('exam_id', $submission->exam_id);
+        }
+
+        if ($request->filled('exam_id')) {
+            $navQuery->where('exam_id', $request->integer('exam_id'));
+        }
+
+        if ($request->filled('exam_code_id')) {
+            $navQuery->where('exam_code_id', $request->integer('exam_code_id'));
+        }
+
+        if ($request->filled('status')) {
+            $navQuery->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('student_code')) {
+            $keyword = trim((string) $request->input('student_code'));
+            $keywordMatchKey = StudentCodeHelper::matchKey($keyword);
+
+            $navQuery->where(function ($query) use ($keyword, $keywordMatchKey) {
+                $query->where('student_code', 'like', '%' . $keyword . '%')
+                    ->orWhere('sheet_number', 'like', '%' . $keyword . '%')
+                    ->orWhere('original_filename', 'like', '%' . $keyword . '%')
+                    ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%');
+
+                if ($keywordMatchKey !== '') {
+                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
+                }
+            });
+        }
+
+        $totalInNav = (clone $navQuery)->count();
+
+        $currentPosition = (clone $navQuery)
+            ->where('id', '>', $submission->id)
+            ->count() + 1;
+
+        $previousSubmission = (clone $navQuery)
+            ->where('id', '>', $submission->id)
+            ->orderBy('id', 'asc')
+            ->first();
+
+        $nextSubmission = (clone $navQuery)
+            ->where('id', '<', $submission->id)
+            ->orderBy('id', 'desc')
+            ->first();
+
+        return view('teacher.grading.show', compact(
+            'submission',
+            'previousSubmission',
+            'nextSubmission',
+            'totalInNav',
+            'currentPosition'
+        ));
     }
 
     public function review(ReviewSubmissionRequest $request, Submission $submission): JsonResponse
@@ -600,13 +676,12 @@ class SubmissionController extends Controller
                 'before_answers' => $beforeAnswers,
                 'after_answers' => $finalAnswers,
                 'changed_questions' => $changedQuestions,
+                'before_meta' => $beforeMeta,
+                'after_meta' => $afterMeta,
+                'metadata_changes' => $metadataChanges,
                 'note' => $request->input('note') ?: $request->input('review_note'),
                 'ip_address' => $request->ip(),
                 'user_agent' => substr((string) $request->userAgent(), 0, 500),
-
-                // Nếu migration/model của bạn chưa có 2 cột này thì đừng thêm vào fillable.
-                // Mình không lưu before_meta/after_meta thành cột riêng để tránh lỗi DB.
-                // Metadata đã được lưu trong manual_overrides['_metadata'].
             ]);
         });
 

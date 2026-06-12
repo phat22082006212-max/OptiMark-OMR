@@ -13,6 +13,9 @@ class SubmissionReviewLog extends Model
         'before_answers',
         'after_answers',
         'changed_questions',
+        'before_meta',
+        'after_meta',
+        'metadata_changes',
         'note',
         'ip_address',
         'user_agent',
@@ -22,6 +25,9 @@ class SubmissionReviewLog extends Model
         'before_answers' => 'array',
         'after_answers' => 'array',
         'changed_questions' => 'array',
+        'before_meta' => 'array',
+        'after_meta' => 'array',
+        'metadata_changes' => 'array',
     ];
 
     public function submission(): BelongsTo

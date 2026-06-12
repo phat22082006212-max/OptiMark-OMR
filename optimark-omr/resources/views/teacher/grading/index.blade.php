@@ -64,6 +64,18 @@
             'student_code' => request('student_code'),
             'batch_id' => request('batch_id'),
         ];
+
+        $selectedBatch = null;
+
+        if (filled($currentFilters['batch_id'])) {
+            $selectedBatch = $batchItems->firstWhere('id', (int) $currentFilters['batch_id']);
+        }
+
+        $selectedBatchTitle = $selectedBatch
+            ? $selectedBatch->title
+            : (filled($currentFilters['batch_id'])
+                ? 'Đợt #' . $currentFilters['batch_id']
+                : null);
     @endphp
 
     <div class="space-y-4">
@@ -225,6 +237,29 @@
                                     </div>
                                     <div id="exam-info-text" class="leading-5"></div>
                                 </div>
+                                <div>
+                                    <label
+                                        class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                        Tên đợt chấm
+                                    </label>
+
+                                    <input id="batch-title" name="batch_title" type="text" class="app-input"
+                                        placeholder="VD: Chấm lần 1 - Mã đề 101">
+
+                                    <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                        Nếu bỏ trống, hệ thống tự đặt theo thời gian chấm.
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label
+                                        class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                        Ghi chú đợt chấm
+                                    </label>
+
+                                    <textarea id="batch-note" name="note" rows="3" class="app-input min-h-[76px] resize-none"
+                                        placeholder="VD: Ảnh chụp từ phòng B511, kiểm tra kỹ các bài thiếu MSSV."></textarea>
+                                </div>
 
                                 <button type="submit" id="btn-grade" class="app-btn-primary w-full ui-hover-lift">
                                     <span class="material-symbols-outlined text-[15px]">play_circle</span>
@@ -274,6 +309,45 @@
 
                                 <div id="selected-file-card"
                                     class="mt-3 hidden rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+
+                                    <div id="grade-progress-panel"
+                                        class="mt-3 hidden overflow-hidden rounded-[2px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                                        <div
+                                            class="border-b border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <div>
+                                                    <div
+                                                        class="flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                                                        <span
+                                                            class="material-symbols-outlined text-[15px] text-blue-700 dark:text-blue-300">
+                                                            pending_actions
+                                                        </span>
+                                                        Tiến trình chấm ảnh
+                                                    </div>
+                                                    <div id="grade-progress-text"
+                                                        class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                                        Chưa bắt đầu.
+                                                    </div>
+                                                </div>
+
+                                                <div id="grade-progress-percent"
+                                                    class="shrink-0 rounded-[2px] border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+                                                    0%
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                                <div id="grade-progress-bar"
+                                                    class="h-full w-0 rounded-full bg-blue-700 transition-all duration-500 dark:bg-blue-400">
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div id="grade-progress-list"
+                                            class="max-h-[260px] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                                        </div>
+                                    </div>
                                     <div class="flex items-start gap-3">
                                         <div
                                             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
@@ -316,10 +390,34 @@
                                     </p>
                                 </div>
                             </div>
+                            @if (filled($currentFilters['batch_id']))
+                                <div
+                                    class="flex flex-col gap-2 rounded-[2px] border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="flex min-w-0 items-start gap-2">
+                                        <span class="material-symbols-outlined mt-0.5 text-[15px]">filter_alt</span>
+
+                                        <div class="min-w-0">
+                                            <div class="font-bold">
+                                                Đang xem bài trong đợt chấm
+                                            </div>
+
+                                            <div class="mt-0.5 truncate">
+                                                {{ $selectedBatchTitle ?? 'Đợt #' . $currentFilters['batch_id'] }}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <a href="{{ route('teacher.grading.index', request()->except('batch_id')) }}"
+                                        class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-2 text-[10px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
+                                        <span class="material-symbols-outlined text-[13px]">close</span>
+                                        Bỏ lọc đợt
+                                    </a>
+                                </div>
+                            @endif
 
                             <form method="GET" action="{{ route('teacher.grading.index') }}"
                                 class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
-                                <select name="exam_id" class="app-select">
+                                <select name="exam_id" id="filter-exam-select" class="app-select">
                                     <option value="">Tất cả kỳ thi</option>
                                     @foreach ($exams as $exam)
                                         <option value="{{ $exam->id }}" @selected((string) $currentFilters['exam_id'] === (string) $exam->id)>
@@ -328,7 +426,7 @@
                                     @endforeach
                                 </select>
 
-                                <select name="exam_code_id" class="app-select">
+                                <select name="exam_code_id" id="filter-exam-code-select" class="app-select">
                                     <option value="">Tất cả mã đề</option>
                                     @foreach ($exams as $exam)
                                         @foreach ($exam->examCodes as $code)
@@ -348,7 +446,7 @@
                                 </select>
 
                                 <input type="text" name="student_code" value="{{ $currentFilters['student_code'] }}"
-                                    class="app-input" placeholder="Tìm MSSV / file / mã đề AI...">
+                                    class="app-input" placeholder="Tìm MSSV / STT / file / mã đề AI...">
 
                                 <div class="flex gap-2">
                                     <button type="submit" class="app-btn-primary flex-1 ui-hover-lift">
@@ -358,6 +456,7 @@
 
                                     <a href="{{ route('teacher.grading.index') }}"
                                         class="app-btn-secondary ui-hover-lift">
+                                        <span class="material-symbols-outlined text-[15px]">close</span>
                                         Xóa
                                     </a>
                                 </div>
@@ -462,6 +561,13 @@
                                                     {{ $submission->student_code }}
                                                 </div>
 
+                                                @if ($submission->sheet_number)
+                                                    <div class="mt-1 truncate text-[8px] font-bold text-blue-700 dark:text-blue-300"
+                                                        title="STT/Số tờ: {{ $submission->sheet_number }}">
+                                                        STT: {{ $submission->sheet_number }}
+                                                    </div>
+                                                @endif
+
                                                 @if ($hasMissingStudent)
                                                     <div class="mt-1 truncate text-[8px] font-bold text-amber-700"
                                                         title="AI chưa đọc MSSV">
@@ -548,7 +654,7 @@
                                             </td>
 
                                             <td class="px-2 py-2 text-right">
-                                                <a href="{{ route('teacher.grading.show', $submission) }}"
+                                                <a href="{{ route('teacher.grading.show', array_merge(['submission' => $submission->id], request()->query())) }}"
                                                     class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                                                     title="Xem chi tiết">
                                                     <span class="material-symbols-outlined text-[14px]">visibility</span>
@@ -659,6 +765,16 @@
                                     --
                                 </div>
                             </div>
+                            <div
+                                class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                                <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                                    STT / Số tờ
+                                </div>
+                                <div id="result-sheet-number"
+                                    class="mt-1 font-mono text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
+                                    --
+                                </div>
+                            </div>
 
                             <div id="grade-warning-box"
                                 class="hidden rounded-[2px] border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
@@ -702,23 +818,55 @@
                                             'processing' => 'Đang xử lý',
                                             default => $batch->status,
                                         };
+                                        $isCurrentBatch =
+                                            (string) ($currentFilters['batch_id'] ?? '') === (string) $batch->id;
                                     @endphp
 
-                                    <div class="rounded-[2px] border p-2 text-[11px] {{ $batchClass }}">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <div class="min-w-0 truncate font-bold">
-                                                {{ $batch->title }}
+                                    <div
+                                        class="rounded-[2px] border p-2 text-[11px] transition {{ $batchClass }} {{ $isCurrentBatch ? 'ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-slate-950' : '' }}">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="truncate font-bold" title="{{ $batch->title }}">
+                                                    {{ $batch->title }}
+                                                </div>
+
+                                                <div class="mt-0.5 truncate text-[10px] opacity-80">
+                                                    {{ $batch->exam->subject_code ?? 'Kỳ thi' }}
+                                                    @if ($batch->examCode)
+                                                        · Mã đề {{ $batch->examCode->code }}
+                                                    @endif
+                                                </div>
                                             </div>
+
                                             <span class="shrink-0 text-[10px] font-bold">
                                                 {{ $batchLabel }}
                                             </span>
                                         </div>
 
-                                        <div class="mt-1 text-[10px]">
+                                        <div class="mt-2 text-[10px]">
                                             {{ $batch->processed_files }}/{{ $batch->total_files }} ảnh ·
                                             OK {{ $batch->success_files }} ·
                                             Cảnh báo {{ $batch->warning_files }} ·
                                             Lỗi {{ $batch->error_files }}
+                                        </div>
+
+                                        @if ($batch->note)
+                                            <div class="mt-2 max-h-8 overflow-hidden text-[10px] leading-4 opacity-80"
+                                                title="{{ $batch->note }}">
+                                        @endif
+
+                                        <div class="mt-2 grid grid-cols-2 gap-2">
+                                            <a href="{{ route('teacher.grading.index', array_merge(request()->query(), ['batch_id' => $batch->id])) }}"
+                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-current bg-white/60 px-2 text-[10px] font-bold transition hover:bg-white dark:bg-slate-950/40 dark:hover:bg-slate-900">
+                                                <span class="material-symbols-outlined text-[13px]">fact_check</span>
+                                                Bài chấm
+                                            </a>
+
+                                            <a href="{{ route('teacher.results.index', ['batch_id' => $batch->id]) }}"
+                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-current bg-white/60 px-2 text-[10px] font-bold transition hover:bg-white dark:bg-slate-950/40 dark:hover:bg-slate-900">
+                                                <span class="material-symbols-outlined text-[13px]">leaderboard</span>
+                                                Kết quả
+                                            </a>
                                         </div>
                                     </div>
                                 @endforeach
@@ -790,7 +938,12 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const exams = @json($examOptions);
-
+            const preselectedExamId = @json((string) ($currentFilters['exam_id'] ?? ''));
+            const preselectedExamCodeId = @json((string) ($currentFilters['exam_code_id'] ?? ''));
+            const filterExamSelect = document.getElementById('filter-exam-select');
+            const filterExamCodeSelect = document.getElementById('filter-exam-code-select');
+            const initialFilterExamId = @json((string) ($currentFilters['exam_id'] ?? ''));
+            const initialFilterExamCodeId = @json((string) ($currentFilters['exam_code_id'] ?? ''));
             const examSelect = document.getElementById('exam-select');
             const examCodeSelect = document.getElementById('exam-code-select');
             const examHelper = document.getElementById('exam-helper');
@@ -803,6 +956,8 @@
             const btnGrade = document.getElementById('btn-grade');
             const btnResetForm = document.getElementById('btn-reset-form');
             const btnClearFile = document.getElementById('btn-clear-file');
+            const batchTitleInput = document.getElementById('batch-title');
+            const batchNoteInput = document.getElementById('batch-note');
 
             const selectedFileCard = document.getElementById('selected-file-card');
             const selectedFileName = document.getElementById('selected-file-name');
@@ -811,6 +966,7 @@
             const emptyState = document.getElementById('grade-empty-state');
             const resultCard = document.getElementById('grade-result-card');
             const resultStudentCode = document.getElementById('result-student-code');
+            const resultSheetNumber = document.getElementById('result-sheet-number');
             const resultScore = document.getElementById('result-score');
             const resultCorrect = document.getElementById('result-correct');
             const resultWrong = document.getElementById('result-wrong');
@@ -818,6 +974,11 @@
             const resultMultiple = document.getElementById('result-multiple');
             const warningBox = document.getElementById('grade-warning-box');
             const aiLog = document.getElementById('ai-log');
+            const gradeProgressPanel = document.getElementById('grade-progress-panel');
+            const gradeProgressText = document.getElementById('grade-progress-text');
+            const gradeProgressPercent = document.getElementById('grade-progress-percent');
+            const gradeProgressBar = document.getElementById('grade-progress-bar');
+            const gradeProgressList = document.getElementById('grade-progress-list');
 
             function addLog(message, type = 'info') {
                 if (!aiLog) return;
@@ -845,6 +1006,189 @@
                 aiLog.scrollTop = aiLog.scrollHeight;
             }
 
+            function escapeHtml(value) {
+                return String(value ?? '')
+                    .replaceAll('&', '&amp;')
+                    .replaceAll('<', '&lt;')
+                    .replaceAll('>', '&gt;')
+                    .replaceAll('"', '&quot;')
+                    .replaceAll("'", '&#039;');
+            }
+
+            function setGradeProgress(percent, text) {
+                const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+
+                if (gradeProgressPanel) {
+                    gradeProgressPanel.classList.remove('hidden');
+                }
+
+                if (gradeProgressBar) {
+                    gradeProgressBar.style.width = `${safePercent}%`;
+                }
+
+                if (gradeProgressPercent) {
+                    gradeProgressPercent.textContent = `${safePercent}%`;
+                }
+
+                if (gradeProgressText && text) {
+                    gradeProgressText.textContent = text;
+                }
+            }
+
+            function resetGradeProgress() {
+                if (gradeProgressPanel) {
+                    gradeProgressPanel.classList.add('hidden');
+                }
+
+                if (gradeProgressText) {
+                    gradeProgressText.textContent = 'Chưa bắt đầu.';
+                }
+
+                if (gradeProgressPercent) {
+                    gradeProgressPercent.textContent = '0%';
+                }
+
+                if (gradeProgressBar) {
+                    gradeProgressBar.style.width = '0%';
+                }
+
+                if (gradeProgressList) {
+                    gradeProgressList.innerHTML = '';
+                }
+            }
+
+            function prepareGradeProgress(files) {
+                if (!gradeProgressList) {
+                    return;
+                }
+
+                gradeProgressPanel.classList.remove('hidden');
+
+                gradeProgressList.innerHTML = files.map((file, index) => {
+                    return `
+            <div class="flex items-center justify-between gap-3 px-3 py-2 text-[10px]" data-progress-file="${escapeHtml(file.name)}">
+                <div class="min-w-0">
+                    <div class="truncate font-bold text-slate-800 dark:text-slate-100" title="${escapeHtml(file.name)}">
+                        ${index + 1}. ${escapeHtml(file.name)}
+                    </div>
+                    <div class="mt-0.5 text-slate-500 dark:text-slate-400">
+                        ${formatFileSize(file.size)}
+                    </div>
+                </div>
+
+                <span class="shrink-0 rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                    Chờ xử lý
+                </span>
+            </div>
+        `;
+                }).join('');
+
+                setGradeProgress(5, `Đã chuẩn bị ${files.length} ảnh, sẵn sàng gửi AI Server.`);
+            }
+
+            function renderGradeProgressResult(submissions = [], errors = [], batch = null) {
+                if (!gradeProgressList) {
+                    return;
+                }
+
+                const successMap = new Map();
+
+                submissions.forEach((item) => {
+                    if (item.original_filename) {
+                        successMap.set(String(item.original_filename), item);
+                    }
+                });
+
+                const errorMap = new Map();
+
+                errors.forEach((item) => {
+                    if (item.filename) {
+                        errorMap.set(String(item.filename), item);
+                    }
+                });
+
+                Array.from(gradeProgressList.querySelectorAll('[data-progress-file]')).forEach((row) => {
+                    const filename = row.dataset.progressFile;
+                    const successItem = successMap.get(filename);
+                    const errorItem = errorMap.get(filename);
+
+                    if (successItem) {
+                        const isWarning = successItem.status === 'warning' || successItem.status ===
+                            'manual_review';
+
+                        row.innerHTML = `
+                <div class="min-w-0">
+                    <div class="truncate font-bold text-slate-800 dark:text-slate-100" title="${escapeHtml(filename)}">
+                        ${escapeHtml(filename)}
+                    </div>
+                    <div class="mt-0.5 text-slate-500 dark:text-slate-400">
+                        MSSV: ${escapeHtml(successItem.student_code || '--')} ·
+                        STT: ${escapeHtml(successItem.sheet_number || '--')} ·
+                        Điểm: ${escapeHtml(successItem.score ?? '--')}
+                    </div>
+                </div>
+
+                <a href="/teacher/grading/${successItem.id}?batch_id=${batch ? batch.id : ''}"
+                    class="shrink-0 rounded-[2px] border px-2 py-1 font-bold ${isWarning
+                        ? 'border-amber-200 bg-amber-50 text-amber-700'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'}">
+                    ${isWarning ? 'Cần kiểm tra' : 'Thành công'}
+                </a>
+            `;
+
+                        return;
+                    }
+
+                    if (errorItem) {
+                        row.innerHTML = `
+                <div class="min-w-0">
+                    <div class="truncate font-bold text-red-700" title="${escapeHtml(filename)}">
+                        ${escapeHtml(filename)}
+                    </div>
+                    <div class="mt-0.5 text-red-600">
+                        ${escapeHtml(errorItem.message || 'Lỗi xử lý.')}
+                    </div>
+                </div>
+
+                <span class="shrink-0 rounded-[2px] border border-red-200 bg-red-50 px-2 py-1 font-bold text-red-700">
+                    Lỗi
+                </span>
+            `;
+
+                        return;
+                    }
+
+                    row.innerHTML = `
+            <div class="min-w-0">
+                <div class="truncate font-bold text-slate-800 dark:text-slate-100" title="${escapeHtml(filename)}">
+                    ${escapeHtml(filename)}
+                </div>
+                <div class="mt-0.5 text-slate-500">
+                    Server không trả trạng thái riêng cho ảnh này.
+                </div>
+            </div>
+
+            <span class="shrink-0 rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-500">
+                Không rõ
+            </span>
+        `;
+                });
+
+                if (batch) {
+                    const total = Number(batch.total_files || 0);
+                    const processed = Number(batch.processed_files || 0);
+                    const percent = total > 0 ? Math.round((processed / total) * 100) : 100;
+
+                    setGradeProgress(
+                        percent,
+                        `Đã xử lý ${processed}/${total} ảnh · Thành công ${batch.success_files} · Cảnh báo ${batch.warning_files} · Lỗi ${batch.error_files}`
+                    );
+                } else {
+                    setGradeProgress(100,
+                        `Đã xử lý ${submissions.length} bài thành công, ${errors.length} ảnh lỗi.`);
+                }
+            }
+
             function formatFileSize(bytes) {
                 if (!bytes || bytes <= 0) return '0 KB';
 
@@ -868,6 +1212,7 @@
                 selectedFileCard.classList.add('hidden');
                 selectedFileName.textContent = '';
                 selectedFileMeta.textContent = '';
+                resetGradeProgress();
             }
 
             function resetResult() {
@@ -908,7 +1253,7 @@
                 return null;
             }
 
-            examSelect.addEventListener('change', () => {
+            function loadExamCodesForSelectedExam(selectedExamCodeId = '') {
                 resetExamCodes();
 
                 const exam = exams.find((item) => String(item.id) === String(examSelect.value));
@@ -924,10 +1269,10 @@
 
                 examInfoCard.classList.remove('hidden');
                 examInfoText.innerHTML = `
-                    <div><strong>Môn:</strong> ${exam.subject_code} - ${exam.subject_name}</div>
-                    <div><strong>Số câu:</strong> ${exam.question_count}</div>
-                    <div><strong>Học kỳ:</strong> ${exam.semester || '--'} · <strong>Năm học:</strong> ${exam.school_year || '--'}</div>
-                `;
+        <div><strong>Môn:</strong> ${exam.subject_code} - ${exam.subject_name}</div>
+        <div><strong>Số câu:</strong> ${exam.question_count}</div>
+        <div><strong>Học kỳ:</strong> ${exam.semester || '--'} · <strong>Năm học:</strong> ${exam.school_year || '--'}</div>
+    `;
 
                 if (!exam.exam_codes || exam.exam_codes.length === 0) {
                     examCodeHelper.textContent = 'Kỳ thi này chưa có mã đề.';
@@ -939,12 +1284,55 @@
                     const option = document.createElement('option');
                     option.value = code.id;
                     option.textContent = `Mã đề ${code.code}`;
+
+                    if (selectedExamCodeId && String(selectedExamCodeId) === String(code.id)) {
+                        option.selected = true;
+                    }
+
                     examCodeSelect.appendChild(option);
                 });
 
                 examCodeSelect.disabled = false;
                 examCodeHelper.textContent = `Có ${exam.exam_codes.length} mã đề khả dụng.`;
                 addLog(`Đã tải ${exam.exam_codes.length} mã đề cho ${exam.subject_code}.`, 'success');
+            }
+
+            function rebuildFilterExamCodes(selectedExamId = '', selectedExamCodeId = '') {
+                if (!filterExamCodeSelect) {
+                    return;
+                }
+
+                filterExamCodeSelect.innerHTML = '<option value="">Tất cả mã đề</option>';
+
+                const sourceExams = selectedExamId ?
+                    exams.filter((exam) => String(exam.id) === String(selectedExamId)) :
+                    exams;
+
+                sourceExams.forEach((exam) => {
+                    (exam.exam_codes || []).forEach((code) => {
+                        const option = document.createElement('option');
+                        option.value = code.id;
+                        option.textContent = `${exam.subject_code} / ${code.code}`;
+
+                        if (selectedExamCodeId && String(selectedExamCodeId) === String(code.id)) {
+                            option.selected = true;
+                        }
+
+                        filterExamCodeSelect.appendChild(option);
+                    });
+                });
+            }
+
+            if (filterExamSelect && filterExamCodeSelect) {
+                rebuildFilterExamCodes(initialFilterExamId, initialFilterExamCodeId);
+
+                filterExamSelect.addEventListener('change', () => {
+                    rebuildFilterExamCodes(filterExamSelect.value, '');
+                });
+            }
+
+            examSelect.addEventListener('change', () => {
+                loadExamCodesForSelectedExam('');
             });
 
             imageInput.addEventListener('change', () => {
@@ -1038,15 +1426,18 @@
 
                 const formData = new FormData();
                 formData.append('exam_code_id', examCodeSelect.value);
+                formData.append('batch_title', batchTitleInput ? batchTitleInput.value.trim() : '');
+                formData.append('note', batchNoteInput ? batchNoteInput.value.trim() : '');
 
                 files.forEach((file) => {
                     formData.append('images[]', file);
                 });
-
                 btnGrade.disabled = true;
                 btnGrade.classList.add('opacity-60', 'cursor-not-allowed');
 
-                addLog(`Bắt đầu gửi ${files.length} ảnh sang AI Server...`, 'info');
+                prepareGradeProgress(files);
+                setGradeProgress(12, `Đang gửi ${files.length} ảnh sang AI Server...`);
+                addLog(`Bắt đầu gửi ${files.length} ảnh sang AI Server.`, 'info');;
 
                 try {
                     const response = await fetch(@json(route('teacher.grading.store')), {
@@ -1059,18 +1450,22 @@
                     });
 
                     const result = await response.json();
+                    setGradeProgress(75, 'AI Server đã phản hồi, đang tổng hợp kết quả...');
 
                     if (!response.ok || result.status !== 'success') {
+                        const failedErrors = Array.isArray(result.errors) ? result.errors : [];
+
+                        renderGradeProgressResult([], failedErrors, result.batch || null);
+                        setGradeProgress(100, result.message || 'Chấm bài thất bại.');
+
                         showToast('Chấm bài thất bại', result.message || 'Không thể chấm bài.',
                             'error');
                         addLog(result.message || 'AI Server xử lý thất bại.', 'error');
 
-                        if (Array.isArray(result.errors)) {
-                            result.errors.forEach((item) => {
-                                addLog(`${item.filename || 'Ảnh'}: ${item.message || 'Lỗi xử lý.'}`,
-                                    'error');
-                            });
-                        }
+                        failedErrors.forEach((item) => {
+                            addLog(`${item.filename || 'Ảnh'}: ${item.message || 'Lỗi xử lý.'}`,
+                                'error');
+                        });
 
                         return;
                     }
@@ -1079,6 +1474,7 @@
                     const firstSubmission = submissions[0] || null;
                     const batch = result.batch || null;
                     const errors = result.errors || [];
+                    renderGradeProgressResult(submissions, errors, batch);
 
                     if (!firstSubmission) {
                         showToast('Không có bài thành công', 'Không có bài nào được chấm thành công.',
@@ -1092,6 +1488,9 @@
 
                     resultStudentCode.textContent = firstSubmission.student_code || '--';
                     resultScore.textContent = firstSubmission.score ?? '--';
+                    if (resultSheetNumber) {
+                        resultSheetNumber.textContent = firstSubmission.sheet_number || '--';
+                    }
                     resultCorrect.textContent = firstSubmission.correct_count ?? '--';
                     resultWrong.textContent = firstSubmission.wrong_count ?? '--';
                     resultBlank.textContent = firstSubmission.blank_count ?? '--';
@@ -1160,7 +1559,7 @@
 
                     setTimeout(() => {
                         window.location.reload();
-                    }, 1200);
+                    }, 3600);
                 } catch (error) {
                     showToast('Lỗi kết nối', 'Không thể kết nối AI Server.', 'error');
                     addLog('Không thể kết nối AI Server.', 'error');
@@ -1171,6 +1570,25 @@
             });
 
             resetExamCodes();
+
+            let initialExamId = preselectedExamId;
+            let initialExamCodeId = preselectedExamCodeId;
+
+            if (!initialExamId && initialExamCodeId) {
+                const matchedExam = exams.find((exam) => {
+                    return (exam.exam_codes || []).some((code) => String(code.id) === String(
+                        initialExamCodeId));
+                });
+
+                if (matchedExam) {
+                    initialExamId = String(matchedExam.id);
+                }
+            }
+
+            if (initialExamId) {
+                examSelect.value = initialExamId;
+                loadExamCodesForSelectedExam(initialExamCodeId);
+            }
         });
     </script>
 @endsection

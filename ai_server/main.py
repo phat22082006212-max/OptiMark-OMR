@@ -165,8 +165,11 @@ async def grade_omr(
             }
 
         warnings = scan_result.get("warnings", [])
+
+        if not isinstance(warnings, list):
+            warnings = []
         student_code = str(scan_result.get("student_code", "") or "").strip()
-        detected_exam_code = str(scan_result.get("detected_exam_code", "") or "").strip()
+        detected_exam_code = str(scan_result.get("detected_exam_code", exam_code) or exam_code).strip()
         sheet_number = str(scan_result.get("sheet_number", "") or "").strip()
 
         if student_code == "":
