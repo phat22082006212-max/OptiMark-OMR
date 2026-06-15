@@ -7,7 +7,7 @@
                 <span class="material-symbols-outlined text-[17px]">menu</span>
             </button>
 
-            <div>
+            <div class="ml-2 md:ml-3">
                 <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
                     OptiMark OMR
                 </div>

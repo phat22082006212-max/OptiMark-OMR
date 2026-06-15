@@ -2,41 +2,38 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function redirectByRole(Request $request)
+    public function redirectByRole(Request $request): RedirectResponse
     {
         $user = $request->user();
 
-        if ($user->isAdmin()) {
+        if ($user?->hasRole('admin')) {
             return redirect()->route('admin.dashboard');
         }
 
-        if ($user->isTeacher()) {
+        if ($user?->hasRole('teacher')) {
             return redirect()->route('teacher.dashboard');
         }
 
-        if ($user->isStudent()) {
+        if ($user?->hasRole('student')) {
             return redirect()->route('student.dashboard');
         }
 
-        abort(403, 'Tài khoản chưa được phân quyền.');
+        return redirect()->route('login');
     }
 
-    public function admin()
+    public function admin(): View
     {
-        return view('dashboards.admin');
+        return view('admin.dashboard');
     }
 
-    public function teacher()
+    public function student(): View
     {
-        return view('dashboards.teacher');
-    }
-
-    public function student()
-    {
-        return view('dashboards.student');
+        return view('student.dashboard');
     }
 }

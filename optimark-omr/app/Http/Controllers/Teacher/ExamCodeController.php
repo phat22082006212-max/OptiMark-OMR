@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\StoreExamCodeRequest;
 use App\Models\Exam;
 use App\Models\ExamCode;
+use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -15,9 +16,24 @@ class ExamCodeController extends Controller
     {
         $this->ensureOwner($request, $exam);
 
-        $exam->examCodes()->create([
+        $examCode = $exam->examCodes()->create([
             'code' => strtoupper(trim($request->validated('code'))),
         ]);
+
+        SystemLogWriter::write(
+            'exam',
+            'exam_code_create',
+            "Thêm mã đề {$examCode->code} cho kỳ thi {$exam->subject_code}.",
+            $examCode,
+            [],
+            [
+                'exam_id' => $exam->id,
+                'subject_code' => $exam->subject_code,
+                'subject_name' => $exam->subject_name,
+                'exam_code_id' => $examCode->id,
+                'exam_code' => $examCode->code,
+            ]
+        );
 
         return redirect()
             ->route('teacher.exams.show', $exam)
@@ -33,8 +49,40 @@ class ExamCodeController extends Controller
         }
 
         if ($examCode->answerKeys()->exists()) {
+            SystemLogWriter::write(
+                'exam',
+                'exam_code_delete_blocked',
+                "Không thể xóa mã đề {$examCode->code} vì đã có đáp án.",
+                $examCode,
+                [
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                ],
+                [
+                    'reason' => 'has_answer_keys',
+                ]
+            );
+
             return back()->with('error', 'Không thể xóa mã đề đã có đáp án.');
         }
+
+        $oldValues = [
+            'exam_id' => $exam->id,
+            'subject_code' => $exam->subject_code,
+            'subject_name' => $exam->subject_name,
+            'exam_code_id' => $examCode->id,
+            'exam_code' => $examCode->code,
+        ];
+
+        SystemLogWriter::write(
+            'exam',
+            'exam_code_delete',
+            "Xóa mã đề {$examCode->code} khỏi kỳ thi {$exam->subject_code}.",
+            $examCode,
+            $oldValues,
+            []
+        );
 
         $examCode->delete();
 

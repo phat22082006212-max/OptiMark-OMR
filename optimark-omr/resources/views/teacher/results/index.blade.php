@@ -176,6 +176,12 @@
                                 Chấm bài
                             </a>
 
+                            <a href="{{ route('teacher.import.index', request()->only(['exam_id', 'exam_code_id'])) }}"
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
+                                <span class="material-symbols-outlined text-[15px]">upload_file</span>
+                                Import danh sách
+                            </a>
+
                             <a href="{{ route('teacher.results.export', request()->query()) }}"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
                                 <span class="material-symbols-outlined text-[15px]">download</span>
@@ -392,169 +398,6 @@
         <section class="app-card ui-reveal">
             <div class="app-card-header">
                 <div class="flex flex-col gap-3">
-                    <section class="app-card ui-reveal">
-                        <div class="app-card-header">
-                            <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                                <div>
-                                    <h2
-                                        class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                                        <span
-                                            class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
-                                            upload_file
-                                        </span>
-                                        Import danh sách sinh viên theo mã đề
-                                    </h2>
-                                    <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                        Import danh sách chính thức để ghép điểm với MSSV AI đọc được, phát hiện thiếu bài,
-                                        bài dư và sai mã đề.
-                                    </p>
-                                </div>
-
-                                <span
-                                    class="inline-flex w-fit rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                                    XLSX / XLS / CSV
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="app-card-body">
-                            @if (session('success'))
-                                <div
-                                    class="mb-3 rounded-[2px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[11px] font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                    {{ session('success') }}
-                                </div>
-                            @endif
-
-                            @if (session('error'))
-                                <div
-                                    class="mb-3 rounded-[2px] border border-red-200 bg-red-50 px-4 py-3 text-[11px] font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-                                    {{ session('error') }}
-                                </div>
-                            @endif
-
-                            @if (session('import_errors') || session('import_warnings'))
-                                <div class="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                                    @if (session('import_errors'))
-                                        <div
-                                            class="rounded-[2px] border border-red-200 bg-red-50 p-3 text-[11px] text-red-700">
-                                            <div class="mb-1 font-bold">Dòng bị bỏ qua</div>
-
-                                            <div class="max-h-[130px] space-y-1 overflow-y-auto">
-                                                @foreach (session('import_errors') as $error)
-                                                    <div>{{ $error }}</div>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                    @if (session('import_warnings'))
-                                        <div
-                                            class="rounded-[2px] border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-700">
-                                            <div class="mb-1 font-bold">Cảnh báo import</div>
-
-                                            <div class="max-h-[130px] space-y-1 overflow-y-auto">
-                                                @foreach (session('import_warnings') as $warning)
-                                                    <div>{{ $warning }}</div>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    @endif
-                                </div>
-                            @endif
-
-                            <form method="POST" action="{{ route('teacher.results.import-students') }}"
-                                enctype="multipart/form-data"
-                                class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_260px_220px]">
-                                @csrf
-
-                                <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                    <div>
-                                        <label
-                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                            Mã đề cần import
-                                        </label>
-
-                                        <select name="exam_code_id" class="app-select" required>
-                                            <option value="">-- Chọn mã đề --</option>
-
-                                            @foreach ($exams as $exam)
-                                                @foreach ($exam->examCodes as $code)
-                                                    @php
-                                                        $stat = ($studentListStats ?? collect())->get($code->id);
-                                                    @endphp
-
-                                                    <option value="{{ $code->id }}">
-                                                        {{ $exam->subject_code }} / Mã đề {{ $code->code }}
-                                                        @if ($stat)
-                                                            - {{ $stat->total_students }} SV
-                                                        @endif
-                                                    </option>
-                                                @endforeach
-                                            @endforeach
-                                        </select>
-
-                                        @error('exam_code_id')
-                                            <div class="mt-1 text-[10px] font-semibold text-red-600">
-                                                {{ $message }}
-                                            </div>
-                                        @enderror
-                                    </div>
-
-                                    <div>
-                                        <label
-                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                            File danh sách
-                                        </label>
-
-                                        <input type="file" name="student_file" accept=".xlsx,.xls,.csv"
-                                            class="app-input" required>
-
-                                        @error('student_file')
-                                            <div class="mt-1 text-[10px] font-semibold text-red-600">
-                                                {{ $message }}
-                                            </div>
-                                        @enderror
-                                    </div>
-                                </div>
-
-                                <div
-                                    class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                                    <label
-                                        class="flex cursor-pointer items-start gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                        <input type="checkbox" name="replace_old" value="1"
-                                            class="mt-0.5 rounded-[2px] border-slate-300 text-blue-700 focus:ring-blue-500">
-
-                                        <span>
-                                            <span class="font-bold text-slate-800 dark:text-slate-100">
-                                                Xóa danh sách cũ của mã đề này
-                                            </span>
-                                            <br>
-                                            Nên bật nếu giảng viên import lại file mới hoàn toàn.
-                                        </span>
-                                    </label>
-                                </div>
-
-                                <div class="flex items-end">
-                                    <button type="submit" class="app-btn-primary ui-hover-lift w-full">
-                                        <span class="material-symbols-outlined text-[15px]">upload</span>
-                                        Import danh sách
-                                    </button>
-                                </div>
-                            </form>
-
-                            <div
-                                class="mt-3 rounded-[2px] border border-blue-200 bg-blue-50 p-3 text-[11px] leading-5 text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-                                <div class="mb-1 font-bold">
-                                    File Excel nên có các cột:
-                                </div>
-
-                                <div>
-                                    Bắt buộc: <strong>MSSV</strong>, <strong>Họ tên</strong>.
-                                    Tùy chọn: <strong>STT</strong>, <strong>Lớp</strong>, <strong>Mã đề</strong>.
-                                </div>
-                            </div>
-                        </div>
-                    </section>
                     <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div>
                             <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">

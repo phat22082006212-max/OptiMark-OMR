@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Support\StudentCodeHelper;
+use App\Support\SystemLogWriter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\GradeSubmissionRequest;
 use App\Http\Requests\Teacher\ReviewSubmissionRequest;
@@ -54,7 +55,11 @@ class SubmissionController extends Controller
         }
 
         if ($request->filled('status')) {
-            $submissionsQuery->where('status', $request->input('status'));
+            if ($request->input('status') === 'needs_review') {
+                $submissionsQuery->whereIn('status', ['warning', 'manual_review']);
+            } else {
+                $submissionsQuery->where('status', $request->input('status'));
+            }
         }
 
         if ($request->filled('batch_id')) {
@@ -97,6 +102,20 @@ class SubmissionController extends Controller
         $uploadedImages = $this->getUploadedImages($request);
 
         if (count($uploadedImages) === 0) {
+            SystemLogWriter::write(
+                'grading',
+                'batch_failed',
+                "Không thể chấm bài cho mã đề {$examCode->code}: chưa chọn ảnh phiếu trả lời.",
+                $examCode,
+                [],
+                [
+                    'reason' => 'no_uploaded_images',
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                ]
+            );
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Vui lòng chọn ít nhất một ảnh phiếu trả lời.',
@@ -109,6 +128,22 @@ class SubmissionController extends Controller
             ->toArray();
 
         if (count($answerKeys) !== (int) $exam->question_count) {
+            SystemLogWriter::write(
+                'grading',
+                'batch_failed',
+                "Không thể chấm bài cho mã đề {$examCode->code}: chưa nhập đủ đáp án đúng.",
+                $examCode,
+                [],
+                [
+                    'reason' => 'incomplete_answer_key',
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                    'answer_key_count' => count($answerKeys),
+                    'question_count' => (int) $exam->question_count,
+                ]
+            );
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Mã đề này chưa nhập đủ đáp án đúng nên chưa thể chấm bài.',
@@ -118,6 +153,20 @@ class SubmissionController extends Controller
         $aiUrl = rtrim(config('services.omr_ai.url'), '/');
 
         if (!$aiUrl) {
+            SystemLogWriter::write(
+                'grading',
+                'batch_failed',
+                "Không thể chấm bài cho mã đề {$examCode->code}: chưa cấu hình AI Server.",
+                $examCode,
+                [],
+                [
+                    'reason' => 'missing_ai_server_url',
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                ]
+            );
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Chưa cấu hình địa chỉ AI Server.',
@@ -404,6 +453,30 @@ class SubmissionController extends Controller
             'finished_at' => now(),
         ]);
 
+        SystemLogWriter::write(
+            'grading',
+            'batch_grade',
+            "Chấm bài đợt {$batch->title}: {$batch->processed_files}/{$batch->total_files} ảnh đã xử lý.",
+            $batch,
+            [],
+            [
+                'exam_id' => $exam->id,
+                'exam_code_id' => $examCode->id,
+                'exam_code' => $examCode->code,
+                'batch_id' => $batch->id,
+                'batch_title' => $batch->title,
+                'total_files' => $batch->total_files,
+                'processed_files' => $batch->processed_files,
+                'success_files' => $batch->success_files,
+                'warning_files' => $batch->warning_files,
+                'error_files' => $batch->error_files,
+                'status' => $batch->status,
+                'created_submission_ids' => collect($createdSubmissions)->pluck('id')->values()->toArray(),
+                'error_count' => count($errors),
+                'errors' => array_slice($errors, 0, 10),
+            ]
+        );
+
         return response()->json([
             'status' => count($createdSubmissions) > 0 ? 'success' : 'error',
             'message' => count($createdSubmissions) > 0
@@ -458,7 +531,11 @@ class SubmissionController extends Controller
         }
 
         if ($request->filled('status')) {
-            $navQuery->where('status', $request->input('status'));
+            if ($request->input('status') === 'needs_review') {
+                $navQuery->whereIn('status', ['warning', 'manual_review']);
+            } else {
+                $navQuery->where('status', $request->input('status'));
+            }
         }
 
         if ($request->filled('student_code')) {
@@ -686,6 +763,30 @@ class SubmissionController extends Controller
         });
 
         $submission->refresh();
+
+        SystemLogWriter::write(
+            'grading',
+            'submission_review',
+            "Hiệu chỉnh bài chấm {$submission->student_code}.",
+            $submission,
+            $beforeMeta,
+            [
+                'student_code' => $submission->student_code,
+                'detected_exam_code' => $submission->detected_exam_code,
+                'sheet_number' => $submission->sheet_number,
+                'exam_code_id' => $submission->exam_code_id,
+                'score' => $submission->score,
+                'correct_count' => $submission->correct_count,
+                'wrong_count' => $submission->wrong_count,
+                'blank_count' => $submission->blank_count,
+                'multiple_count' => $submission->multiple_count,
+                'status' => $submission->status,
+                'changed_questions_count' => count($changedQuestions),
+                'metadata_changes_count' => count($metadataChanges),
+                'changed_questions' => $changedQuestions,
+                'metadata_changes' => $metadataChanges,
+            ]
+        );
 
         return response()->json([
             'status' => 'success',

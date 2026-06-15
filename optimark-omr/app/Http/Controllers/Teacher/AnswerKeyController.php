@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\SaveAnswerKeyRequest;
+use App\Http\Requests\Teacher\ScanAnswerKeyRequest;
 use App\Models\AnswerKey;
 use App\Models\ExamCode;
+use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
-use App\Http\Requests\Teacher\ScanAnswerKeyRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\View\View;
 
 class AnswerKeyController extends Controller
 {
@@ -31,8 +32,15 @@ class AnswerKeyController extends Controller
     {
         $examCode->load('exam');
 
+        $this->ensureOwner($request, $examCode);
+
         $answers = $request->validated('answers');
         $exam = $examCode->exam;
+
+        $oldAnswers = $examCode->answerKeys()
+            ->orderBy('question_number')
+            ->pluck('correct_option', 'question_number')
+            ->toArray();
 
         foreach ($answers as $questionNumber => $correctOption) {
             AnswerKey::updateOrCreate(
@@ -49,6 +57,28 @@ class AnswerKeyController extends Controller
             );
         }
 
+        $examCode->loadCount('answerKeys');
+
+        SystemLogWriter::write(
+            'exam',
+            'answer_key_update',
+            "Cập nhật đáp án cho mã đề {$examCode->code}.",
+            $examCode,
+            [
+                'exam_id' => $exam->id,
+                'exam_code_id' => $examCode->id,
+                'exam_code' => $examCode->code,
+                'answers' => $oldAnswers,
+            ],
+            [
+                'exam_id' => $exam->id,
+                'exam_code_id' => $examCode->id,
+                'exam_code' => $examCode->code,
+                'answer_count' => $examCode->answer_keys_count,
+                'answers' => $answers,
+            ]
+        );
+
         return redirect()
             ->route('teacher.exams.show', $exam)
             ->with('success', 'Đã lưu đáp án cho mã đề ' . $examCode->code . ' thành công.');
@@ -58,9 +88,25 @@ class AnswerKeyController extends Controller
     {
         $examCode->load('exam');
 
+        $this->ensureOwner($request, $examCode);
+
         $aiUrl = rtrim(config('services.omr_ai.url'), '/');
 
         if (!$aiUrl) {
+            SystemLogWriter::write(
+                'exam',
+                'answer_key_scan_failed',
+                "Quét đáp án AI thất bại cho mã đề {$examCode->code}: chưa cấu hình AI Server.",
+                $examCode,
+                [],
+                [
+                    'reason' => 'missing_ai_server_url',
+                    'exam_id' => $examCode->exam_id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                ]
+            );
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Chưa cấu hình địa chỉ AI Server.',
@@ -82,6 +128,22 @@ class AnswerKeyController extends Controller
                 ]);
 
             if (!$response->successful()) {
+                SystemLogWriter::write(
+                    'exam',
+                    'answer_key_scan_failed',
+                    "AI Server xử lý thất bại khi quét đáp án mã đề {$examCode->code}.",
+                    $examCode,
+                    [],
+                    [
+                        'reason' => 'ai_server_failed',
+                        'status_code' => $response->status(),
+                        'exam_id' => $examCode->exam_id,
+                        'exam_code_id' => $examCode->id,
+                        'exam_code' => $examCode->code,
+                        'original_filename' => $file->getClientOriginalName(),
+                    ]
+                );
+
                 return response()->json([
                     'status' => 'error',
                     'message' => 'AI Server xử lý thất bại.',
@@ -97,6 +159,24 @@ class AnswerKeyController extends Controller
                 ? "AI đã quét xong nhưng có {$warningCount} cảnh báo. Vui lòng kiểm tra lại trước khi lưu."
                 : 'Đã quét AI thành công. Vui lòng kiểm tra lại trước khi lưu.';
 
+            SystemLogWriter::write(
+                'exam',
+                'answer_key_scan',
+                "Quét đáp án AI cho mã đề {$examCode->code}.",
+                $examCode,
+                [],
+                [
+                    'exam_id' => $examCode->exam_id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                    'question_count' => $examCode->exam->question_count,
+                    'answer_count' => count($payload['answers'] ?? []),
+                    'warning_count' => $warningCount,
+                    'warnings' => $warnings,
+                    'original_filename' => $file->getClientOriginalName(),
+                ]
+            );
+
             return response()->json([
                 'status' => 'success',
                 'answers' => $payload['answers'] ?? [],
@@ -105,6 +185,21 @@ class AnswerKeyController extends Controller
                 'message' => $message,
             ]);
         } catch (\Throwable $e) {
+            SystemLogWriter::write(
+                'exam',
+                'answer_key_scan_failed',
+                "Không thể kết nối AI Server khi quét đáp án mã đề {$examCode->code}.",
+                $examCode,
+                [],
+                [
+                    'reason' => 'connection_error',
+                    'exam_id' => $examCode->exam_id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                    'error' => $e->getMessage(),
+                ]
+            );
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Không thể kết nối AI Server: ' . $e->getMessage(),

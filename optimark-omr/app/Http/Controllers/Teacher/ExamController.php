@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\StoreExamRequest;
 use App\Http\Requests\Teacher\UpdateExamRequest;
 use App\Models\Exam;
+use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -53,6 +54,22 @@ class ExamController extends Controller
 
         $exam = Exam::create($validated);
 
+        SystemLogWriter::write(
+            'exam',
+            'exam_create',
+            "Tạo kỳ thi {$exam->subject_code} - {$exam->subject_name}.",
+            $exam,
+            [],
+            [
+                'exam_id' => $exam->id,
+                'subject_code' => $exam->subject_code,
+                'subject_name' => $exam->subject_name,
+                'class_group' => $exam->class_group,
+                'question_count' => $exam->question_count,
+                'status' => $exam->status,
+            ]
+        );
+
         return redirect()
             ->route('teacher.exams.show', $exam)
             ->with('success', 'Đã tạo kỳ thi thành công.');
@@ -93,9 +110,36 @@ class ExamController extends Controller
 
     public function update(UpdateExamRequest $request, Exam $exam): RedirectResponse
     {
+        $this->ensureOwner($request, $exam);
+
+        $oldValues = [
+            'subject_code' => $exam->subject_code,
+            'subject_name' => $exam->subject_name,
+            'class_group' => $exam->class_group,
+            'question_count' => $exam->question_count,
+            'status' => $exam->status,
+            'exam_date' => optional($exam->exam_date)->format('Y-m-d'),
+        ];
+
         $validated = $request->validated();
 
         $exam->update($validated);
+
+        SystemLogWriter::write(
+            'exam',
+            'exam_update',
+            "Cập nhật kỳ thi {$exam->subject_code} - {$exam->subject_name}.",
+            $exam,
+            $oldValues,
+            [
+                'subject_code' => $exam->subject_code,
+                'subject_name' => $exam->subject_name,
+                'class_group' => $exam->class_group,
+                'question_count' => $exam->question_count,
+                'status' => $exam->status,
+                'exam_date' => optional($exam->exam_date)->format('Y-m-d'),
+            ]
+        );
 
         return redirect()
             ->route('teacher.exams.show', $exam)
@@ -107,8 +151,42 @@ class ExamController extends Controller
         $this->ensureOwner($request, $exam);
 
         if ($exam->status !== 'draft') {
+            SystemLogWriter::write(
+                'exam',
+                'exam_delete_blocked',
+                "Không thể xóa kỳ thi {$exam->subject_code} vì không ở trạng thái nháp.",
+                $exam,
+                [
+                    'exam_id' => $exam->id,
+                    'subject_code' => $exam->subject_code,
+                    'subject_name' => $exam->subject_name,
+                    'status' => $exam->status,
+                ],
+                [
+                    'reason' => 'not_draft',
+                ]
+            );
+
             return back()->with('error', 'Chỉ được xóa kỳ thi đang ở trạng thái nháp.');
         }
+
+        $oldValues = [
+            'exam_id' => $exam->id,
+            'subject_code' => $exam->subject_code,
+            'subject_name' => $exam->subject_name,
+            'class_group' => $exam->class_group,
+            'question_count' => $exam->question_count,
+            'status' => $exam->status,
+        ];
+
+        SystemLogWriter::write(
+            'exam',
+            'exam_delete',
+            "Xóa kỳ thi {$exam->subject_code} - {$exam->subject_name}.",
+            $exam,
+            $oldValues,
+            []
+        );
 
         $exam->delete();
 

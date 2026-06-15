@@ -442,6 +442,9 @@
                                     <option value="graded" @selected($currentFilters['status'] === 'graded')>Đã chấm</option>
                                     <option value="warning" @selected($currentFilters['status'] === 'warning')>Cảnh báo</option>
                                     <option value="manual_review" @selected($currentFilters['status'] === 'manual_review')>Cần kiểm tra</option>
+                                    <option value="needs_review" @selected(($currentFilters['status'] ?? '') === 'needs_review')>
+                                        Cần kiểm tra / Cảnh báo
+                                    </option>
                                     <option value="reviewed" @selected($currentFilters['status'] === 'reviewed')>Đã hiệu chỉnh</option>
                                 </select>
 

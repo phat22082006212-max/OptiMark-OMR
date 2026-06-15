@@ -3,22 +3,19 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Support\StudentCodeHelper;
+use App\Support\SystemLogWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Exports\Teacher\ScoreSheetExport;
 use App\Exports\Teacher\CompleteResultsExport;
 use App\Exports\Teacher\ResultsExport;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Teacher\ImportExamStudentsRequest;
-use App\Imports\Teacher\ExamStudentsImport;
 use App\Models\Exam;
 use App\Models\ExamCode;
-use App\Models\ExamStudent;
+use App\Models\SchoolStudent;
 use App\Models\Submission;
 use App\Models\SubmissionBatch;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -52,15 +49,16 @@ class ResultController extends Controller
                 ->find($request->integer('batch_id'));
         }
 
-        $studentListStats = ExamStudent::query()
-            ->whereHas('exam', function ($query) use ($teacherId) {
-                $query->where('teacher_id', $teacherId);
-            })
-            ->selectRaw('exam_code_id, COUNT(*) as total_students, MAX(imported_at) as last_imported_at')
-            ->groupBy('exam_code_id')
-            ->with(['examCode.exam'])
-            ->get()
-            ->keyBy('exam_code_id');
+        $studentListStats = collect();
+
+        $schoolStudentSummary = [
+            'total_students' => SchoolStudent::query()->count(),
+            'active_students' => SchoolStudent::query()
+                ->where('student_status', 'Còn học')
+                ->count(),
+            'last_imported_at' => SchoolStudent::query()
+                ->max('imported_at'),
+        ];
 
         $resultsQuery = $this->baseResultsQuery($teacherId);
         $this->applyFilters($resultsQuery, $request);
@@ -101,6 +99,7 @@ class ResultController extends Controller
             'summary',
             'selectedBatch',
             'studentListStats',
+            'schoolStudentSummary',
             'completeResults',
             'extraSubmissions',
             'completeSummary',
@@ -133,6 +132,23 @@ class ResultController extends Controller
                 if ($format === 'table') {
                     $filename = 'bang-diem-hoan-chinh-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.xlsx';
 
+                    SystemLogWriter::write(
+                        'result',
+                        'export_complete_table',
+                        "Xuất bảng điểm hoàn chỉnh mã đề {$examCode->code}.",
+                        $examCode,
+                        [],
+                        [
+                            'format' => $format,
+                            'filename' => $filename,
+                            'include_extra' => $includeExtra,
+                            'total_students' => $completeData['summary']['total_students'] ?? 0,
+                            'matched' => $completeData['summary']['matched'] ?? 0,
+                            'missing' => $completeData['summary']['missing'] ?? 0,
+                            'extra' => $completeData['summary']['extra'] ?? 0,
+                        ]
+                    );
+
                     return Excel::download(
                         new CompleteResultsExport($completeData),
                         $filename
@@ -141,6 +157,23 @@ class ResultController extends Controller
 
                 if ($format === 'score_sheet_pdf') {
                     $filename = 'phieu-ghi-diem-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.pdf';
+
+                    SystemLogWriter::write(
+                        'result',
+                        'export_score_sheet_pdf',
+                        "Xuất phiếu ghi điểm PDF mã đề {$examCode->code}.",
+                        $examCode,
+                        [],
+                        [
+                            'format' => $format,
+                            'filename' => $filename,
+                            'include_extra' => $includeExtra,
+                            'total_students' => $completeData['summary']['total_students'] ?? 0,
+                            'matched' => $completeData['summary']['matched'] ?? 0,
+                            'missing' => $completeData['summary']['missing'] ?? 0,
+                            'extra' => $completeData['summary']['extra'] ?? 0,
+                        ]
+                    );
 
                     $pdf = Pdf::loadView('teacher.results.pdf.score-sheet', [
                         'rows' => $completeData['rows'],
@@ -153,6 +186,23 @@ class ResultController extends Controller
                 }
 
                 $filename = 'phieu-ghi-diem-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.xlsx';
+
+                SystemLogWriter::write(
+                    'result',
+                    'export_score_sheet',
+                    "Xuất phiếu ghi điểm Excel mã đề {$examCode->code}.",
+                    $examCode,
+                    [],
+                    [
+                        'format' => $format,
+                        'filename' => $filename,
+                        'include_extra' => $includeExtra,
+                        'total_students' => $completeData['summary']['total_students'] ?? 0,
+                        'matched' => $completeData['summary']['matched'] ?? 0,
+                        'missing' => $completeData['summary']['missing'] ?? 0,
+                        'extra' => $completeData['summary']['extra'] ?? 0,
+                    ]
+                );
 
                 return Excel::download(
                     new ScoreSheetExport($completeData),
@@ -170,57 +220,29 @@ class ResultController extends Controller
 
         $filename = 'bang-diem-bai-cham-optimark-' . now()->format('Ymd-His') . '.xlsx';
 
+        SystemLogWriter::write(
+            'result',
+            'export_results',
+            'Xuất bảng điểm bài đã chấm.',
+            null,
+            [],
+            [
+                'filename' => $filename,
+                'total_rows' => (clone $resultsQuery)->count(),
+                'filters' => [
+                    'exam_id' => $request->input('exam_id'),
+                    'exam_code_id' => $request->input('exam_code_id'),
+                    'batch_id' => $request->input('batch_id'),
+                    'status' => $request->input('status'),
+                    'student_code' => $request->input('student_code'),
+                ],
+            ]
+        );
+
         return Excel::download(
             new ResultsExport($resultsQuery),
             $filename
         );
-    }
-
-    public function importStudents(ImportExamStudentsRequest $request): RedirectResponse
-    {
-        $teacherId = $request->user()->id;
-
-        $examCode = ExamCode::query()
-            ->with('exam')
-            ->findOrFail($request->validated('exam_code_id'));
-
-        if ((int) $examCode->exam->teacher_id !== (int) $teacherId) {
-            abort(403, 'Bạn không có quyền import danh sách cho mã đề này.');
-        }
-
-        $replaceOld = $request->boolean('replace_old');
-
-        $import = new ExamStudentsImport(
-            examCode: $examCode,
-            importedBy: $teacherId
-        );
-
-        DB::transaction(function () use ($request, $examCode, $replaceOld, $import) {
-            if ($replaceOld) {
-                ExamStudent::query()
-                    ->where('exam_code_id', $examCode->id)
-                    ->delete();
-            }
-
-            Excel::import(
-                $import,
-                $request->file('student_file')
-            );
-        });
-
-        if ($import->importedCount === 0 && $import->updatedCount === 0) {
-            return back()
-                ->with('error', 'Không import được sinh viên nào. Vui lòng kiểm tra lại file danh sách.')
-                ->with('import_errors', $import->errors)
-                ->with('import_warnings', $import->warnings);
-        }
-
-        $message = "Đã import danh sách mã đề {$examCode->code}: thêm {$import->importedCount}, cập nhật {$import->updatedCount}, bỏ qua {$import->skippedCount} dòng.";
-
-        return back()
-            ->with('success', $message)
-            ->with('import_errors', $import->errors)
-            ->with('import_warnings', $import->warnings);
     }
 
     private function baseResultsQuery(int $teacherId): Builder
@@ -299,19 +321,22 @@ class ResultController extends Controller
             return $emptyResult;
         }
 
-        $studentsQuery = ExamStudent::query()
+        $submissionsQuery = Submission::query()
+            ->where('teacher_id', $teacherId)
+            ->where('exam_id', $examCode->exam_id)
             ->where('exam_code_id', $examCode->id)
-            ->where('exam_id', $examCode->exam_id);
+            ->with(['exam', 'examCode', 'batch']);
 
         if ($request->filled('student_code')) {
             $keyword = trim((string) $request->input('student_code'));
             $keywordMatchKey = StudentCodeHelper::matchKey($keyword);
 
-            $studentsQuery->where(function ($query) use ($keyword, $keywordMatchKey) {
+            $submissionsQuery->where(function ($query) use ($keyword, $keywordMatchKey) {
                 $query->where('student_code', 'like', '%' . $keyword . '%')
                     ->orWhere('student_name', 'like', '%' . $keyword . '%')
-                    ->orWhere('class_group', 'like', '%' . $keyword . '%')
-                    ->orWhere('sheet_number', 'like', '%' . $keyword . '%');
+                    ->orWhere('sheet_number', 'like', '%' . $keyword . '%')
+                    ->orWhere('original_filename', 'like', '%' . $keyword . '%')
+                    ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%');
 
                 if ($keywordMatchKey !== '') {
                     $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
@@ -319,53 +344,40 @@ class ResultController extends Controller
             });
         }
 
-        $students = $studentsQuery
-            ->orderByRaw('COALESCE(sort_order, 999999)')
-            ->orderBy('student_code')
-            ->get();
-
-        $submissions = Submission::query()
-            ->where('teacher_id', $teacherId)
-            ->where('exam_id', $examCode->exam_id)
-            ->where('exam_code_id', $examCode->id)
-            ->with(['exam', 'examCode', 'batch'])
+        $submissions = $submissionsQuery
             ->latest('graded_at')
             ->get();
 
-        $submissionsByStudentCode = $submissions
-            ->filter(function ($submission) {
-                return $this->makeStudentCodeMatchKey($submission->student_code) !== '';
-            })
-            ->groupBy(function ($submission) {
-                return $this->makeStudentCodeMatchKey($submission->student_code);
-            });
+        if ($submissions->isEmpty()) {
+            return [
+                'rows' => collect(),
+                'extra_submissions' => collect(),
+                'summary' => $emptyResult['summary'],
+                'exam_code' => $examCode,
+            ];
+        }
 
-        $studentCodes = $students
-            ->pluck('student_code')
-            ->map(fn($code) => $this->makeStudentCodeMatchKey($code))
+        $submissionStudentKeys = $submissions
+            ->map(fn($submission) => $this->makeStudentCodeMatchKey($submission->student_code))
             ->filter()
             ->unique()
             ->values();
 
-        $submissionsBySheetNumber = $submissions
-            ->filter(function ($submission) {
-                return trim((string) $submission->sheet_number) !== '';
-            })
+        $schoolStudentsByKey = SchoolStudent::query()
+            ->whereIn('student_code_key', $submissionStudentKeys)
+            ->get()
+            ->groupBy('student_code_key')
+            ->map(fn($students) => $students->first());
+
+        $submissionGroupsByStudentCode = $submissions
             ->groupBy(function ($submission) {
-                return trim((string) $submission->sheet_number);
+                $key = $this->makeStudentCodeMatchKey($submission->student_code);
+
+                return $key !== '' ? $key : 'submission_' . $submission->id;
             });
-
-        $studentSheetNumbers = $students
-            ->pluck('sheet_number')
-            ->map(fn($sheetNumber) => trim((string) $sheetNumber))
-            ->filter()
-            ->unique()
-            ->values();
-
-        $usedSubmissionIds = collect();
 
         $summary = [
-            'total_students' => $students->count(),
+            'total_students' => $submissions->count(),
             'matched' => 0,
             'missing' => 0,
             'duplicate' => 0,
@@ -377,127 +389,130 @@ class ResultController extends Controller
             'matched_by_sheet_number' => 0,
         ];
 
-        $rows = $students->map(function ($student) use (
-            $submissionsByStudentCode,
-            $submissionsBySheetNumber,
-            $examCode,
-            &$summary,
-            &$usedSubmissionIds,
-        ) {
-            $studentCode = $this->makeStudentCodeMatchKey($student->student_code);
-            $studentSheetNumber = trim((string) $student->sheet_number);
+        $rows = $submissions
+            ->map(function ($submission) use (
+                $examCode,
+                $schoolStudentsByKey,
+                $submissionGroupsByStudentCode,
+                &$summary
+            ) {
+                $studentKey = $this->makeStudentCodeMatchKey($submission->student_code);
+                $schoolStudent = $studentKey !== ''
+                    ? $schoolStudentsByKey->get($studentKey)
+                    : null;
 
-            $matchedBy = 'student_code';
+                $student = $this->makeResultStudentForSubmission($submission, $schoolStudent);
 
-            $matchedSubmissions = $studentCode !== ''
-                ? $submissionsByStudentCode->get($studentCode, collect())
-                : collect();
-            if ($matchedSubmissions->isEmpty() && $studentSheetNumber !== '') {
-                $matchedSubmissions = $submissionsBySheetNumber->get($studentSheetNumber, collect());
-                $matchedBy = 'sheet_number';
-            }
+                $sameStudentSubmissions = $studentKey !== ''
+                    ? $submissionGroupsByStudentCode->get($studentKey, collect())
+                    : collect([$submission]);
 
-            if ($matchedSubmissions->isEmpty()) {
-                $summary['missing']++;
+                $status = 'matched';
+                $statusLabel = 'Đã khớp';
+                $matchedBy = 'student_code';
+                $note = 'Đã ghép bài chấm với kho sinh viên theo 10 số cuối MSSV.';
+
+                if (!$schoolStudent) {
+                    $status = 'extra';
+                    $statusLabel = 'Ngoài kho';
+                    $matchedBy = null;
+                    $note = 'Không tìm thấy sinh viên trong kho sinh viên. Cần kiểm tra MSSV hoặc import lại kho sinh viên.';
+                    $summary['extra']++;
+                } elseif ($sameStudentSubmissions->count() > 1) {
+                    $status = 'duplicate';
+                    $statusLabel = 'Trùng bài';
+                    $note = 'MSSV này có nhiều bài chấm. Hệ thống vẫn hiển thị từng bài để giảng viên kiểm tra.';
+                    $summary['duplicate']++;
+                } elseif (
+                    $submission->detected_exam_code
+                    && (string) $submission->detected_exam_code !== (string) $examCode->code
+                ) {
+                    $status = 'mismatch';
+                    $statusLabel = 'Sai mã đề';
+                    $note = 'Mã đề AI đọc khác mã đề đang chọn.';
+                    $summary['mismatch']++;
+                } elseif (in_array($submission->status, ['warning', 'manual_review'], true)) {
+                    $status = 'warning';
+                    $statusLabel = 'Cần kiểm tra';
+                    $note = 'Bài có cảnh báo, nên mở chi tiết để kiểm tra.';
+                    $summary['warning']++;
+                } elseif ($submission->status === 'reviewed') {
+                    $status = 'reviewed';
+                    $statusLabel = 'Đã hiệu chỉnh';
+                    $note = 'Bài đã được giảng viên hiệu chỉnh thủ công.';
+                    $summary['reviewed']++;
+                } else {
+                    $summary['matched']++;
+                    $summary['matched_by_student_code']++;
+                }
 
                 return [
                     'student' => $student,
-                    'submission' => null,
-                    'submission_count' => 0,
-                    'matched_by' => null,
-                    'status' => 'missing',
-                    'status_label' => 'Chưa có bài',
-                    'note' => 'Sinh viên có trong danh sách nhưng chưa có bài chấm.',
+                    'submission' => $submission,
+                    'submission_count' => $sameStudentSubmissions->count(),
+                    'matched_by' => $matchedBy,
+                    'status' => $status,
+                    'status_label' => $statusLabel,
+                    'note' => $note,
+                    'sort_sheet_number' => $submission->sheet_number,
+                    'sort_student_code' => $student->student_code,
                 ];
-            }
+            })
+            ->sortBy(function (array $row) {
+                $sheetNumber = $row['sort_sheet_number'];
 
-            $bestSubmission = $this->pickBestSubmission($matchedSubmissions);
-
-            $usedSubmissionIds->push($bestSubmission->id);
-            if ($matchedBy === 'sheet_number') {
-                $summary['matched_by_sheet_number']++;
-            } else {
-                $summary['matched_by_student_code']++;
-            }
-
-            $status = 'matched';
-            $statusLabel = 'Đã khớp';
-            $note = $matchedBy === 'sheet_number'
-                ? 'Đã ghép dự phòng theo STT/Số tờ.'
-                : 'Đã khớp bài chấm theo 10 số cuối MSSV.';
-
-            if ($matchedSubmissions->count() > 1) {
-                $status = 'duplicate';
-                $statusLabel = 'Trùng bài';
-                $note = $matchedBy === 'sheet_number'
-                    ? 'STT/Số tờ này có nhiều bài chấm. Hệ thống đang lấy bài ưu tiên mới nhất/đã hiệu chỉnh.'
-                    : 'MSSV này có nhiều bài chấm. Hệ thống đang lấy bài ưu tiên mới nhất/đã hiệu chỉnh.';
-                $summary['duplicate']++;
-            }
-
-            if (
-                $bestSubmission->detected_exam_code
-                && (string) $bestSubmission->detected_exam_code !== (string) $examCode->code
-            ) {
-                $status = 'mismatch';
-                $statusLabel = 'Sai mã đề';
-                $note = $matchedBy === 'sheet_number'
-                    ? 'Đã ghép theo STT/Số tờ, nhưng mã đề AI đọc khác mã đề trong danh sách.'
-                    : 'Mã đề AI đọc khác mã đề trong danh sách.';
-                $summary['mismatch']++;
-            } elseif (in_array($bestSubmission->status, ['warning', 'manual_review'], true)) {
-                $status = 'warning';
-                $statusLabel = 'Cần kiểm tra';
-                $note = 'Bài có cảnh báo, nên mở chi tiết để kiểm tra.';
-                $summary['warning']++;
-            } elseif ($bestSubmission->status === 'reviewed') {
-                $status = 'reviewed';
-                $statusLabel = 'Đã hiệu chỉnh';
-                $note = 'Bài đã được giảng viên hiệu chỉnh thủ công.';
-                $summary['reviewed']++;
-            } elseif ($matchedSubmissions->count() === 1) {
-                $summary['matched']++;
-            }
-
-            return [
-                'student' => $student,
-                'submission' => $bestSubmission,
-                'submission_count' => $matchedSubmissions->count(),
-                'matched_by' => $matchedBy,
-                'status' => $status,
-                'status_label' => $statusLabel,
-                'note' => $note,
-            ];
-        });
-
-        $extraSubmissions = $submissions
-            ->reject(function ($submission) use ($studentCodes, $studentSheetNumbers, $usedSubmissionIds) {
-                if ($usedSubmissionIds->contains($submission->id)) {
-                    return true;
+                if ($sheetNumber === null || $sheetNumber === '') {
+                    $sheetNumber = 999999;
                 }
 
-                $studentCode = $this->makeStudentCodeMatchKey($submission->student_code);
-                $sheetNumber = trim((string) $submission->sheet_number);
-
-                if ($studentCode !== '' && $studentCodes->contains($studentCode)) {
-                    return true;
-                }
-
-                if ($sheetNumber !== '' && $studentSheetNumbers->contains($sheetNumber)) {
-                    return true;
-                }
-
-                return false;
+                return sprintf(
+                    '%06d-%s',
+                    (int) $sheetNumber,
+                    (string) ($row['sort_student_code'] ?? '')
+                );
             })
             ->values();
 
-        $summary['extra'] = $extraSubmissions->count();
-
         return [
             'rows' => $rows,
-            'extra_submissions' => $extraSubmissions,
+            'extra_submissions' => collect(),
             'summary' => $summary,
             'exam_code' => $examCode,
+        ];
+    }
+
+    private function makeResultStudentForSubmission(Submission $submission, ?SchoolStudent $schoolStudent): object
+    {
+        $fullName = $schoolStudent?->full_name
+            ?: trim((string) (($schoolStudent?->last_name ?? '') . ' ' . ($schoolStudent?->first_name ?? '')));
+
+        if ($fullName === '') {
+            $fullName = (string) ($submission->student_name ?: '');
+        }
+
+        $classGroup = $schoolStudent?->class_code
+            ?: $schoolStudent?->class_name
+            ?: '';
+
+        return (object) [
+            'id' => $schoolStudent?->id,
+
+            // STT/Số tờ lấy từ bài thi AI đọc được.
+            'sheet_number' => $submission->sheet_number,
+
+            // MSSV ưu tiên lấy từ kho nếu ghép được.
+            'student_code' => $schoolStudent?->student_code ?: $submission->student_code,
+
+            'student_name' => $fullName,
+            'full_name' => $fullName,
+            'date_of_birth' => $schoolStudent?->date_of_birth,
+            'class_group' => $classGroup,
+            'class_code' => $schoolStudent?->class_code,
+            'class_name' => $schoolStudent?->class_name,
+            'student_status' => $schoolStudent?->student_status,
+
+            // STT gốc trong file sinh viên, chỉ để tra cứu nếu cần.
+            'school_sheet_number' => $schoolStudent?->sheet_number,
         ];
     }
 
