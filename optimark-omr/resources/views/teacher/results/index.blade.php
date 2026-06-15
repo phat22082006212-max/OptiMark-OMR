@@ -63,19 +63,16 @@
         $minScore = $summary['min_score'] ?? 0;
         $total = $summary['total'] ?? 0;
         $completeResults = $completeResults ?? collect();
-        $extraSubmissions = $extraSubmissions ?? collect();
 
         $completeSummary = $completeSummary ?? [
-            'total_students' => 0,
+            'total_submissions' => 0,
             'matched' => 0,
-            'missing' => 0,
             'duplicate' => 0,
             'mismatch' => 0,
             'extra' => 0,
             'warning' => 0,
             'reviewed' => 0,
             'matched_by_student_code' => 0,
-            'matched_by_sheet_number' => 0,
         ];
 
         $selectedCompleteExamCode = $selectedCompleteExamCode ?? null;
@@ -176,12 +173,6 @@
                                 Chấm bài
                             </a>
 
-                            <a href="{{ route('teacher.import.index', request()->only(['exam_id', 'exam_code_id'])) }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
-                                <span class="material-symbols-outlined text-[15px]">upload_file</span>
-                                Import danh sách
-                            </a>
-
                             <a href="{{ route('teacher.results.export', request()->query()) }}"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
                                 <span class="material-symbols-outlined text-[15px]">download</span>
@@ -205,18 +196,11 @@
 
                                 <form method="GET" action="{{ route('teacher.results.export') }}"
                                     class="flex flex-wrap items-center gap-2">
-                                    @foreach (request()->except(['format', 'include_extra', 'exam_code_id']) as $key => $value)
+                                    @foreach (request()->except(['format', 'exam_code_id']) as $key => $value)
                                         <input type="hidden" name="{{ $key }}" value="{{ $value }}">
                                     @endforeach
 
                                     <input type="hidden" name="exam_code_id" value="{{ $selectedCompleteExamCode->id }}">
-
-                                    <label
-                                        class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-amber-200 bg-amber-50 px-2 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                                        <input type="checkbox" name="include_extra" value="1"
-                                            class="h-3.5 w-3.5 rounded-[2px] border-amber-300 text-amber-600 focus:ring-amber-500">
-                                        Kèm bài ngoài DS
-                                    </label>
 
                                     <button type="submit" name="format" value="score_sheet"
                                         class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-2 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
@@ -487,9 +471,8 @@
                             </h2>
 
                             <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                Lấy danh sách sinh viên đã import làm gốc, sau đó ghép với bài chấm theo MSSV.
-                                Nếu MSSV chưa đọc được, hệ thống sẽ ghép dự phòng theo STT/Số tờ để phát hiện thiếu bài,
-                                trùng bài, sai mã đề hoặc bài ngoài danh sách.
+                                Hệ thống lấy bài đã chấm làm gốc, ghép MSSV AI đọc được với Kho sinh viên để bổ sung họ tên,
+                                ngày sinh và lớp. STT/Số tờ lấy từ bài thi AI đọc được.
                             </p>
                         </div>
 
@@ -517,8 +500,8 @@
                                 <div>
                                     <div class="font-bold">Chọn mã đề để xem danh sách hoàn chỉnh</div>
                                     <div>
-                                        Vui lòng chọn một mã đề trong bộ lọc phía trên. Hệ thống sẽ dùng danh
-                                        sách sinh viên đã import của mã đề đó để ghép với bài đã chấm.
+                                        Vui lòng chọn một mã đề trong bộ lọc phía trên. Hệ thống sẽ lấy các bài đã chấm của
+                                        mã đề này và ghép với Kho sinh viên theo MSSV.
                                     </div>
                                 </div>
                             </div>
@@ -533,10 +516,10 @@
                         <div
                             class="ui-reveal-up ui-delay-1 rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                             <div class="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                                DS import
+                                Bài chấm
                             </div>
                             <div class="mt-1 text-[18px] font-extrabold text-slate-900 dark:text-slate-100">
-                                {{ number_format($completeSummary['total_students'] ?? 0) }}
+                                {{ number_format($completeSummary['total_submissions'] ?? 0) }}
                             </div>
                         </div>
 
@@ -547,16 +530,6 @@
                             </div>
                             <div class="mt-1 text-[18px] font-extrabold text-emerald-700 dark:text-emerald-300">
                                 {{ number_format($completeSummary['matched'] ?? 0) }}
-                            </div>
-                        </div>
-
-                        <div
-                            class="ui-reveal-up ui-delay-3 rounded-[2px] border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
-                            <div class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">
-                                Chưa có bài
-                            </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-amber-700 dark:text-amber-300">
-                                {{ number_format($completeSummary['missing'] ?? 0) }}
                             </div>
                         </div>
 
@@ -603,7 +576,7 @@
                         <div
                             class="ui-reveal-up ui-delay-8 rounded-[2px] border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/40">
                             <div class="text-[9px] font-bold uppercase text-rose-700 dark:text-rose-300">
-                                Bài dư
+                                Ngoài kho
                             </div>
                             <div class="mt-1 text-[18px] font-extrabold text-rose-700 dark:text-rose-300">
                                 {{ number_format($completeSummary['extra'] ?? 0) }}
@@ -749,27 +722,7 @@
                                                     title="{{ $completeLabel }}">
                                                     <span class="truncate">{{ $completeLabel }}</span>
                                                 </span>
-                                                @if ($matchedBy === 'sheet_number')
-                                                    <div
-                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[8px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                                                        <span class="material-symbols-outlined text-[10px]">pin</span>
-                                                        <span class="truncate">Ghép STT</span>
-                                                    </div>
-                                                @elseif ($matchedBy === 'student_code')
-                                                    <div
-                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                        <span class="material-symbols-outlined text-[10px]">badge</span>
-                                                        <span class="truncate">Ghép MSSV</span>
-                                                    </div>
-                                                @endif
-
-                                                @if ($matchedBy === 'sheet_number')
-                                                    <div
-                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[8px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                                                        <span class="material-symbols-outlined text-[10px]">pin</span>
-                                                        <span class="truncate">Ghép STT</span>
-                                                    </div>
-                                                @elseif ($matchedBy === 'student_code')
+                                                @if ($matchedBy === 'student_code')
                                                     <div
                                                         class="mt-1 inline-flex max-w-full items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                                         <span class="material-symbols-outlined text-[10px]">badge</span>
@@ -810,7 +763,7 @@
                                     @empty
                                         <tr>
                                             <td colspan="11" class="px-3 py-8 text-center text-slate-500">
-                                                Chưa có sinh viên nào trong danh sách import của mã đề này.
+                                                Chưa có bài chấm nào của mã đề này.
                                             </td>
                                         </tr>
                                     @endforelse
@@ -883,12 +836,7 @@
                                     <span class="rounded-[2px] border px-2 py-1">
                                         {{ $completeLabel }}
                                     </span>
-                                    @if ($matchedBy === 'sheet_number')
-                                        <span
-                                            class="rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700">
-                                            Ghép theo STT
-                                        </span>
-                                    @elseif ($matchedBy === 'student_code')
+                                    @if ($matchedBy === 'student_code')
                                         <span
                                             class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700">
                                             Ghép theo MSSV
@@ -924,38 +872,6 @@
                             </div>
                         @endforelse
                     </div>
-
-                    @if ($extraSubmissions->count() > 0)
-                        <div
-                            class="rounded-[2px] border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/30">
-                            <div
-                                class="mb-2 flex items-center gap-2 text-[12px] font-bold text-rose-700 dark:text-rose-300">
-                                <span class="material-symbols-outlined text-[16px]">person_alert</span>
-                                Bài ngoài danh sách import
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-                                @foreach ($extraSubmissions as $extraSubmission)
-                                    <a href="{{ route('teacher.grading.show', $extraSubmission) }}"
-                                        class="ui-hover-lift rounded-[2px] border border-rose-200 bg-white p-2 text-[11px] text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <span class="truncate font-mono font-bold">
-                                                {{ $extraSubmission->student_code }}
-                                            </span>
-
-                                            <span class="shrink-0 font-bold">
-                                                {{ number_format((float) $extraSubmission->score, 2) }}
-                                            </span>
-                                        </div>
-
-                                        <div class="mt-1 truncate text-[10px]">
-                                            {{ $extraSubmission->original_filename ?: 'Không có tên file' }}
-                                        </div>
-                                    </a>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
                 </div>
             @endif
         </section>

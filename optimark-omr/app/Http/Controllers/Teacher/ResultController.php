@@ -52,8 +52,8 @@ class ResultController extends Controller
         $studentListStats = collect();
 
         $schoolStudentSummary = [
-            'total_students' => SchoolStudent::query()->count(),
-            'active_students' => SchoolStudent::query()
+            'total_school_students' => SchoolStudent::query()->count(),
+            'active_school_students' => SchoolStudent::query()
                 ->where('student_status', 'Còn học')
                 ->count(),
             'last_imported_at' => SchoolStudent::query()
@@ -88,7 +88,6 @@ class ResultController extends Controller
         );
 
         $completeResults = $completeResultData['rows'];
-        $extraSubmissions = $completeResultData['extra_submissions'];
         $completeSummary = $completeResultData['summary'];
         $selectedCompleteExamCode = $completeResultData['exam_code'];
 
@@ -101,7 +100,6 @@ class ResultController extends Controller
             'studentListStats',
             'schoolStudentSummary',
             'completeResults',
-            'extraSubmissions',
             'completeSummary',
             'selectedCompleteExamCode'
         ));
@@ -117,17 +115,11 @@ class ResultController extends Controller
                 request: $request
             );
 
-            $hasImportedStudentList = ($completeData['summary']['total_students'] ?? 0) > 0;
+            $hasSubmissions = ($completeData['summary']['total_submissions'] ?? 0) > 0;
 
-            if ($completeData['exam_code'] && $hasImportedStudentList) {
+            if ($completeData['exam_code'] && $hasSubmissions) {
                 $examCode = $completeData['exam_code'];
                 $format = $request->input('format', 'score_sheet');
-                $includeExtra = $request->boolean('include_extra');
-
-                if (!$includeExtra) {
-                    $completeData['extra_submissions'] = collect();
-                    $completeData['summary']['extra'] = 0;
-                }
 
                 if ($format === 'table') {
                     $filename = 'bang-diem-hoan-chinh-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.xlsx';
@@ -141,10 +133,8 @@ class ResultController extends Controller
                         [
                             'format' => $format,
                             'filename' => $filename,
-                            'include_extra' => $includeExtra,
-                            'total_students' => $completeData['summary']['total_students'] ?? 0,
+                            'total_submissions' => $completeData['summary']['total_submissions'] ?? 0,
                             'matched' => $completeData['summary']['matched'] ?? 0,
-                            'missing' => $completeData['summary']['missing'] ?? 0,
                             'extra' => $completeData['summary']['extra'] ?? 0,
                         ]
                     );
@@ -167,19 +157,15 @@ class ResultController extends Controller
                         [
                             'format' => $format,
                             'filename' => $filename,
-                            'include_extra' => $includeExtra,
-                            'total_students' => $completeData['summary']['total_students'] ?? 0,
+                            'total_submissions' => $completeData['summary']['total_submissions'] ?? 0,
                             'matched' => $completeData['summary']['matched'] ?? 0,
-                            'missing' => $completeData['summary']['missing'] ?? 0,
                             'extra' => $completeData['summary']['extra'] ?? 0,
                         ]
                     );
 
                     $pdf = Pdf::loadView('teacher.results.pdf.score-sheet', [
                         'rows' => $completeData['rows'],
-                        'extraSubmissions' => $completeData['extra_submissions'],
                         'examCode' => $examCode,
-                        'includeExtra' => $includeExtra,
                     ])->setPaper('a4', 'portrait');
 
                     return $pdf->download($filename);
@@ -196,10 +182,8 @@ class ResultController extends Controller
                     [
                         'format' => $format,
                         'filename' => $filename,
-                        'include_extra' => $includeExtra,
-                        'total_students' => $completeData['summary']['total_students'] ?? 0,
+                        'total_submissions' => $completeData['summary']['total_submissions'] ?? 0,
                         'matched' => $completeData['summary']['matched'] ?? 0,
-                        'missing' => $completeData['summary']['missing'] ?? 0,
                         'extra' => $completeData['summary']['extra'] ?? 0,
                     ]
                 );
@@ -287,24 +271,22 @@ class ResultController extends Controller
             });
         }
     }
+
     private function buildCompleteResults(int $teacherId, Request $request): array
     {
         $examCodeId = $request->integer('exam_code_id');
 
         $emptyResult = [
             'rows' => collect(),
-            'extra_submissions' => collect(),
             'summary' => [
-                'total_students' => 0,
+                'total_submissions' => 0,
                 'matched' => 0,
-                'missing' => 0,
                 'duplicate' => 0,
                 'mismatch' => 0,
                 'extra' => 0,
                 'warning' => 0,
                 'reviewed' => 0,
                 'matched_by_student_code' => 0,
-                'matched_by_sheet_number' => 0,
             ],
             'exam_code' => null,
         ];
@@ -351,7 +333,6 @@ class ResultController extends Controller
         if ($submissions->isEmpty()) {
             return [
                 'rows' => collect(),
-                'extra_submissions' => collect(),
                 'summary' => $emptyResult['summary'],
                 'exam_code' => $examCode,
             ];
@@ -377,16 +358,14 @@ class ResultController extends Controller
             });
 
         $summary = [
-            'total_students' => $submissions->count(),
+            'total_submissions' => $submissions->count(),
             'matched' => 0,
-            'missing' => 0,
             'duplicate' => 0,
             'mismatch' => 0,
             'extra' => 0,
             'warning' => 0,
             'reviewed' => 0,
             'matched_by_student_code' => 0,
-            'matched_by_sheet_number' => 0,
         ];
 
         $rows = $submissions
@@ -475,7 +454,6 @@ class ResultController extends Controller
 
         return [
             'rows' => $rows,
-            'extra_submissions' => collect(),
             'summary' => $summary,
             'exam_code' => $examCode,
         ];
@@ -514,25 +492,6 @@ class ResultController extends Controller
             // STT gốc trong file sinh viên, chỉ để tra cứu nếu cần.
             'school_sheet_number' => $schoolStudent?->sheet_number,
         ];
-    }
-
-    private function pickBestSubmission($submissions): ?Submission
-    {
-        $priority = [
-            'reviewed' => 0,
-            'graded' => 1,
-            'warning' => 2,
-            'manual_review' => 3,
-        ];
-
-        return $submissions
-            ->sortBy(function ($submission) use ($priority) {
-                $statusPriority = $priority[$submission->status] ?? 9;
-                $timestamp = optional($submission->graded_at)->timestamp ?? 0;
-
-                return sprintf('%02d-%010d', $statusPriority, 9999999999 - $timestamp);
-            })
-            ->first();
     }
 
     private function makeStudentCodeMatchKey(?string $studentCode): string

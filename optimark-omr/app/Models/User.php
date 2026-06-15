@@ -92,11 +92,6 @@ class User extends Authenticatable
         return $this->hasMany(Submission::class, 'teacher_id');
     }
 
-    public function importedExamStudents(): HasMany
-    {
-        return $this->hasMany(ExamStudent::class, 'imported_by');
-    }
-
     public function reviewedLogs(): HasMany
     {
         return $this->hasMany(SubmissionReviewLog::class, 'reviewed_by');

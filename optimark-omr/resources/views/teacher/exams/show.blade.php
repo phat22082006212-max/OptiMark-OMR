@@ -27,8 +27,6 @@
         $academicYear = $exam->academic_year ?: $exam->school_year;
         $creditCount = $exam->credit_count ?: $exam->credits;
         $examRoom = $exam->exam_room ?: $exam->room;
-
-        $studentListCount = $exam->exam_students_count ?? 0;
         $submissionCount = $exam->submissions_count ?? 0;
         $batchCount = $exam->submission_batches_count ?? 0;
     @endphp
@@ -260,7 +258,7 @@
 
                 <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
                     class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Danh sách SV
+                    Kết quả ghép
                 </a>
 
                 <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
@@ -490,7 +488,8 @@
                             Xuất phiếu ghi điểm
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                            Chọn mã đề để xuất phiếu ghi điểm Excel/PDF theo danh sách sinh viên đã import.
+                            Chọn mã đề để xuất phiếu ghi điểm Excel/PDF. Hệ thống dùng bài đã chấm, ghép MSSV với Kho sinh
+                            viên và lấy STT/Số tờ từ bài thi AI đọc được.
                         </p>
                     </div>
 
@@ -508,9 +507,8 @@
                         @foreach ($exam->examCodes as $examCode)
                             @php
                                 $answerCount = $examCode->answer_keys_count ?? 0;
-                                $studentCount = $examCode->exam_students_count ?? 0;
                                 $submissionByCodeCount = $examCode->submissions_count ?? 0;
-                                $hasStudentList = $studentCount > 0;
+                                $hasSubmissions = $submissionByCodeCount > 0;
                             @endphp
 
                             <div
@@ -530,7 +528,7 @@
                                                         Mã đề {{ $examCode->code }}
                                                     </div>
                                                     <div class="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                                                        Dữ liệu xuất theo danh sách sinh viên đã import cho mã đề này.
+                                                        Dữ liệu xuất từ bài đã chấm và tự ghép với Kho sinh viên theo MSSV.
                                                     </div>
                                                 </div>
                                             </div>
@@ -559,11 +557,11 @@
                                             class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-2 text-center dark:border-emerald-900 dark:bg-emerald-950/40">
                                             <div
                                                 class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                                                Sinh viên
+                                                Ghép kho SV
                                             </div>
                                             <div
                                                 class="mt-0.5 text-[12px] font-extrabold text-emerald-800 dark:text-emerald-200">
-                                                {{ number_format($studentCount) }}
+                                                Theo MSSV
                                             </div>
                                         </div>
 
@@ -580,11 +578,11 @@
                                         </div>
                                     </div>
 
-                                    @if (!$hasStudentList)
+                                    @if (!$hasSubmissions)
                                         <div
                                             class="mt-3 flex items-start gap-2 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-semibold leading-4 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
                                             <span class="material-symbols-outlined mt-0.5 text-[14px]">warning</span>
-                                            <span>Mã đề này chưa có danh sách sinh viên import.</span>
+                                            <span>Mã đề này chưa có bài chấm. Hãy chấm bài trước khi xuất phiếu.</span>
                                         </div>
                                     @endif
                                 </div>
@@ -595,15 +593,8 @@
                                     <input type="hidden" name="exam_code_id" value="{{ $examCode->id }}">
 
                                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                        <label
-                                            class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-[2px] border border-amber-200 bg-amber-50 px-2 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                                            <input type="checkbox" name="include_extra" value="1"
-                                                class="h-3.5 w-3.5 rounded-[2px] border-amber-300 text-amber-600 focus:ring-amber-500">
-                                            Kèm bài ngoài DS
-                                        </label>
-
                                         <div class="flex flex-wrap gap-2">
-                                            @if ($hasStudentList)
+                                            @if ($hasSubmissions)
                                                 <button type="submit" name="format" value="score_sheet"
                                                     class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
                                                     <span class="material-symbols-outlined text-[13px]">download</span>
@@ -618,14 +609,14 @@
                                                 </button>
                                             @else
                                                 <button type="button"
-                                                    onclick="showToast('Chưa có danh sách sinh viên', 'Hãy import danh sách sinh viên cho mã đề {{ $examCode->code }} trước khi xuất phiếu.', 'warning');"
+                                                    onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất phiếu.', 'warning');"
                                                     class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white opacity-60">
                                                     <span class="material-symbols-outlined text-[13px]">download</span>
                                                     Excel phiếu
                                                 </button>
 
                                                 <button type="button"
-                                                    onclick="showToast('Chưa có danh sách sinh viên', 'Hãy import danh sách sinh viên cho mã đề {{ $examCode->code }} trước khi xuất PDF.', 'warning');"
+                                                    onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất PDF.', 'warning');"
                                                     class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white opacity-60">
                                                     <span
                                                         class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
@@ -652,8 +643,7 @@
                             <div>
                                 <div class="font-bold">Chưa có mã đề để xuất phiếu ghi điểm</div>
                                 <div>
-                                    Vui lòng thêm mã đề và import danh sách sinh viên cho từng mã đề trước khi xuất phiếu
-                                    ghi điểm.
+                                    Vui lòng thêm mã đề, nhập đáp án và chấm bài trước khi xuất phiếu ghi điểm.
                                 </div>
                             </div>
                         </div>
@@ -835,21 +825,6 @@
                             <div
                                 class="mb-1 flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
                                 <span
-                                    class="material-symbols-outlined text-[15px] {{ $studentListCount > 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
-                                    {{ $studentListCount > 0 ? 'check_circle' : 'radio_button_unchecked' }}
-                                </span>
-                                Excel sinh viên
-                            </div>
-                            <p class="text-[10px] text-slate-500 dark:text-slate-400">
-                                {{ $studentListCount > 0 ? 'Đã import ' . number_format($studentListCount) . ' sinh viên.' : 'Chưa import danh sách sinh viên.' }}
-                            </p>
-                        </div>
-
-                        <div
-                            class="rounded-[2px] border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-                            <div
-                                class="mb-1 flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
-                                <span
                                     class="material-symbols-outlined text-[15px] {{ $submissionCount > 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
                                     {{ $submissionCount > 0 ? 'check_circle' : 'radio_button_unchecked' }}
                                 </span>
@@ -889,12 +864,6 @@
                                 </button>
                             @endif
 
-                            <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                                class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
-                                <span class="material-symbols-outlined text-[15px]">group_add</span>
-                                Import DS sinh viên
-                            </a>
-
                             <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
                                 class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-800">
                                 <span class="material-symbols-outlined text-[15px]">document_scanner</span>
@@ -932,8 +901,8 @@
                             Việc cần làm trước khi chấm bài
                         </h2>
                         <p class="mt-1 text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-                            Kỳ thi cần có ít nhất một mã đề, đáp án đầy đủ theo số câu hỏi, danh sách sinh viên từ Excel
-                            và ảnh bài làm trước khi hệ thống AI có thể chấm điểm.
+                            Kỳ thi cần có ít nhất một mã đề, đáp án đầy đủ theo số câu hỏi và ảnh bài làm trước khi hệ thống
+                            có thể chấm điểm. Thông tin sinh viên sẽ được ghép tự động từ Kho sinh viên do Admin quản lý.
                         </p>
                     </div>
                 </div>

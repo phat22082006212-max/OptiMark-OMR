@@ -15,13 +15,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, WithColumnFormatting, WithStrictNullComparison, WithStyles
 {
     private Collection $rows;
-    private Collection $extraSubmissions;
     private mixed $examCode;
 
     public function __construct(array $completeData)
     {
         $this->rows = $completeData['rows'] ?? collect();
-        $this->extraSubmissions = $completeData['extra_submissions'] ?? collect();
         $this->examCode = $completeData['exam_code'] ?? null;
     }
 
@@ -33,7 +31,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
             'Họ tên',
             'Ngày sinh',
             'Lớp',
-            'Mã đề danh sách',
+            'Mã đề chấm',
             'Mã đề AI đọc',
             'Điểm',
             'Tổng câu',
@@ -84,39 +82,6 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
             $orderNumber++;
         }
 
-        if ($this->extraSubmissions->count() > 0) {
-            $data[] = $this->emptyRow();
-
-            $sectionRow = $this->emptyRow();
-            $sectionRow[0] = 'BÀI NGOÀI DANH SÁCH';
-            $sectionRow[16] = 'Các bài này có MSSV/STT không nằm trong danh sách import của mã đề.';
-            $data[] = $sectionRow;
-
-            foreach ($this->extraSubmissions as $extraSubmission) {
-                $data[] = [
-                    'Ngoài DS',
-                    (string) $extraSubmission->student_code,
-                    (string) ($extraSubmission->student_name ?: ''),
-                    '',
-                    '',
-                    (string) optional($this->examCode)->code,
-                    (string) ($extraSubmission->detected_exam_code ?: ''),
-                    (float) $extraSubmission->score,
-                    (int) $extraSubmission->total_questions,
-                    (int) $extraSubmission->correct_count,
-                    (int) $extraSubmission->wrong_count,
-                    (int) $extraSubmission->blank_count,
-                    (int) $extraSubmission->multiple_count,
-                    'Bài ngoài danh sách',
-                    'Không ghép',
-                    $this->getSubmissionStatusLabel((string) $extraSubmission->status),
-                    'MSSV/STT không nằm trong danh sách sinh viên đã import.',
-                    (string) ($extraSubmission->original_filename ?: ''),
-                    optional($extraSubmission->graded_at)->format('d/m/Y H:i:s'),
-                ];
-            }
-        }
-
         return $data;
     }
 
@@ -125,7 +90,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
         return [
             'B' => NumberFormat::FORMAT_TEXT, // MSSV
             'D' => NumberFormat::FORMAT_TEXT, // Ngày sinh
-            'F' => NumberFormat::FORMAT_TEXT, // Mã đề danh sách
+            'F' => NumberFormat::FORMAT_TEXT, // Mã đề chấm
             'G' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
             'H' => '0.00',                    // Điểm
         ];
@@ -143,16 +108,10 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
         return [];
     }
 
-    private function emptyRow(): array
-    {
-        return array_fill(0, count($this->headings()), '');
-    }
-
     private function getMatchedByLabel(?string $matchedBy): string
     {
         return match ($matchedBy) {
             'student_code' => 'Theo 10 số cuối MSSV',
-            'sheet_number' => 'Theo STT/Số tờ',
             default => '',
         };
     }

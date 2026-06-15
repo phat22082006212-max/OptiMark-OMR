@@ -75,9 +75,8 @@
                         </h1>
 
                         <p class="mt-1 max-w-[820px] text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                            Theo dõi người dùng, giảng viên, kỳ thi, dữ liệu import, bài chấm, cảnh báo và hoạt động hiệu
-                            chỉnh
-                            trên toàn hệ thống.
+                            Theo dõi người dùng, giảng viên, kỳ thi, Kho sinh viên, bài chấm, cảnh báo và hoạt động hiệu
+                            chỉnh trên toàn hệ thống.
                         </p>
                     </div>
 
@@ -278,14 +277,13 @@
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <div class="text-[10px] font-bold uppercase text-violet-700 dark:text-violet-300">
-                            DS sinh viên import
+                            Kho sinh viên
                         </div>
                         <div class="mt-2 text-[24px] font-extrabold text-violet-700 dark:text-violet-300">
-                            {{ number_format($summary['total_imported_students'] ?? 0) }}
+                            {{ number_format($summary['total_school_students'] ?? 0) }}
                         </div>
                     </div>
-                    <span
-                        class="material-symbols-outlined text-[26px] text-violet-700 dark:text-violet-300">upload_file</span>
+                    <span class="material-symbols-outlined text-[26px] text-violet-700 dark:text-violet-300">groups</span>
                 </div>
             </div>
         </section>
@@ -673,10 +671,10 @@
                     <div
                         class="rounded-[2px] border border-violet-200 bg-violet-50 p-3 dark:border-violet-900 dark:bg-violet-950/40">
                         <div class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">
-                            Mã đề thiếu DS
+                            Kho sinh viên
                         </div>
                         <div class="mt-1 text-[20px] font-extrabold text-violet-700 dark:text-violet-300">
-                            {{ number_format($systemHealth['empty_roster_exam_codes'] ?? 0) }}
+                            {{ number_format($systemHealth['school_students'] ?? 0) }}
                         </div>
                     </div>
 
@@ -786,7 +784,7 @@
                                     title: function(items) {
                                         const index = items?.[0]?.dataIndex ?? 0;
                                         return dailyStats[index]?.label || dailyStats[index]?.date ||
-                                        '';
+                                            '';
                                     },
                                     label: function(context) {
                                         return `${context.dataset.label}: ${context.raw} bài`;
@@ -847,9 +845,9 @@
                         labels: ['Đã chấm', 'Cảnh báo', 'Cần kiểm tra', 'Đã hiệu chỉnh'],
                         datasets: [{
                             data: statusTotal > 0 ? statusData : [1],
-                            backgroundColor: statusTotal > 0 ?
-                                ['#059669', '#d97706', '#dc2626', '#7c3aed'] :
-                                ['#cbd5e1'],
+                            backgroundColor: statusTotal > 0 ? ['#059669', '#d97706', '#dc2626',
+                                '#7c3aed'
+                            ] : ['#cbd5e1'],
                             borderColor: isDark ? '#020617' : '#ffffff',
                             borderWidth: 3,
                             hoverOffset: 6,

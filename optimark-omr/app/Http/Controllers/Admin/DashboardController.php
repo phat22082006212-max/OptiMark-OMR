@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use App\Models\SchoolStudent;
 
 class DashboardController extends Controller
 {
@@ -50,7 +51,7 @@ class DashboardController extends Controller
         $totalExams = DB::table('exams')->count();
         $totalExamCodes = DB::table('exam_codes')->count();
         $totalAnswerKeys = DB::table('answer_keys')->count();
-        $totalImportedStudents = DB::table('exam_students')->count();
+        $totalSchoolStudents = SchoolStudent::query()->count();
         $totalBatches = DB::table('submission_batches')->count();
 
         $totalSubmissions = (clone $submissionScope)
@@ -172,13 +173,13 @@ class DashboardController extends Controller
                 ->get()
                 ->count(),
 
-            'empty_roster_exam_codes' => DB::table('exam_codes')
-                ->leftJoin('exam_students', 'exam_codes.id', '=', 'exam_students.exam_code_id')
-                ->select('exam_codes.id')
-                ->groupBy('exam_codes.id')
-                ->havingRaw('COUNT(exam_students.id) = 0')
-                ->get()
-                ->count(),
+            // Không còn dùng import danh sách theo mã đề.
+            'empty_roster_exam_codes' => 0,
+
+            // Kho sinh viên toàn trường.
+            'school_students' => $totalSchoolStudents,
+            'school_students_last_imported_at' => SchoolStudent::query()
+                ->max('imported_at'),
 
             'failed_jobs' => DB::table('failed_jobs')->count(),
         ];
@@ -193,7 +194,8 @@ class DashboardController extends Controller
             'total_exams' => $totalExams,
             'total_exam_codes' => $totalExamCodes,
             'total_answer_keys' => $totalAnswerKeys,
-            'total_imported_students' => $totalImportedStudents,
+            'total_school_students' => $totalSchoolStudents,
+            'total_imported_students' => $totalSchoolStudents,
             'total_batches' => $totalBatches,
             'total_submissions' => $totalSubmissions,
             'need_review_count' => $needReviewCount,

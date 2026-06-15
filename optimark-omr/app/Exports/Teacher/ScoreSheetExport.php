@@ -18,17 +18,14 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, WithStrictNullComparison
 {
     private Collection $rows;
-    private Collection $extraSubmissions;
     private mixed $examCode;
 
     private int $lastRow = 7;
     private int $rowsPerPage = 33;
-    private ?int $extraStartRow = null;
 
     public function __construct(array $completeData)
     {
         $this->rows = $completeData['rows'] ?? collect();
-        $this->extraSubmissions = $completeData['extra_submissions'] ?? collect();
         $this->examCode = $completeData['exam_code'] ?? null;
     }
 
@@ -205,30 +202,6 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
             $orderNumber++;
         }
 
-        if ($this->extraSubmissions->count() > 0) {
-            $this->extraStartRow = count($data) + 2;
-
-            $data[] = ['', '', '', '', '', '', '', '', '', '', ''];
-            $data[] = ['BÀI NGOÀI DANH SÁCH', '', '', '', '', '', '', '', '', '', ''];
-            $data[] = ['STT', 'MSSV', 'Họ và tên', 'Ngày sinh', 'Lớp', 'Đ.KT', 'Đ.Thi', 'Ký tên', 'Đề', 'Số tờ', 'Ghi chú'];
-
-            foreach ($this->extraSubmissions as $index => $extraSubmission) {
-                $data[] = [
-                    $index + 1,
-                    (string) $extraSubmission->student_code,
-                    (string) ($extraSubmission->student_name ?: ''),
-                    '',
-                    '',
-                    '',
-                    (float) $extraSubmission->score,
-                    '',
-                    (string) ($extraSubmission->detected_exam_code ?: optional($this->examCode)->code),
-                    '',
-                    'MSSV không nằm trong danh sách import.',
-                ];
-            }
-        }
-
         $this->lastRow = count($data);
 
         return $data;
@@ -260,7 +233,6 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
                 $this->applyRowHeights($sheet, $lastRow);
                 $this->applyPrintSettings($sheet, $lastRow);
                 $this->applyPageBreaks($sheet);
-                $this->styleExtraSection($sheet);
             },
         ];
     }
@@ -281,10 +253,6 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
         $sheet->mergeCells('C5:D5');
         $sheet->mergeCells('E5:F5');
         $sheet->mergeCells('G5:K5');
-
-        if ($this->extraStartRow) {
-            $sheet->mergeCells("A{$this->extraStartRow}:K{$this->extraStartRow}");
-        }
     }
 
     private function applyFontAndAlignment(Worksheet $sheet, int $lastRow): void
@@ -420,37 +388,6 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
                 $sheet->setBreak("A{$breakRow}", Worksheet::BREAK_ROW);
             }
         }
-
-        if ($this->extraStartRow) {
-            $sheet->setBreak("A{$this->extraStartRow}", Worksheet::BREAK_ROW);
-        }
-    }
-
-    private function styleExtraSection(Worksheet $sheet): void
-    {
-        if (!$this->extraStartRow) {
-            return;
-        }
-
-        $titleRow = $this->extraStartRow;
-        $headerRow = $this->extraStartRow + 1;
-
-        $sheet->getStyle("A{$titleRow}:K{$titleRow}")
-            ->getFont()
-            ->setBold(true)
-            ->setSize(12);
-
-        $sheet->getStyle("A{$titleRow}:K{$titleRow}")
-            ->getAlignment()
-            ->setHorizontal(Alignment::HORIZONTAL_CENTER);
-
-        $sheet->getStyle("A{$headerRow}:K{$headerRow}")
-            ->getFont()
-            ->setBold(true);
-
-        $sheet->getStyle("A{$headerRow}:K{$headerRow}")
-            ->getAlignment()
-            ->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }
 
     private function getClassGroupText(): string

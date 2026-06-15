@@ -82,7 +82,6 @@ class ExamController extends Controller
         $exam->loadCount([
             'examCodes',
             'answerKeys',
-            'examStudents',
             'submissions',
             'submissionBatches',
         ]);
@@ -92,7 +91,6 @@ class ExamController extends Controller
             'examCodes' => fn($query) => $query
                 ->withCount([
                     'answerKeys',
-                    'examStudents',
                     'submissions',
                 ])
                 ->latest(),

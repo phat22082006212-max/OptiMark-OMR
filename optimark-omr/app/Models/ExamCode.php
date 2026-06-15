@@ -26,11 +26,6 @@ class ExamCode extends Model
         return $this->hasMany(AnswerKey::class);
     }
 
-    public function examStudents()
-    {
-        return $this->hasMany(ExamStudent::class);
-    }
-
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);

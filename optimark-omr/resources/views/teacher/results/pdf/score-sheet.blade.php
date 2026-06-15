@@ -380,53 +380,6 @@
             @endif
         </div>
     @endforeach
-
-    @if ($includeExtra && $extraSubmissions->count() > 0)
-        <div class="page">
-            <table class="top-table">
-                <tr>
-                    <td class="school">
-                        BỘ GIÁO DỤC VÀ ĐÀO TẠO<br>
-                        TRƯỜNG ĐẠI HỌC KIÊN GIANG
-                    </td>
-                    <td class="title">
-                        BÀI NGOÀI DANH SÁCH<br>
-                        PHỤ LỤC KIỂM TRA
-                    </td>
-                </tr>
-            </table>
-
-            <div class="extra-title">
-                Các bài dưới đây có MSSV không nằm trong danh sách sinh viên đã import.
-            </div>
-
-            <table class="score-table">
-                <thead>
-                    <tr>
-                        <th style="width: 6%;">STT</th>
-                        <th style="width: 16%;">MSSV</th>
-                        <th style="width: 28%;">Họ tên</th>
-                        <th style="width: 10%;">Điểm</th>
-                        <th style="width: 10%;">Mã đề AI</th>
-                        <th style="width: 30%;">Ghi chú</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @foreach ($extraSubmissions as $extraSubmission)
-                        <tr>
-                            <td class="center">{{ $loop->iteration }}</td>
-                            <td class="center mssv">{{ $extraSubmission->student_code }}</td>
-                            <td>{{ $extraSubmission->student_name ?: '' }}</td>
-                            <td class="center">{{ number_format((float) $extraSubmission->score, 1) }}</td>
-                            <td class="center">{{ $extraSubmission->detected_exam_code ?: $examCode->code }}</td>
-                            <td class="note">MSSV không nằm trong danh sách import.</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
 </body>
 
 </html>

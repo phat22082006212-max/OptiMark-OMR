@@ -54,11 +54,6 @@ class Exam extends Model
         return $this->hasMany(AnswerKey::class);
     }
 
-    public function examStudents(): HasMany
-    {
-        return $this->hasMany(ExamStudent::class);
-    }
-
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);

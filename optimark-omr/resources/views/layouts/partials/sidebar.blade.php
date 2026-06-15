@@ -91,13 +91,6 @@
                         'url' => url('/teacher/exams'),
                         'active' => request()->is('teacher/exams*'),
                     ],
-                    [
-                        'label' => 'Import danh sách',
-                        'icon' => 'upload_file',
-                        'url' => url('/teacher/import'),
-                        'active' => request()->is('teacher/import*'),
-                        'hint' => 'Excel',
-                    ],
                 ],
             ],
             [

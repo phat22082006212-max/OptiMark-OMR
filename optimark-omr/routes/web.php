@@ -12,7 +12,6 @@ use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyControll
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\ExamCodeController as TeacherExamCodeController;
 use App\Http\Controllers\Teacher\ExamController as TeacherExamController;
-use App\Http\Controllers\Teacher\ImportController as TeacherImportController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
 
@@ -98,24 +97,6 @@ Route::middleware(['auth', 'verified', 'role:teacher'])
 
         Route::post('exam-codes/{examCode}/answer-keys/scan-ai', [TeacherAnswerKeyController::class, 'scanAi'])
             ->name('exam-codes.answer-keys.scan-ai');
-
-        Route::get('import', [TeacherImportController::class, 'index'])
-            ->name('import.index');
-
-        Route::post('import', [TeacherImportController::class, 'store'])
-            ->name('import.store');
-
-        Route::get('import/template', [TeacherImportController::class, 'template'])
-            ->name('import.template');
-
-        Route::get('import/export', [TeacherImportController::class, 'export'])
-            ->name('import.export');
-
-        Route::delete('import/clear', [TeacherImportController::class, 'clear'])
-            ->name('import.clear');
-
-        Route::delete('import/{examStudent}', [TeacherImportController::class, 'destroy'])
-            ->name('import.destroy');
 
         Route::get('grading', [TeacherSubmissionController::class, 'index'])
             ->name('grading.index');
