@@ -20,7 +20,7 @@ class ResultsExport implements FromCollection, WithHeadings, WithMapping, Should
     public function __construct(Builder $query)
     {
         $this->rows = $query
-            ->with(['exam', 'examCode'])
+            ->with(['exam', 'examCode', 'examGroup'])
             ->latest('graded_at')
             ->get();
     }
@@ -37,6 +37,7 @@ class ResultsExport implements FromCollection, WithHeadings, WithMapping, Should
             'MSSV',
             'Họ tên',
             'Kỳ thi',
+            'Nhóm thi',
             'Mã học phần',
             'Mã đề chấm',
             'Mã đề AI đọc',
@@ -77,6 +78,7 @@ class ResultsExport implements FromCollection, WithHeadings, WithMapping, Should
             (string) $submission->student_code,
             (string) ($submission->student_name ?: ''),
             (string) optional($submission->exam)->subject_name,
+            (string) optional($submission->examGroup)->group_name,
             (string) optional($submission->exam)->subject_code,
             (string) optional($submission->examCode)->code,
             (string) ($submission->detected_exam_code ?: ''),
@@ -98,9 +100,9 @@ class ResultsExport implements FromCollection, WithHeadings, WithMapping, Should
     {
         return [
             'B' => NumberFormat::FORMAT_TEXT, // MSSV không bị mất số 0 đầu
-            'F' => NumberFormat::FORMAT_TEXT, // Mã đề chấm
-            'G' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
-            'H' => '0.00',                    // Điểm
+            'G' => NumberFormat::FORMAT_TEXT, // Mã đề chấm
+            'H' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
+            'I' => '0.00',                    // Điểm
         ];
     }
 

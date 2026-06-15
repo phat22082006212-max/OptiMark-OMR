@@ -19,6 +19,7 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
 {
     private Collection $rows;
     private mixed $examCode;
+    private mixed $examGroup;
 
     private int $lastRow = 7;
     private int $rowsPerPage = 33;
@@ -27,6 +28,7 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
     {
         $this->rows = $completeData['rows'] ?? collect();
         $this->examCode = $completeData['exam_code'] ?? null;
+        $this->examGroup = $completeData['exam_group'] ?? null;
     }
 
     public function array(): array
@@ -53,15 +55,17 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
             ?: ''
         );
 
-        $examDate = $this->formatDate(data_get($exam, 'exam_date'));
+        $examDate = $this->formatDate(data_get($this->examGroup, 'exam_date') ?: data_get($exam, 'exam_date'));
 
         $examShift = (string) (
-            data_get($exam, 'exam_shift')
+            data_get($this->examGroup, 'exam_shift')
+            ?: data_get($exam, 'exam_shift')
             ?: ''
         );
 
         $examRoom = (string) (
-            data_get($exam, 'exam_room')
+            data_get($this->examGroup, 'exam_room')
+            ?: data_get($exam, 'exam_room')
             ?: data_get($exam, 'room')
             ?: ''
         );
@@ -392,6 +396,16 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
 
     private function getClassGroupText(): string
     {
+        $groupText = trim(implode(' - ', array_filter([
+            data_get($this->examGroup, 'group_name'),
+            data_get($this->examGroup, 'class_code'),
+            data_get($this->examGroup, 'class_name'),
+        ])));
+
+        if ($groupText !== '') {
+            return $groupText;
+        }
+
         $classGroupFromStudents = $this->rows
             ->map(function ($row) {
                 return (string) data_get($row, 'student.class_group', '');

@@ -31,6 +31,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
             'Họ tên',
             'Ngày sinh',
             'Lớp',
+            'Nhóm thi',
             'Mã đề chấm',
             'Mã đề AI đọc',
             'Điểm',
@@ -63,6 +64,7 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
                 (string) ($student->student_name ?: ''),
                 optional($student->date_of_birth)->format('d/m/Y') ?: '',
                 (string) ($student->class_group ?: ''),
+                $submission ? (string) optional($submission->examGroup)->group_name : '',
                 (string) optional($this->examCode)->code,
                 $submission ? (string) ($submission->detected_exam_code ?: '') : '',
                 $submission ? (float) $submission->score : null,
@@ -90,9 +92,9 @@ class CompleteResultsExport implements FromArray, WithHeadings, ShouldAutoSize, 
         return [
             'B' => NumberFormat::FORMAT_TEXT, // MSSV
             'D' => NumberFormat::FORMAT_TEXT, // Ngày sinh
-            'F' => NumberFormat::FORMAT_TEXT, // Mã đề chấm
-            'G' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
-            'H' => '0.00',                    // Điểm
+            'G' => NumberFormat::FORMAT_TEXT, // Mã đề chấm
+            'H' => NumberFormat::FORMAT_TEXT, // Mã đề AI đọc
+            'I' => '0.00',                    // Điểm
         ];
     }
 

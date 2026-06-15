@@ -22,6 +22,19 @@
                         })
                         ->values()
                         ->toArray(),
+                    'exam_groups' => $exam->examGroups
+                        ->map(function ($group) {
+                            return [
+                                'id' => $group->id,
+                                'group_name' => $group->group_name,
+                                'class_code' => $group->class_code,
+                                'class_name' => $group->class_name,
+                                'exam_code_id' => $group->exam_code_id,
+                                'exam_code' => $group->examCode?->code,
+                            ];
+                        })
+                        ->values()
+                        ->toArray(),
                 ];
             })
             ->values()
@@ -60,6 +73,7 @@
         $currentFilters = [
             'exam_id' => request('exam_id'),
             'exam_code_id' => request('exam_code_id'),
+            'exam_group_id' => request('exam_group_id'),
             'status' => request('status'),
             'student_code' => request('student_code'),
             'batch_id' => request('batch_id'),
@@ -211,6 +225,21 @@
 
                                     <p id="exam-helper" class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
                                         Chọn kỳ thi để tải danh sách mã đề.
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label
+                                        class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                        Nhóm thi
+                                    </label>
+
+                                    <select id="exam-group-select" name="exam_group_id" class="app-select" disabled>
+                                        <option value="">-- Không chọn nhóm thi --</option>
+                                    </select>
+
+                                    <p id="exam-group-helper" class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                        Chọn nhóm thi để hệ thống tự lấy mã đề của nhóm.
                                     </p>
                                 </div>
 
@@ -416,7 +445,7 @@
                             @endif
 
                             <form method="GET" action="{{ route('teacher.grading.index') }}"
-                                class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
+                                class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
                                 <select name="exam_id" id="filter-exam-select" class="app-select">
                                     <option value="">Tất cả kỳ thi</option>
                                     @foreach ($exams as $exam)
@@ -432,6 +461,20 @@
                                         @foreach ($exam->examCodes as $code)
                                             <option value="{{ $code->id }}" @selected((string) $currentFilters['exam_code_id'] === (string) $code->id)>
                                                 {{ $exam->subject_code }} / {{ $code->code }}
+                                            </option>
+                                        @endforeach
+                                    @endforeach
+                                </select>
+
+                                <select name="exam_group_id" id="filter-exam-group-select" class="app-select">
+                                    <option value="">Tất cả nhóm thi</option>
+                                    @foreach ($exams as $exam)
+                                        @foreach ($exam->examGroups as $group)
+                                            <option value="{{ $group->id }}" @selected((string) $currentFilters['exam_group_id'] === (string) $group->id)>
+                                                {{ $exam->subject_code }} / {{ $group->group_name }}
+                                                @if ($group->examCode)
+                                                    - {{ $group->examCode->code }}
+                                                @endif
                                             </option>
                                         @endforeach
                                     @endforeach
@@ -943,14 +986,19 @@
             const exams = @json($examOptions);
             const preselectedExamId = @json((string) ($currentFilters['exam_id'] ?? ''));
             const preselectedExamCodeId = @json((string) ($currentFilters['exam_code_id'] ?? ''));
+            const preselectedExamGroupId = @json((string) ($currentFilters['exam_group_id'] ?? ''));
             const filterExamSelect = document.getElementById('filter-exam-select');
             const filterExamCodeSelect = document.getElementById('filter-exam-code-select');
+            const filterExamGroupSelect = document.getElementById('filter-exam-group-select');
             const initialFilterExamId = @json((string) ($currentFilters['exam_id'] ?? ''));
             const initialFilterExamCodeId = @json((string) ($currentFilters['exam_code_id'] ?? ''));
+            const initialFilterExamGroupId = @json((string) ($currentFilters['exam_group_id'] ?? ''));
             const examSelect = document.getElementById('exam-select');
             const examCodeSelect = document.getElementById('exam-code-select');
+            const examGroupSelect = document.getElementById('exam-group-select');
             const examHelper = document.getElementById('exam-helper');
             const examCodeHelper = document.getElementById('exam-code-helper');
+            const examGroupHelper = document.getElementById('exam-group-helper');
             const examInfoCard = document.getElementById('exam-info-card');
             const examInfoText = document.getElementById('exam-info-text');
 
@@ -1210,6 +1258,19 @@
                 examCodeHelper.textContent = 'Mã đề phải có đủ đáp án đúng trước khi chấm.';
             }
 
+            function resetExamGroups() {
+                if (!examGroupSelect) {
+                    return;
+                }
+
+                examGroupSelect.innerHTML = '<option value="">-- Không chọn nhóm thi --</option>';
+                examGroupSelect.disabled = true;
+
+                if (examGroupHelper) {
+                    examGroupHelper.textContent = 'Chọn nhóm thi để hệ thống tự lấy mã đề của nhóm.';
+                }
+            }
+
             function resetFile() {
                 imageInput.value = '';
                 selectedFileCard.classList.add('hidden');
@@ -1228,6 +1289,7 @@
             function resetForm() {
                 gradeForm.reset();
                 resetExamCodes();
+                resetExamGroups();
                 resetFile();
                 resetResult();
 
@@ -1256,8 +1318,9 @@
                 return null;
             }
 
-            function loadExamCodesForSelectedExam(selectedExamCodeId = '') {
+            function loadExamCodesForSelectedExam(selectedExamCodeId = '', selectedExamGroupId = '') {
                 resetExamCodes();
+                resetExamGroups();
 
                 const exam = exams.find((item) => String(item.id) === String(examSelect.value));
 
@@ -1298,6 +1361,44 @@
                 examCodeSelect.disabled = false;
                 examCodeHelper.textContent = `Có ${exam.exam_codes.length} mã đề khả dụng.`;
                 addLog(`Đã tải ${exam.exam_codes.length} mã đề cho ${exam.subject_code}.`, 'success');
+
+                if (examGroupSelect && Array.isArray(exam.exam_groups) && exam.exam_groups.length > 0) {
+                    exam.exam_groups.forEach((group) => {
+                        const option = document.createElement('option');
+                        option.value = group.id;
+                        option.dataset.examCodeId = group.exam_code_id || '';
+                        option.textContent = `${group.group_name}${group.class_code ? ' / ' + group.class_code : ''}${group.exam_code ? ' - Mã đề ' + group.exam_code : ''}`;
+
+                        if (selectedExamGroupId && String(selectedExamGroupId) === String(group.id)) {
+                            option.selected = true;
+                        }
+
+                        examGroupSelect.appendChild(option);
+                    });
+
+                    examGroupSelect.disabled = false;
+                    examGroupHelper.textContent = `Có ${exam.exam_groups.length} nhóm thi. Chọn nhóm để tự lấy mã đề.`;
+
+                    if (selectedExamGroupId) {
+                        applySelectedExamGroup();
+                    }
+                }
+            }
+
+            function applySelectedExamGroup() {
+                if (!examGroupSelect || !examGroupSelect.value) {
+                    return;
+                }
+
+                const selectedOption = examGroupSelect.selectedOptions[0];
+                const examCodeId = selectedOption ? selectedOption.dataset.examCodeId : '';
+
+                if (examCodeId) {
+                    examCodeSelect.value = examCodeId;
+                    examCodeHelper.textContent = 'Mã đề đã được lấy tự động từ nhóm thi.';
+                } else {
+                    examCodeHelper.textContent = 'Nhóm thi này chưa gắn mã đề.';
+                }
             }
 
             function rebuildFilterExamCodes(selectedExamId = '', selectedExamCodeId = '') {
@@ -1326,17 +1427,49 @@
                 });
             }
 
+            function rebuildFilterExamGroups(selectedExamId = '', selectedExamGroupId = '') {
+                if (!filterExamGroupSelect) {
+                    return;
+                }
+
+                filterExamGroupSelect.innerHTML = '<option value="">Tất cả nhóm thi</option>';
+
+                const sourceExams = selectedExamId ?
+                    exams.filter((exam) => String(exam.id) === String(selectedExamId)) :
+                    exams;
+
+                sourceExams.forEach((exam) => {
+                    (exam.exam_groups || []).forEach((group) => {
+                        const option = document.createElement('option');
+                        option.value = group.id;
+                        option.textContent = `${exam.subject_code} / ${group.group_name}${group.exam_code ? ' - ' + group.exam_code : ''}`;
+
+                        if (selectedExamGroupId && String(selectedExamGroupId) === String(group.id)) {
+                            option.selected = true;
+                        }
+
+                        filterExamGroupSelect.appendChild(option);
+                    });
+                });
+            }
+
             if (filterExamSelect && filterExamCodeSelect) {
                 rebuildFilterExamCodes(initialFilterExamId, initialFilterExamCodeId);
+                rebuildFilterExamGroups(initialFilterExamId, initialFilterExamGroupId);
 
                 filterExamSelect.addEventListener('change', () => {
                     rebuildFilterExamCodes(filterExamSelect.value, '');
+                    rebuildFilterExamGroups(filterExamSelect.value, '');
                 });
             }
 
             examSelect.addEventListener('change', () => {
                 loadExamCodesForSelectedExam('');
             });
+
+            if (examGroupSelect) {
+                examGroupSelect.addEventListener('change', applySelectedExamGroup);
+            }
 
             imageInput.addEventListener('change', () => {
                 const files = imageInput.files ? Array.from(imageInput.files) : [];
@@ -1429,6 +1562,11 @@
 
                 const formData = new FormData();
                 formData.append('exam_code_id', examCodeSelect.value);
+
+                if (examGroupSelect && examGroupSelect.value) {
+                    formData.append('exam_group_id', examGroupSelect.value);
+                }
+
                 formData.append('batch_title', batchTitleInput ? batchTitleInput.value.trim() : '');
                 formData.append('note', batchNoteInput ? batchNoteInput.value.trim() : '');
 
@@ -1573,9 +1711,22 @@
             });
 
             resetExamCodes();
+            resetExamGroups();
 
             let initialExamId = preselectedExamId;
             let initialExamCodeId = preselectedExamCodeId;
+            let initialExamGroupId = preselectedExamGroupId;
+
+            if (!initialExamId && initialExamGroupId) {
+                const matchedExam = exams.find((exam) => {
+                    return (exam.exam_groups || []).some((group) => String(group.id) === String(
+                        initialExamGroupId));
+                });
+
+                if (matchedExam) {
+                    initialExamId = String(matchedExam.id);
+                }
+            }
 
             if (!initialExamId && initialExamCodeId) {
                 const matchedExam = exams.find((exam) => {
@@ -1590,7 +1741,7 @@
 
             if (initialExamId) {
                 examSelect.value = initialExamId;
-                loadExamCodesForSelectedExam(initialExamCodeId);
+                loadExamCodesForSelectedExam(initialExamCodeId, initialExamGroupId);
             }
         });
     </script>

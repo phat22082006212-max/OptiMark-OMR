@@ -9,6 +9,7 @@ use App\Http\Requests\Teacher\GradeSubmissionRequest;
 use App\Http\Requests\Teacher\ReviewSubmissionRequest;
 use App\Models\Exam;
 use App\Models\ExamCode;
+use App\Models\ExamGroup;
 use App\Models\Submission;
 use App\Models\SubmissionArtifact;
 use App\Models\SubmissionBatch;
@@ -29,13 +30,15 @@ class SubmissionController extends Controller
             ->where('teacher_id', $request->user()->id)
             ->with(['examCodes' => function ($query) {
                 $query->orderBy('code');
+            }, 'examGroups' => function ($query) {
+                $query->with('examCode')->orderBy('group_name');
             }])
             ->latest()
             ->get();
 
         $batches = SubmissionBatch::query()
             ->where('teacher_id', $request->user()->id)
-            ->with(['exam', 'examCode'])
+            ->with(['exam', 'examCode', 'examGroup'])
             ->latest()
             ->limit(10)
             ->get();
@@ -44,7 +47,7 @@ class SubmissionController extends Controller
             ->whereHas('exam', function ($query) use ($request) {
                 $query->where('teacher_id', $request->user()->id);
             })
-            ->with(['exam', 'examCode', 'batch']);
+            ->with(['exam', 'examCode', 'examGroup', 'batch']);
 
         if ($request->filled('exam_id')) {
             $submissionsQuery->where('exam_id', $request->integer('exam_id'));
@@ -52,6 +55,10 @@ class SubmissionController extends Controller
 
         if ($request->filled('exam_code_id')) {
             $submissionsQuery->where('exam_code_id', $request->integer('exam_code_id'));
+        }
+
+        if ($request->filled('exam_group_id')) {
+            $submissionsQuery->where('exam_group_id', $request->integer('exam_group_id'));
         }
 
         if ($request->filled('status')) {
@@ -92,11 +99,39 @@ class SubmissionController extends Controller
 
     public function store(GradeSubmissionRequest $request): JsonResponse
     {
-        $examCode = ExamCode::query()
-            ->with(['exam', 'answerKeys'])
-            ->findOrFail($request->validated('exam_code_id'));
+        $examGroup = null;
 
-        $this->ensureOwner($request, $examCode);
+        if ($request->filled('exam_group_id')) {
+            $examGroup = ExamGroup::query()
+                ->with(['exam', 'examCode.answerKeys'])
+                ->findOrFail($request->validated('exam_group_id'));
+
+            if ((int) $examGroup->exam->teacher_id !== (int) $request->user()->id) {
+                abort(403, 'Báº¡n khĂ´ng cĂ³ quyá»n cháº¥m bĂ i cho nhĂ³m thi nĂ y.');
+            }
+
+            if (!$examGroup->examCode) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'NhĂ³m thi nĂ y chÆ°a gáº¯n mĂ£ Ä‘á» nĂªn chÆ°a thá»ƒ cháº¥m bĂ i.',
+                ], 422);
+            }
+
+            $examCode = $examGroup->examCode;
+        } else {
+            $examCode = ExamCode::query()
+                ->with(['exam', 'answerKeys'])
+                ->findOrFail($request->validated('exam_code_id'));
+
+            $this->ensureOwner($request, $examCode);
+        }
+
+        if ((int) $examCode->exam_id !== (int) $examGroup?->exam_id && $examGroup !== null) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'MĂ£ Ä‘á» khĂ´ng thuá»™c ká»³ thi cá»§a nhĂ³m thi.',
+            ], 422);
+        }
 
         $exam = $examCode->exam;
         $uploadedImages = $this->getUploadedImages($request);
@@ -182,6 +217,7 @@ class SubmissionController extends Controller
         $batch = SubmissionBatch::create([
             'exam_id' => $exam->id,
             'exam_code_id' => $examCode->id,
+            'exam_group_id' => $examGroup?->id,
             'teacher_id' => $request->user()->id,
             'title' => $batchTitle,
             'note' => $request->input('note'),
@@ -322,6 +358,7 @@ class SubmissionController extends Controller
                     $batch,
                     $exam,
                     $examCode,
+                    $examGroup,
                     $studentCode,
                     $answers,
                     $warnings,
@@ -339,6 +376,7 @@ class SubmissionController extends Controller
                         'submission_batch_id' => $batch->id,
                         'exam_id' => $exam->id,
                         'exam_code_id' => $examCode->id,
+                        'exam_group_id' => $examGroup?->id,
                         'teacher_id' => $request->user()->id,
 
                         'student_code' => $studentCode,
@@ -462,6 +500,7 @@ class SubmissionController extends Controller
             [
                 'exam_id' => $exam->id,
                 'exam_code_id' => $examCode->id,
+                'exam_group_id' => $examGroup?->id,
                 'exam_code' => $examCode->code,
                 'batch_id' => $batch->id,
                 'batch_title' => $batch->title,
@@ -485,6 +524,7 @@ class SubmissionController extends Controller
             'batch' => [
                 'id' => $batch->id,
                 'title' => $batch->title,
+                'exam_group_id' => $batch->exam_group_id,
                 'total_files' => $batch->total_files,
                 'processed_files' => $batch->processed_files,
                 'success_files' => $batch->success_files,
@@ -502,6 +542,7 @@ class SubmissionController extends Controller
         $submission->load([
             'exam.examCodes',
             'examCode',
+            'examGroup',
             'artifacts',
             'reviewer',
             'reviewLogs.reviewer',
@@ -528,6 +569,10 @@ class SubmissionController extends Controller
 
         if ($request->filled('exam_code_id')) {
             $navQuery->where('exam_code_id', $request->integer('exam_code_id'));
+        }
+
+        if ($request->filled('exam_group_id')) {
+            $navQuery->where('exam_group_id', $request->integer('exam_group_id'));
         }
 
         if ($request->filled('status')) {

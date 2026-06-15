@@ -51,6 +51,7 @@
         $currentFilters = [
             'exam_id' => request('exam_id'),
             'exam_code_id' => request('exam_code_id'),
+            'exam_group_id' => request('exam_group_id'),
             'batch_id' => request('batch_id'),
             'status' => request('status'),
             'student_code' => request('student_code'),
@@ -76,6 +77,8 @@
         ];
 
         $selectedCompleteExamCode = $selectedCompleteExamCode ?? null;
+        $selectedCompleteExamGroup = $selectedCompleteExamGroup ?? null;
+        $hasCompleteSelection = $selectedCompleteExamCode || $selectedCompleteExamGroup;
     @endphp
 
     <style>
@@ -225,7 +228,7 @@
                             <div
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-amber-200 bg-amber-50 px-3 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
                                 <span class="material-symbols-outlined text-[14px]">info</span>
-                                Chọn mã đề để xuất DS hoàn chỉnh
+                                Chọn mã đề hoặc nhóm thi để xuất DS hoàn chỉnh
                             </div>
                         @endif
                     </div>
@@ -429,6 +432,20 @@
                             @endforeach
                         </select>
 
+                        <select name="exam_group_id" class="app-select">
+                            <option value="">Tất cả nhóm thi</option>
+                            @foreach ($exams as $exam)
+                                @foreach ($exam->examGroups as $group)
+                                    <option value="{{ $group->id }}" @selected((string) $currentFilters['exam_group_id'] === (string) $group->id)>
+                                        {{ $exam->subject_code }} / {{ $group->group_name }}
+                                        @if ($group->examCode)
+                                            / {{ $group->examCode->code }}
+                                        @endif
+                                    </option>
+                                @endforeach
+                            @endforeach
+                        </select>
+
                         <select name="batch_id" class="app-select">
                             <option value="">Tất cả đợt chấm</option>
                             @foreach ($batches as $batch)
@@ -476,32 +493,52 @@
                             </p>
                         </div>
 
-                        @if ($selectedCompleteExamCode)
+                        @if ($hasCompleteSelection)
                             <div class="flex flex-wrap gap-2 text-[10px] font-bold">
                                 <span
                                     class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
                                     <span class="material-symbols-outlined text-[13px]">description</span>
-                                    {{ $selectedCompleteExamCode->exam->subject_code ?? 'Kỳ thi' }}
+                                    {{ $selectedCompleteExamCode?->exam?->subject_code ?? $selectedCompleteExamGroup?->exam?->subject_code ?? 'Kỳ thi' }}
                                 </span>
 
-                                <span
-                                    class="inline-flex items-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                                    Mã đề {{ $selectedCompleteExamCode->code }}
-                                </span>
+                                @if ($selectedCompleteExamCode)
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                        Mã đề {{ $selectedCompleteExamCode->code }}
+                                    </span>
+                                @endif
+
+                                @if ($selectedCompleteExamGroup)
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                        <span class="material-symbols-outlined text-[13px]">groups</span>
+                                        {{ $selectedCompleteExamGroup->group_name }}
+                                    </span>
+                                @endif
                             </div>
                         @endif
                     </div>
 
-                    @if (!$selectedCompleteExamCode)
+                    @if (!$hasCompleteSelection || ($selectedCompleteExamGroup && !$selectedCompleteExamCode))
                         <div
                             class="rounded-[2px] border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                             <div class="flex items-start gap-2">
                                 <span class="material-symbols-outlined mt-0.5 text-[16px]">info</span>
                                 <div>
-                                    <div class="font-bold">Chọn mã đề để xem danh sách hoàn chỉnh</div>
+                                    <div class="font-bold">
+                                        @if ($selectedCompleteExamGroup && !$selectedCompleteExamCode)
+                                            Nhóm thi này chưa gán mã đề
+                                        @else
+                                            Chọn mã đề hoặc nhóm thi để xem danh sách hoàn chỉnh
+                                        @endif
+                                    </div>
                                     <div>
-                                        Vui lòng chọn một mã đề trong bộ lọc phía trên. Hệ thống sẽ lấy các bài đã chấm của
-                                        mã đề này và ghép với Kho sinh viên theo MSSV.
+                                        @if ($selectedCompleteExamGroup && !$selectedCompleteExamCode)
+                                            Vui lòng gán mã đề cho nhóm thi trước khi xem danh sách hoàn chỉnh hoặc xuất phiếu.
+                                        @else
+                                            Vui lòng chọn một mã đề hoặc nhóm thi trong bộ lọc phía trên. Nếu chọn nhóm thi,
+                                            hệ thống sẽ tự lấy mã đề của nhóm và chỉ lấy bài chấm thuộc nhóm đó.
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -593,6 +630,7 @@
                                     <col class="w-[14%]">
                                     <col class="w-[10%]">
                                     <col class="w-[8%]">
+                                    <col class="w-[9%]">
                                     <col class="w-[7%]">
                                     <col class="w-[7%]">
                                     <col class="w-[8%]">
@@ -609,6 +647,7 @@
                                         <th class="px-2 py-2">Họ tên</th>
                                         <th class="px-2 py-2">Ngày sinh</th>
                                         <th class="px-2 py-2">Lớp</th>
+                                        <th class="px-2 py-2">Nhóm thi</th>
                                         <th class="px-2 py-2">Mã đề</th>
                                         <th class="px-2 py-2">Điểm</th>
                                         <th class="px-2 py-2">Đ/S/T</th>
@@ -676,6 +715,12 @@
                                             <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
                                                 <div class="truncate" title="{{ $student->class_group ?: '--' }}">
                                                     {{ $student->class_group ?: '--' }}
+                                                </div>
+                                            </td>
+
+                                            <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                <div class="truncate" title="{{ $submission?->examGroup?->group_name ?: '--' }}">
+                                                    {{ $submission?->examGroup?->group_name ?: '--' }}
                                                 </div>
                                             </td>
 
@@ -760,7 +805,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="11" class="px-3 py-8 text-center text-slate-500">
+                                            <td colspan="12" class="px-3 py-8 text-center text-slate-500">
                                                 Chưa có bài chấm nào của mã đề này.
                                             </td>
                                         </tr>
@@ -927,6 +972,7 @@
                                 <col class="w-[11%]">
                                 <col class="w-[10%]">
                                 <col class="w-[17%]">
+                                <col class="w-[9%]">
                                 <col class="w-[8%]">
                                 <col class="w-[7%]">
                                 <col class="w-[7%]">
@@ -943,6 +989,7 @@
                                     <th class="px-2 py-2">MSSV</th>
                                     <th class="px-2 py-2">Họ tên</th>
                                     <th class="px-2 py-2">Kỳ thi</th>
+                                    <th class="px-2 py-2">Nhóm thi</th>
                                     <th class="px-2 py-2">Mã đề</th>
                                     <th class="px-2 py-2">Điểm</th>
                                     <th class="px-2 py-2">Đúng</th>
@@ -1011,6 +1058,12 @@
                                                 title="{{ $result->exam->subject_code }} - {{ $result->exam->subject_name }}">
                                                 {{ $result->exam->subject_code }} -
                                                 {{ $result->exam->subject_name }}
+                                            </div>
+                                        </td>
+
+                                        <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
+                                            <div class="truncate" title="{{ $result->examGroup?->group_name ?: '--' }}">
+                                                {{ $result->examGroup?->group_name ?: '--' }}
                                             </div>
                                         </td>
 
@@ -1091,7 +1144,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="11" class="px-3 py-10 text-center text-slate-500">
+                                        <td colspan="12" class="px-3 py-10 text-center text-slate-500">
                                             Chưa có kết quả nào phù hợp với bộ lọc.
                                         </td>
                                     </tr>

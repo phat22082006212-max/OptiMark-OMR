@@ -11,6 +11,7 @@ class SubmissionBatch extends Model
     protected $fillable = [
         'exam_id',
         'exam_code_id',
+        'exam_group_id',
         'teacher_id',
         'title',
         'note',
@@ -37,6 +38,11 @@ class SubmissionBatch extends Model
     public function examCode(): BelongsTo
     {
         return $this->belongsTo(ExamCode::class);
+    }
+
+    public function examGroup(): BelongsTo
+    {
+        return $this->belongsTo(ExamGroup::class);
     }
 
     public function teacher(): BelongsTo

@@ -11,6 +11,7 @@ use App\Exports\Teacher\ResultsExport;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamCode;
+use App\Models\ExamGroup;
 use App\Models\SchoolStudent;
 use App\Models\Submission;
 use App\Models\SubmissionBatch;
@@ -29,13 +30,15 @@ class ResultController extends Controller
             ->where('teacher_id', $teacherId)
             ->with(['examCodes' => function ($query) {
                 $query->orderBy('code');
+            }, 'examGroups' => function ($query) {
+                $query->with('examCode')->orderBy('group_name');
             }])
             ->latest()
             ->get();
 
         $batches = SubmissionBatch::query()
             ->where('teacher_id', $teacherId)
-            ->with(['exam', 'examCode'])
+            ->with(['exam', 'examCode', 'examGroup'])
             ->latest()
             ->limit(30)
             ->get();
@@ -45,7 +48,7 @@ class ResultController extends Controller
         if ($request->filled('batch_id')) {
             $selectedBatch = SubmissionBatch::query()
                 ->where('teacher_id', $teacherId)
-                ->with(['exam', 'examCode'])
+                ->with(['exam', 'examCode', 'examGroup'])
                 ->find($request->integer('batch_id'));
         }
 
@@ -88,6 +91,7 @@ class ResultController extends Controller
         $completeResults = $completeResultData['rows'];
         $completeSummary = $completeResultData['summary'];
         $selectedCompleteExamCode = $completeResultData['exam_code'];
+        $selectedCompleteExamGroup = $completeResultData['exam_group'] ?? null;
 
         return view('teacher.results.index', compact(
             'exams',
@@ -98,7 +102,8 @@ class ResultController extends Controller
             'schoolStudentSummary',
             'completeResults',
             'completeSummary',
-            'selectedCompleteExamCode'
+            'selectedCompleteExamCode',
+            'selectedCompleteExamGroup'
         ));
     }
 
@@ -106,7 +111,7 @@ class ResultController extends Controller
     {
         $teacherId = $request->user()->id;
 
-        if ($request->filled('exam_code_id')) {
+        if ($request->filled('exam_group_id') || $request->filled('exam_code_id')) {
             $completeData = $this->buildCompleteResults(
                 teacherId: $teacherId,
                 request: $request
@@ -130,6 +135,7 @@ class ResultController extends Controller
                         [
                             'format' => $format,
                             'filename' => $filename,
+                            'exam_group_id' => $completeData['exam_group']?->id,
                             'total_submissions' => $completeData['summary']['total_submissions'] ?? 0,
                             'matched' => $completeData['summary']['matched'] ?? 0,
                             'extra' => $completeData['summary']['extra'] ?? 0,
@@ -154,6 +160,7 @@ class ResultController extends Controller
                         [
                             'format' => $format,
                             'filename' => $filename,
+                            'exam_group_id' => $completeData['exam_group']?->id,
                             'total_submissions' => $completeData['summary']['total_submissions'] ?? 0,
                             'matched' => $completeData['summary']['matched'] ?? 0,
                             'extra' => $completeData['summary']['extra'] ?? 0,
@@ -163,6 +170,7 @@ class ResultController extends Controller
                     $pdf = Pdf::loadView('teacher.results.pdf.score-sheet', [
                         'rows' => $completeData['rows'],
                         'examCode' => $examCode,
+                        'examGroup' => $completeData['exam_group'] ?? null,
                     ])->setPaper('a4', 'portrait');
 
                     return $pdf->download($filename);
@@ -179,6 +187,7 @@ class ResultController extends Controller
                     [
                         'format' => $format,
                         'filename' => $filename,
+                        'exam_group_id' => $completeData['exam_group']?->id,
                         'total_submissions' => $completeData['summary']['total_submissions'] ?? 0,
                         'matched' => $completeData['summary']['matched'] ?? 0,
                         'extra' => $completeData['summary']['extra'] ?? 0,
@@ -213,6 +222,7 @@ class ResultController extends Controller
                 'filters' => [
                     'exam_id' => $request->input('exam_id'),
                     'exam_code_id' => $request->input('exam_code_id'),
+                    'exam_group_id' => $request->input('exam_group_id'),
                     'batch_id' => $request->input('batch_id'),
                     'status' => $request->input('status'),
                     'student_code' => $request->input('student_code'),
@@ -230,7 +240,7 @@ class ResultController extends Controller
     {
         return Submission::query()
             ->where('teacher_id', $teacherId)
-            ->with(['exam', 'examCode', 'batch']);
+            ->with(['exam', 'examCode', 'examGroup', 'batch']);
     }
 
     private function applyFilters(Builder $query, Request $request, bool $includeStatus = true): void
@@ -241,6 +251,10 @@ class ResultController extends Controller
 
         if ($request->filled('exam_code_id')) {
             $query->where('exam_code_id', $request->integer('exam_code_id'));
+        }
+
+        if ($request->filled('exam_group_id')) {
+            $query->where('exam_group_id', $request->integer('exam_group_id'));
         }
 
         if ($request->filled('batch_id')) {
@@ -271,8 +285,6 @@ class ResultController extends Controller
 
     private function buildCompleteResults(int $teacherId, Request $request): array
     {
-        $examCodeId = $request->integer('exam_code_id');
-
         $emptyResult = [
             'rows' => collect(),
             'summary' => [
@@ -286,17 +298,38 @@ class ResultController extends Controller
                 'matched_by_student_code' => 0,
             ],
             'exam_code' => null,
+            'exam_group' => null,
         ];
 
-        if (!$examCodeId) {
-            return $emptyResult;
-        }
+        $examGroup = null;
+        $examCode = null;
 
-        $examCode = ExamCode::query()
-            ->with('exam')
-            ->find($examCodeId);
+        if ($request->filled('exam_group_id')) {
+            $examGroup = ExamGroup::query()
+                ->with(['exam', 'examCode.answerKeys'])
+                ->find($request->integer('exam_group_id'));
 
-        if (!$examCode || (int) $examCode->exam->teacher_id !== (int) $teacherId) {
+            if (!$examGroup || (int) $examGroup->exam->teacher_id !== (int) $teacherId) {
+                return $emptyResult;
+            }
+
+            if (!$examGroup->examCode) {
+                return [
+                    ...$emptyResult,
+                    'exam_group' => $examGroup,
+                ];
+            }
+
+            $examCode = $examGroup->examCode;
+        } elseif ($request->filled('exam_code_id')) {
+            $examCode = ExamCode::query()
+                ->with('exam')
+                ->find($request->integer('exam_code_id'));
+
+            if (!$examCode || (int) $examCode->exam->teacher_id !== (int) $teacherId) {
+                return $emptyResult;
+            }
+        } else {
             return $emptyResult;
         }
 
@@ -304,7 +337,11 @@ class ResultController extends Controller
             ->where('teacher_id', $teacherId)
             ->where('exam_id', $examCode->exam_id)
             ->where('exam_code_id', $examCode->id)
-            ->with(['exam', 'examCode', 'batch']);
+            ->with(['exam', 'examCode', 'examGroup', 'batch']);
+
+        if ($examGroup) {
+            $submissionsQuery->where('exam_group_id', $examGroup->id);
+        }
 
         if ($request->filled('student_code')) {
             $keyword = trim((string) $request->input('student_code'));
@@ -332,6 +369,7 @@ class ResultController extends Controller
                 'rows' => collect(),
                 'summary' => $emptyResult['summary'],
                 'exam_code' => $examCode,
+                'exam_group' => $examGroup,
             ];
         }
 
@@ -453,6 +491,7 @@ class ResultController extends Controller
             'rows' => $rows,
             'summary' => $summary,
             'exam_code' => $examCode,
+            'exam_group' => $examGroup,
         ];
     }
 

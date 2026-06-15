@@ -30,4 +30,9 @@ class ExamCode extends Model
     {
         return $this->hasMany(Submission::class);
     }
+
+    public function examGroups(): HasMany
+    {
+        return $this->hasMany(ExamGroup::class);
+    }
 }

@@ -58,7 +58,7 @@ class StoreExamRequest extends FormRequest
             ],
 
             'exam_date' => [
-                'required',
+                'nullable',
                 'date',
             ],
 

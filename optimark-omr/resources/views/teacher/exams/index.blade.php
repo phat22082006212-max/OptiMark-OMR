@@ -109,11 +109,11 @@
                             </th>
                             <th
                                 class="px-2 py-2 text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Nhóm/Lớp
+                                Nhóm thi
                             </th>
                             <th
                                 class="px-2 py-2 text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Ngày thi
+                                Bài chấm
                             </th>
                             <th
                                 class="px-2 py-2 text-center text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -161,13 +161,13 @@
                                 </td>
 
                                 <td class="max-w-0 px-2 py-2 align-middle text-[11px] text-slate-600 dark:text-slate-300">
-                                    <div class="truncate" title="{{ $exam->class_group ?: '—' }}">
-                                        {{ $exam->class_group ?: '—' }}
+                                    <div class="truncate" title="{{ $exam->exam_groups_count ?? 0 }} nhóm thi">
+                                        {{ number_format($exam->exam_groups_count ?? 0) }} nhóm
                                     </div>
                                 </td>
 
                                 <td class="max-w-0 px-2 py-2 align-middle text-[11px] text-slate-600 dark:text-slate-300">
-                                    {{ $exam->exam_date ? $exam->exam_date->format('d/m/Y') : '—' }}
+                                    {{ number_format($exam->submissions_count ?? 0) }} bài
                                 </td>
 
                                 <td class="px-2 py-2 text-center align-middle">

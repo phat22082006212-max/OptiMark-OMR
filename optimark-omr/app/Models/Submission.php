@@ -12,6 +12,7 @@ class Submission extends Model
         'submission_batch_id',
         'exam_id',
         'exam_code_id',
+        'exam_group_id',
         'teacher_id',
         'student_code',
         'student_name',
@@ -63,6 +64,11 @@ class Submission extends Model
     public function examCode(): BelongsTo
     {
         return $this->belongsTo(ExamCode::class);
+    }
+
+    public function examGroup(): BelongsTo
+    {
+        return $this->belongsTo(ExamGroup::class);
     }
 
     public function teacher(): BelongsTo

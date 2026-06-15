@@ -12,6 +12,7 @@ use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyControll
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\ExamCodeController as TeacherExamCodeController;
 use App\Http\Controllers\Teacher\ExamController as TeacherExamController;
+use App\Http\Controllers\Teacher\ExamGroupController as TeacherExamGroupController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
 
@@ -88,6 +89,15 @@ Route::middleware(['auth', 'verified', 'role:teacher'])
 
         Route::delete('exams/{exam}/exam-codes/{examCode}', [TeacherExamCodeController::class, 'destroy'])
             ->name('exams.exam-codes.destroy');
+
+        Route::post('exams/{exam}/groups', [TeacherExamGroupController::class, 'store'])
+            ->name('exams.groups.store');
+
+        Route::match(['put', 'patch'], 'exams/{exam}/groups/{examGroup}', [TeacherExamGroupController::class, 'update'])
+            ->name('exams.groups.update');
+
+        Route::delete('exams/{exam}/groups/{examGroup}', [TeacherExamGroupController::class, 'destroy'])
+            ->name('exams.groups.destroy');
 
         Route::get('exam-codes/{examCode}/answer-keys/edit', [TeacherAnswerKeyController::class, 'edit'])
             ->name('exam-codes.answer-keys.edit');

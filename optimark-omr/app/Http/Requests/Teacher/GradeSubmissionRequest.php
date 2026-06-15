@@ -15,9 +15,16 @@ class GradeSubmissionRequest extends FormRequest
     {
         return [
             'exam_code_id' => [
-                'required',
+                'nullable',
+                'required_without:exam_group_id',
                 'integer',
                 'exists:exam_codes,id',
+            ],
+
+            'exam_group_id' => [
+                'nullable',
+                'integer',
+                'exists:exam_groups,id',
             ],
 
             // Dùng cho upload nhiều ảnh.

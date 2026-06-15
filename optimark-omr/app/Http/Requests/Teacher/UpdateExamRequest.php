@@ -68,7 +68,7 @@ class UpdateExamRequest extends FormRequest
             ],
 
             'exam_date' => [
-                'required',
+                'nullable',
                 'date',
             ],
 

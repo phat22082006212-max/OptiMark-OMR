@@ -1,5 +1,6 @@
 @php
     $exam = $examCode->exam ?? null;
+    $examGroup = $examGroup ?? null;
 
     $subjectCode = $exam->subject_code ?? '';
     $subjectName = $exam->subject_name ?? '';
@@ -12,7 +13,13 @@
         ->values()
         ->implode(', ');
 
-    $classGroups = $classGroupsFromStudents ?: $exam->class_group ?? '........';
+    $examGroupText = trim(implode(' - ', array_filter([
+        $examGroup->group_name ?? null,
+        $examGroup->class_code ?? null,
+        $examGroup->class_name ?? null,
+    ])));
+
+    $classGroups = $examGroupText ?: ($classGroupsFromStudents ?: $exam->class_group ?? '........');
 
     $semester = $exam->semester ?? 'II';
     $semester = str_replace(['Học kỳ', 'HỌC KỲ', 'học kỳ'], '', $semester);
@@ -24,17 +31,19 @@
 
     $examDate = '';
 
-    if (!empty($exam?->exam_date)) {
+    $examDateSource = $examGroup->exam_date ?? ($exam->exam_date ?? null);
+
+    if (!empty($examDateSource)) {
         try {
-            $examDate = \Carbon\Carbon::parse($exam->exam_date)->format('d/m/Y');
+            $examDate = \Carbon\Carbon::parse($examDateSource)->format('d/m/Y');
         } catch (\Throwable $e) {
-            $examDate = (string) $exam->exam_date;
+            $examDate = (string) $examDateSource;
         }
     }
 
-    $examShift = $exam->exam_shift ?? '';
+    $examShift = $examGroup->exam_shift ?? ($exam->exam_shift ?? '');
 
-    $examRoom = $exam->exam_room ?? ($exam->room ?? '');
+    $examRoom = $examGroup->exam_room ?? ($exam->exam_room ?? ($exam->room ?? ''));
 
     $processPercent = $exam->process_percent ?? null;
     $lecturerName = $exam->lecturer_name ?? '';

@@ -243,6 +243,183 @@
             </div>
         </section>
 
+        {{-- Exam groups --}}
+        <section id="exam-groups-section" class="app-card ui-reveal">
+            <div class="app-card-header ui-reveal">
+                <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
+                    <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
+                        groups
+                    </span>
+                    Nhóm thi
+                </h2>
+                <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                    Một kỳ thi có thể có nhiều nhóm thi. Mỗi nhóm thi gắn đúng một mã đề; một mã đề có thể dùng cho nhiều nhóm.
+                </p>
+            </div>
+
+            <div class="app-card-body space-y-4 ui-reveal">
+                <form method="POST" action="{{ route('teacher.exams.groups.store', $exam) }}"
+                    class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                    @csrf
+
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+                        <div>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Tên nhóm thi
+                            </label>
+                            <input name="group_name" value="{{ old('group_name') }}" class="app-input" required maxlength="150"
+                                placeholder="VD: Nhóm 01, Ca 1 - Phòng A101">
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Mã đề
+                            </label>
+                            <select name="exam_code_id" class="app-select">
+                                <option value="">-- Chọn mã đề --</option>
+                                @foreach ($exam->examCodes as $examCode)
+                                    <option value="{{ $examCode->id }}" @selected((string) old('exam_code_id') === (string) $examCode->id)>
+                                        {{ $examCode->code }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Ngày thi
+                            </label>
+                            <input name="exam_date" type="date" value="{{ old('exam_date') }}" class="app-input">
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Ca thi
+                            </label>
+                            <input name="exam_shift" value="{{ old('exam_shift') }}" class="app-input" maxlength="50"
+                                placeholder="VD: Ca 1">
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Phòng
+                            </label>
+                            <input name="exam_room" value="{{ old('exam_room') }}" class="app-input" maxlength="100"
+                                placeholder="VD: A101">
+                        </div>
+
+                    </div>
+
+                    <div class="mt-3 flex justify-end">
+                        <button type="submit" class="app-btn-primary ui-hover-lift">
+                            <span class="material-symbols-outlined text-[15px]">add</span>
+                            Thêm nhóm thi
+                        </button>
+                    </div>
+                </form>
+
+                <div class="overflow-hidden rounded-[2px] border border-slate-200 dark:border-slate-800">
+                    <div
+                        class="grid grid-cols-[1.2fr_1fr_90px_80px_90px_80px_90px] gap-2 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                        <div>Nhóm thi</div>
+                        <div>Ngày/Ca/Phòng</div>
+                        <div>Mã đề</div>
+                        <div class="text-center">Bài chấm</div>
+                        <div>Trạng thái</div>
+                        <div class="text-right">Sửa</div>
+                        <div class="text-right">Xóa</div>
+                    </div>
+
+                    <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                        @forelse ($exam->examGroups as $group)
+                            <div class="px-3 py-3">
+                                <form method="POST" action="{{ route('teacher.exams.groups.update', [$exam, $group]) }}"
+                                    class="grid grid-cols-[1.2fr_1fr_90px_80px_90px_80px_90px] items-start gap-2">
+                                    @csrf
+                                    @method('PATCH')
+
+                                    <div class="space-y-1">
+                                        <input name="group_name" value="{{ old('group_name', $group->group_name) }}" class="app-input" required maxlength="150">
+                                    </div>
+
+                                    <div class="space-y-1">
+                                        <input name="exam_date" type="date" value="{{ old('exam_date', optional($group->exam_date)->format('Y-m-d')) }}" class="app-input">
+                                        <input name="exam_shift" value="{{ old('exam_shift', $group->exam_shift) }}" class="app-input" maxlength="50" placeholder="Ca thi">
+                                        <input name="exam_room" value="{{ old('exam_room', $group->exam_room) }}" class="app-input" maxlength="100" placeholder="Phòng">
+                                    </div>
+
+                                    <div>
+                                        <select name="exam_code_id" class="app-select" @disabled($group->submissions_count > 0)>
+                                            <option value="">--</option>
+                                            @foreach ($exam->examCodes as $examCode)
+                                                <option value="{{ $examCode->id }}" @selected((string) old('exam_code_id', $group->exam_code_id) === (string) $examCode->id)>
+                                                    {{ $examCode->code }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @if ($group->submissions_count > 0)
+                                            <input type="hidden" name="exam_code_id" value="{{ $group->exam_code_id }}">
+                                        @endif
+                                    </div>
+
+                                    <div class="pt-2 text-center text-[12px] font-bold text-slate-700 dark:text-slate-200">
+                                        {{ $group->submissions_count }}
+                                    </div>
+
+                                    <div>
+                                        <select name="status" class="app-select">
+                                            <option value="active" @selected($group->status === 'active')>active</option>
+                                            <option value="inactive" @selected($group->status === 'inactive')>inactive</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="text-right">
+                                        <button type="submit" class="inline-flex h-8 items-center justify-center rounded-[2px] bg-blue-700 px-2 text-[10px] font-semibold text-white hover:bg-blue-800">
+                                            Lưu
+                                        </button>
+                                    </div>
+
+                                    <div class="text-right">
+                                        @if ($group->submissions_count > 0)
+                                            <span class="inline-flex h-8 items-center rounded-[2px] bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                Đã có bài
+                                            </span>
+                                        @else
+                                            <button type="submit" form="delete-exam-group-{{ $group->id }}"
+                                                class="inline-flex h-8 items-center justify-center rounded-[2px] border border-red-200 bg-white px-2 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
+                                                Xóa
+                                            </button>
+                                        @endif
+                                    </div>
+                                </form>
+
+                                @if ($group->submissions_count === 0)
+                                    <form id="delete-exam-group-{{ $group->id }}" method="POST"
+                                        action="{{ route('teacher.exams.groups.destroy', [$exam, $group]) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                    </form>
+                                @endif
+                            </div>
+                        @empty
+                            <div class="px-3 py-8 text-center">
+                                <div
+                                    class="mx-auto flex h-10 w-10 items-center justify-center rounded-[2px] bg-slate-100 text-slate-400 dark:bg-slate-800">
+                                    <span class="material-symbols-outlined text-[22px]">groups</span>
+                                </div>
+                                <div class="mt-2 text-[12px] font-bold text-slate-800 dark:text-slate-100">
+                                    Chưa có nhóm thi
+                                </div>
+                                <div class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                    Thêm nhóm thi sau khi đã có mã đề, sau đó chọn nhóm khi chấm bài.
+                                </div>
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </section>
+
         {{-- Tabs --}}
         <section class="overflow-x-auto border-b border-slate-200 dark:border-slate-800">
             <div class="flex min-w-max gap-4">
@@ -254,6 +431,11 @@
                 <a href="#exam-codes-section"
                     class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
                     Mã đề & Đáp án
+                </a>
+
+                <a href="#exam-groups-section"
+                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
+                    Nhóm thi
                 </a>
 
                 <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
@@ -416,40 +598,40 @@
                     <div
                         class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                            Nhóm/Lớp
+                            Nhóm thi
                         </div>
                         <div class="mt-1 text-[13px] font-bold text-slate-900 dark:text-slate-100">
-                            {{ $exam->class_group ?: 'Chưa nhập' }}
+                            {{ number_format($exam->exam_groups_count ?? $exam->examGroups->count()) }}
                         </div>
                     </div>
 
                     <div
                         class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                            Ngày thi
+                            Bài chấm
                         </div>
                         <div class="mt-1 text-[13px] font-bold text-slate-900 dark:text-slate-100">
-                            {{ optional($exam->exam_date)->format('d/m/Y') ?: 'Chưa nhập' }}
+                            {{ number_format($submissionCount) }}
                         </div>
                     </div>
 
                     <div
                         class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                            Ca thi
+                            Đợt chấm
                         </div>
                         <div class="mt-1 text-[13px] font-bold text-slate-900 dark:text-slate-100">
-                            {{ $exam->exam_shift ?: 'Chưa nhập' }}
+                            {{ number_format($batchCount) }}
                         </div>
                     </div>
 
                     <div
                         class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                            Phòng thi
+                            Mã đề
                         </div>
                         <div class="mt-1 text-[13px] font-bold text-slate-900 dark:text-slate-100">
-                            {{ $examRoom ?: 'Chưa nhập' }}
+                            {{ number_format($exam->exam_codes_count) }}
                         </div>
                     </div>
 
@@ -687,10 +869,10 @@
 
                         <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Nhóm/Lớp
+                                Nhóm thi
                             </dt>
                             <dd class="mt-1 text-[12px] font-semibold text-slate-900 dark:text-slate-100">
-                                {{ $exam->class_group ?: '—' }}
+                                {{ number_format($exam->exam_groups_count ?? $exam->examGroups->count()) }} nhóm
                             </dd>
                         </div>
 
@@ -723,19 +905,19 @@
 
                         <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Ngày thi
+                                Bài chấm
                             </dt>
                             <dd class="mt-1 text-[12px] font-semibold text-slate-900 dark:text-slate-100">
-                                {{ $exam->exam_date ? $exam->exam_date->format('d/m/Y') : '—' }}
+                                {{ number_format($submissionCount) }} bài
                             </dd>
                         </div>
 
                         <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Ca thi / Phòng
+                                Ngày/Ca/Phòng
                             </dt>
                             <dd class="mt-1 truncate text-[12px] font-semibold text-slate-900 dark:text-slate-100">
-                                {{ $exam->exam_shift ?: '—' }} · {{ $examRoom ?: '—' }}
+                                Quản lý theo từng nhóm thi
                             </dd>
                         </div>
 

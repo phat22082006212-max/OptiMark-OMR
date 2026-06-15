@@ -17,7 +17,7 @@ class ExamController extends Controller
     {
         $query = Exam::query()
             ->where('teacher_id', $request->user()->id)
-            ->withCount(['examCodes', 'answerKeys'])
+            ->withCount(['examCodes', 'examGroups', 'answerKeys', 'submissions'])
             ->latest();
 
         if ($request->filled('keyword')) {
@@ -81,6 +81,7 @@ class ExamController extends Controller
 
         $exam->loadCount([
             'examCodes',
+            'examGroups',
             'answerKeys',
             'submissions',
             'submissionBatches',
@@ -92,8 +93,13 @@ class ExamController extends Controller
                 ->withCount([
                     'answerKeys',
                     'submissions',
+                    'examGroups',
                 ])
                 ->latest(),
+            'examGroups' => fn($query) => $query
+                ->with(['examCode'])
+                ->withCount('submissions')
+                ->orderBy('group_name'),
         ]);
 
         return view('teacher.exams.show', compact('exam'));
