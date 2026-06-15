@@ -49,8 +49,6 @@ class ResultController extends Controller
                 ->find($request->integer('batch_id'));
         }
 
-        $studentListStats = collect();
-
         $schoolStudentSummary = [
             'total_school_students' => SchoolStudent::query()->count(),
             'active_school_students' => SchoolStudent::query()
@@ -97,7 +95,6 @@ class ResultController extends Controller
             'results',
             'summary',
             'selectedBatch',
-            'studentListStats',
             'schoolStudentSummary',
             'completeResults',
             'completeSummary',

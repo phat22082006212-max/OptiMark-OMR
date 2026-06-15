@@ -50,9 +50,9 @@ class RolePermissionSeeder extends Seeder
             ['name' => 'exam.update', 'display_name' => 'Cập nhật kỳ thi', 'group_name' => 'Kỳ thi'],
             ['name' => 'exam.delete', 'display_name' => 'Xóa kỳ thi', 'group_name' => 'Kỳ thi'],
 
-            // Roster
-            ['name' => 'roster.import', 'display_name' => 'Import danh sách sinh viên', 'group_name' => 'Danh sách sinh viên'],
-            ['name' => 'roster.view', 'display_name' => 'Xem danh sách sinh viên', 'group_name' => 'Danh sách sinh viên'],
+            // School student repository
+            ['name' => 'school_students.import', 'display_name' => 'Import kho sinh viên', 'group_name' => 'Kho sinh viên'],
+            ['name' => 'school_students.view', 'display_name' => 'Xem kho sinh viên', 'group_name' => 'Kho sinh viên'],
 
             // Answer key
             ['name' => 'answer_key.manage', 'display_name' => 'Quản lý đáp án', 'group_name' => 'Đáp án'],
@@ -91,8 +91,6 @@ class RolePermissionSeeder extends Seeder
             'exam.create',
             'exam.update',
             'exam.delete',
-            'roster.import',
-            'roster.view',
             'answer_key.manage',
             'submission.upload',
             'submission.grade',

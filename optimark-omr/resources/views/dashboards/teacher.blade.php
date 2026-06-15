@@ -9,7 +9,7 @@
                 Dashboard Giảng viên
             </h1>
             <p class="text-[12px] text-slate-500 dark:text-slate-400">
-                Khu vực quản lý kỳ thi, import dữ liệu, chấm bài và công bố điểm.
+                Khu vực quản lý kỳ thi, chấm bài và công bố điểm.
             </p>
         </div>
 

@@ -630,7 +630,6 @@
 
                                             $completeBadge = match ($completeStatus) {
                                                 'matched' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
-                                                'missing' => 'border-amber-200 bg-amber-50 text-amber-700',
                                                 'duplicate' => 'border-orange-200 bg-orange-50 text-orange-700',
                                                 'mismatch' => 'border-red-200 bg-red-50 text-red-700',
                                                 'warning' => 'border-blue-200 bg-blue-50 text-blue-700',
@@ -640,7 +639,6 @@
 
                                             $completeRowClass = match ($completeStatus) {
                                                 'matched' => 'hover:bg-slate-50 dark:hover:bg-slate-950',
-                                                'missing' => 'bg-amber-50/50 dark:bg-amber-950/20',
                                                 'duplicate' => 'bg-orange-50/50 dark:bg-orange-950/20',
                                                 'mismatch' => 'bg-red-50/60 dark:bg-red-950/20',
                                                 'warning' => 'bg-blue-50/50 dark:bg-blue-950/20',
@@ -784,8 +782,6 @@
                                 $mobileCardClass = match ($completeStatus) {
                                     'matched'
                                         => 'border-emerald-200 bg-white dark:border-emerald-900 dark:bg-slate-900',
-                                    'missing'
-                                        => 'border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20',
                                     'duplicate'
                                         => 'border-orange-200 bg-orange-50/70 dark:border-orange-900 dark:bg-orange-950/20',
                                     'mismatch' => 'border-red-200 bg-red-50/70 dark:border-red-900 dark:bg-red-950/20',
@@ -868,7 +864,7 @@
                         @empty
                             <div
                                 class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-[11px] text-slate-500">
-                                Chưa có sinh viên nào trong danh sách import của mã đề này.
+                                Chưa có bài chấm nào của mã đề này.
                             </div>
                         @endforelse
                     </div>

@@ -277,7 +277,7 @@
                                         </h3>
 
                                         <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                            Tạo kỳ thi đầu tiên để bắt đầu import Excel, nhập đáp án và chấm phiếu OMR.
+                                            Tạo kỳ thi đầu tiên để nhập đáp án và chấm phiếu OMR.
                                         </p>
 
                                         <a href="{{ route('teacher.exams.create') }}"

@@ -12,8 +12,8 @@
                     [
                         'label' => 'Dashboard',
                         'icon' => 'dashboard',
-                        'url' => url('/admin/dashboard'),
-                        'active' => request()->is('admin/dashboard'),
+                        'url' => route('admin.dashboard'),
+                        'active' => request()->routeIs('admin.dashboard'),
                     ],
                 ],
             ],
@@ -23,48 +23,20 @@
                     [
                         'label' => 'Người dùng',
                         'icon' => 'manage_accounts',
-                        'url' => url('/admin/users'),
-                        'active' => request()->is('admin/users*'),
-                        'hint' => 'sau',
-                    ],
-                    [
-                        'label' => 'Vai trò & quyền',
-                        'icon' => 'admin_panel_settings',
-                        'url' => url('/admin/roles'),
-                        'active' => request()->is('admin/roles*'),
-                        'hint' => 'sau',
+                        'url' => route('admin.users.index'),
+                        'active' => request()->routeIs('admin.users.*'),
                     ],
                     [
                         'label' => 'Kho sinh viên',
                         'icon' => 'groups',
                         'url' => route('admin.students.index'),
-                        'active' => request()->is('admin/students*'),
-                    ],
-                ],
-            ],
-            [
-                'title' => 'Giám sát dữ liệu',
-                'items' => [
-                    [
-                        'label' => 'Kỳ thi hệ thống',
-                        'icon' => 'description',
-                        'url' => url('/admin/exams'),
-                        'active' => request()->is('admin/exams*'),
-                        'hint' => 'sau',
+                        'active' => request()->routeIs('admin.students.*'),
                     ],
                     [
-                        'label' => 'Bài chấm',
-                        'icon' => 'fact_check',
-                        'url' => url('/admin/submissions'),
-                        'active' => request()->is('admin/submissions*'),
-                        'hint' => 'sau',
-                    ],
-                    [
-                        'label' => 'Nhật ký hệ thống',
+                        'label' => 'Nhật ký',
                         'icon' => 'history',
-                        'url' => url('/admin/logs'),
-                        'active' => request()->is('admin/logs*'),
-                        'hint' => 'sau',
+                        'url' => route('admin.logs.index'),
+                        'active' => request()->routeIs('admin.logs.*'),
                     ],
                 ],
             ],
@@ -77,8 +49,8 @@
                     [
                         'label' => 'Dashboard',
                         'icon' => 'dashboard',
-                        'url' => url('/teacher/dashboard'),
-                        'active' => request()->is('teacher/dashboard'),
+                        'url' => route('teacher.dashboard'),
+                        'active' => request()->routeIs('teacher.dashboard'),
                     ],
                 ],
             ],
@@ -88,8 +60,8 @@
                     [
                         'label' => 'Kỳ thi của tôi',
                         'icon' => 'description',
-                        'url' => url('/teacher/exams'),
-                        'active' => request()->is('teacher/exams*'),
+                        'url' => route('teacher.exams.index'),
+                        'active' => request()->routeIs('teacher.exams.*') || request()->routeIs('teacher.exam-codes.*'),
                     ],
                 ],
             ],
@@ -99,8 +71,8 @@
                     [
                         'label' => 'Chấm bài',
                         'icon' => 'fact_check',
-                        'url' => url('/teacher/grading'),
-                        'active' => request()->is('teacher/grading*'),
+                        'url' => route('teacher.grading.index'),
+                        'active' => request()->routeIs('teacher.grading.*'),
                     ],
                 ],
             ],
@@ -108,10 +80,10 @@
                 'title' => 'Kết quả',
                 'items' => [
                     [
-                        'label' => 'Bảng kết quả',
+                        'label' => 'Kết quả',
                         'icon' => 'analytics',
-                        'url' => url('/teacher/results'),
-                        'active' => request()->is('teacher/results*'),
+                        'url' => route('teacher.results.index'),
+                        'active' => request()->routeIs('teacher.results.*'),
                     ],
                 ],
             ],
@@ -124,16 +96,15 @@
                     [
                         'label' => 'Dashboard',
                         'icon' => 'dashboard',
-                        'url' => url('/dashboard'),
-                        'active' => request()->is('dashboard'),
+                        'url' => route('dashboard'),
+                        'active' => request()->routeIs('dashboard'),
                     ],
                 ],
             ],
         ];
     }
 
-    $roleLabel =
-        $user?->roles?->pluck('display_name')->first() ?? ($user?->roles?->pluck('name')->first() ?? 'Tài khoản');
+    $roleLabel = $user?->roles?->pluck('display_name')->first() ?? ($user?->roles?->pluck('name')->first() ?? 'Tài khoản');
 
     $brandIcon = $isAdmin ? 'admin_panel_settings' : 'fact_check';
     $brandTitle = $isAdmin ? 'OptiMark Admin' : 'OptiMark OMR';
@@ -150,7 +121,7 @@
     </button>
 
     <div class="flex h-12 items-center border-b border-slate-200 px-3 dark:border-slate-800">
-        <a href="{{ url('/dashboard') }}" class="sidebar-brand flex min-w-0 items-center gap-2 overflow-hidden">
+        <a href="{{ route('dashboard') }}" class="sidebar-brand flex min-w-0 items-center gap-2 overflow-hidden">
             <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-white">
                 <span class="material-symbols-outlined text-[16px]">{{ $brandIcon }}</span>
             </div>
@@ -189,16 +160,6 @@
                                 <span class="sidebar-label min-w-0 flex-1 truncate">
                                     {{ $item['label'] }}
                                 </span>
-
-                                @if (!empty($item['hint']))
-                                    <span
-                                        class="sidebar-label shrink-0 rounded-[2px] px-1.5 py-0.5 text-[8px] font-bold
-                                        {{ $item['active']
-                                            ? 'bg-white/20 text-white'
-                                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}">
-                                        {{ $item['hint'] }}
-                                    </span>
-                                @endif
                             </a>
                         @endforeach
                     </div>
@@ -246,7 +207,7 @@
                 Hồ sơ cá nhân
             </a>
 
-            <a href="{{ url('/dashboard') }}"
+            <a href="{{ route('dashboard') }}"
                 class="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
                 <span class="material-symbols-outlined text-[15px]">dashboard</span>
                 Về dashboard

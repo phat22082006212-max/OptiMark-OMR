@@ -64,7 +64,7 @@
                         </h1>
 
                         <p class="mt-1 max-w-[820px] text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                            Admin import danh sách sinh viên toàn trường, hệ thống tự lọc theo cột
+                            Admin import dữ liệu vào Kho sinh viên toàn trường, hệ thống tự lọc theo cột
                             <span class="font-bold text-slate-700 dark:text-slate-200">Ghi chú tên lớp</span>
                             để lấy sinh viên Công nghệ thông tin. Khi chấm bài, hệ thống sẽ dùng MSSV AI đọc được để ghép
                             với kho sinh viên này, lấy STT, họ tên, ngày sinh và lớp cho bảng điểm.
@@ -194,7 +194,7 @@
                             <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
                                 upload_file
                             </span>
-                            Import danh sách sinh viên toàn trường
+                            Import kho sinh viên toàn trường
                         </h2>
 
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">

@@ -173,9 +173,6 @@ class DashboardController extends Controller
                 ->get()
                 ->count(),
 
-            // Không còn dùng import danh sách theo mã đề.
-            'empty_roster_exam_codes' => 0,
-
             // Kho sinh viên toàn trường.
             'school_students' => $totalSchoolStudents,
             'school_students_last_imported_at' => SchoolStudent::query()
@@ -195,7 +192,6 @@ class DashboardController extends Controller
             'total_exam_codes' => $totalExamCodes,
             'total_answer_keys' => $totalAnswerKeys,
             'total_school_students' => $totalSchoolStudents,
-            'total_imported_students' => $totalSchoolStudents,
             'total_batches' => $totalBatches,
             'total_submissions' => $totalSubmissions,
             'need_review_count' => $needReviewCount,
