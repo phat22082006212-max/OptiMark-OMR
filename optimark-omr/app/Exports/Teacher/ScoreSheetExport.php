@@ -55,18 +55,15 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
             ?: ''
         );
 
-        $examDate = $this->formatDate(data_get($this->examGroup, 'exam_date') ?: data_get($exam, 'exam_date'));
+        $examDate = $this->formatDate(data_get($this->examGroup, 'exam_date'));
 
         $examShift = (string) (
             data_get($this->examGroup, 'exam_shift')
-            ?: data_get($exam, 'exam_shift')
             ?: ''
         );
 
         $examRoom = (string) (
             data_get($this->examGroup, 'exam_room')
-            ?: data_get($exam, 'exam_room')
-            ?: data_get($exam, 'room')
             ?: ''
         );
 
@@ -398,8 +395,6 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
     {
         $groupText = trim(implode(' - ', array_filter([
             data_get($this->examGroup, 'group_name'),
-            data_get($this->examGroup, 'class_code'),
-            data_get($this->examGroup, 'class_name'),
         ])));
 
         if ($groupText !== '') {
@@ -419,10 +414,7 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
             return $classGroupFromStudents;
         }
 
-        return (string) (
-            data_get($this->examCode?->exam, 'class_group')
-            ?: '........'
-        );
+        return '........';
     }
 
     private function normalizeSemester(mixed $value): string

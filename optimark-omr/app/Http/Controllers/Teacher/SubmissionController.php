@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use App\Support\ExamStatusUpdater;
 
 class SubmissionController extends Controller
 {
@@ -107,13 +108,13 @@ class SubmissionController extends Controller
                 ->findOrFail($request->validated('exam_group_id'));
 
             if ((int) $examGroup->exam->teacher_id !== (int) $request->user()->id) {
-                abort(403, 'Báº¡n khĂ´ng cĂ³ quyá»n cháº¥m bĂ i cho nhĂ³m thi nĂ y.');
+                abort(403, 'Bạn không có quyền chấm bài cho nhóm thi này.');
             }
 
             if (!$examGroup->examCode) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'NhĂ³m thi nĂ y chÆ°a gáº¯n mĂ£ Ä‘á» nĂªn chÆ°a thá»ƒ cháº¥m bĂ i.',
+                    'message' => 'Nhóm thi này chưa gắn mã đề nên chưa thể chấm bài.',
                 ], 422);
             }
 
@@ -370,7 +371,7 @@ class SubmissionController extends Controller
                     $multipleCount,
                     $status,
                     $detectedExamCode,
-                    $sheetNumber
+                    $sheetNumber,
                 ) {
                     $submission = Submission::create([
                         'submission_batch_id' => $batch->id,
@@ -515,6 +516,8 @@ class SubmissionController extends Controller
                 'errors' => array_slice($errors, 0, 10),
             ]
         );
+
+        ExamStatusUpdater::update($exam);
 
         return response()->json([
             'status' => count($createdSubmissions) > 0 ? 'success' : 'error',
@@ -744,7 +747,7 @@ class SubmissionController extends Controller
             $metadataChanges,
             $beforeMeta,
             $afterMeta,
-            $gradeResult
+            $gradeResult,
         ) {
             $manualOverrides = $submission->manual_overrides ?? [];
 
@@ -833,6 +836,11 @@ class SubmissionController extends Controller
             ]
         );
 
+        $submission->loadMissing('exam');
+
+        if ($submission->exam) {
+            ExamStatusUpdater::update($submission->exam);
+        }
         return response()->json([
             'status' => 'success',
             'message' => 'Đã lưu hiệu chỉnh, cập nhật thông tin bài làm và tính lại điểm.',

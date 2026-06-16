@@ -27,8 +27,6 @@
                             return [
                                 'id' => $group->id,
                                 'group_name' => $group->group_name,
-                                'class_code' => $group->class_code,
-                                'class_name' => $group->class_name,
                                 'exam_code_id' => $group->exam_code_id,
                                 'exam_code' => $group->examCode?->code,
                             ];
@@ -1367,7 +1365,7 @@
                         const option = document.createElement('option');
                         option.value = group.id;
                         option.dataset.examCodeId = group.exam_code_id || '';
-                        option.textContent = `${group.group_name}${group.class_code ? ' / ' + group.class_code : ''}${group.exam_code ? ' - Mã đề ' + group.exam_code : ''}`;
+                        option.textContent = `${group.group_name}${group.exam_code ? ' - Mã đề ' + group.exam_code : ''}`;
 
                         if (selectedExamGroupId && String(selectedExamGroupId) === String(group.id)) {
                             option.selected = true;

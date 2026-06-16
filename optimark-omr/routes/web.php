@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\SystemLogController as AdminSystemLogController;
 use App\Http\Controllers\Admin\SchoolStudentController as AdminSchoolStudentController;
+use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 
 use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -67,6 +68,18 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 
         Route::delete('students/{schoolStudent}', [AdminSchoolStudentController::class, 'destroy'])
             ->name('students.destroy');
+
+        Route::get('subjects', [AdminSubjectController::class, 'index'])
+            ->name('subjects.index');
+
+        Route::post('subjects', [AdminSubjectController::class, 'store'])
+            ->name('subjects.store');
+
+        Route::delete('subjects/clear', [AdminSubjectController::class, 'clear'])
+            ->name('subjects.clear');
+
+        Route::delete('subjects/{subject}', [AdminSubjectController::class, 'destroy'])
+            ->name('subjects.destroy');
     });
 
 /*

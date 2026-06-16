@@ -12,19 +12,14 @@ class ExamGroup extends Model
         'exam_id',
         'exam_code_id',
         'group_name',
-        'class_code',
-        'class_name',
         'exam_date',
         'exam_shift',
         'exam_room',
-        'student_count',
-        'note',
         'status',
     ];
 
     protected $casts = [
         'exam_date' => 'date',
-        'student_count' => 'integer',
     ];
 
     public function exam(): BelongsTo

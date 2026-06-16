@@ -1091,8 +1091,8 @@
                                             <div class="mt-0.5 truncate text-[10px] text-slate-500 dark:text-slate-400">
                                                 {{ $exam->semester ?: 'Chưa có học kỳ' }} ·
                                                 {{ $exam->school_year ?: 'Chưa có năm học' }}
-                                                @if ($exam->class_group)
-                                                    · Nhóm {{ $exam->class_group }}
+                                                @if (($exam->exam_groups_count ?? 0) > 0)
+                                                    · {{ $exam->exam_groups_count }} nhóm thi
                                                 @endif
                                             </div>
                                         </div>
@@ -1308,7 +1308,7 @@
                                         const index = items?.[0]?.dataIndex ?? 0;
 
                                         return dailyStats[index]?.label || dailyStats[index]?.date ||
-                                        '';
+                                            '';
                                     },
                                     label: function(context) {
                                         return `${context.dataset.label}: ${context.raw} bài`;
@@ -1369,9 +1369,9 @@
                         labels: ['Đã chấm', 'Cảnh báo', 'Cần kiểm tra', 'Đã hiệu chỉnh'],
                         datasets: [{
                             data: statusTotal > 0 ? statusData : [1],
-                            backgroundColor: statusTotal > 0 ?
-                                ['#059669', '#d97706', '#dc2626', '#7c3aed'] :
-                                ['#cbd5e1'],
+                            backgroundColor: statusTotal > 0 ? ['#059669', '#d97706', '#dc2626',
+                                '#7c3aed'
+                            ] : ['#cbd5e1'],
                             borderColor: isDark ? '#020617' : '#ffffff',
                             borderWidth: 3,
                             hoverOffset: 6,
@@ -1445,8 +1445,7 @@
                     type: 'bar',
                     data: {
                         labels: scoreTotal > 0 ?
-                            scoreBuckets.map(item => item.label) :
-                            ['Chưa có dữ liệu'],
+                            scoreBuckets.map(item => item.label) : ['Chưa có dữ liệu'],
                         datasets: [{
                             label: 'Số bài',
                             data: scoreTotal > 0 ? scoreData : [0],

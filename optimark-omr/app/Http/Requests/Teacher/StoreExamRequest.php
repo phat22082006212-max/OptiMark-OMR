@@ -29,13 +29,6 @@ class StoreExamRequest extends FormRequest
                 'regex:/^[A-Za-z0-9._-]+$/',
             ],
 
-            'class_group' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            // Field cũ đang dùng trên form
             'credits' => [
                 'required',
                 'integer',
@@ -55,24 +48,6 @@ class StoreExamRequest extends FormRequest
                 'string',
                 'max:50',
                 'regex:/^[0-9]{4}\s*-\s*[0-9]{4}$/',
-            ],
-
-            'exam_date' => [
-                'nullable',
-                'date',
-            ],
-
-            'exam_shift' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            // Field cũ đang dùng trên form
-            'room' => [
-                'nullable',
-                'string',
-                'max:100',
             ],
 
             'question_count' => [
@@ -104,12 +79,6 @@ class StoreExamRequest extends FormRequest
                 'max:10',
             ],
 
-            'exam_room' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
             'process_percent' => [
                 'nullable',
                 'integer',
@@ -137,8 +106,6 @@ class StoreExamRequest extends FormRequest
             'subject_code.max' => 'Mã học phần không được vượt quá 50 ký tự.',
             'subject_code.regex' => 'Mã học phần chỉ được chứa chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.',
 
-            'class_group.max' => 'Nhóm/lớp không được vượt quá 100 ký tự.',
-
             'credits.required' => 'Vui lòng nhập số tín chỉ.',
             'credits.integer' => 'Số tín chỉ phải là số nguyên.',
             'credits.min' => 'Số tín chỉ tối thiểu là 1.',
@@ -149,12 +116,6 @@ class StoreExamRequest extends FormRequest
 
             'school_year.required' => 'Vui lòng nhập năm học.',
             'school_year.regex' => 'Năm học phải có dạng 2025 - 2026.',
-
-            'exam_date.required' => 'Vui lòng chọn ngày thi.',
-            'exam_date.date' => 'Ngày thi không hợp lệ.',
-
-            'exam_shift.max' => 'Ca thi không được vượt quá 50 ký tự.',
-            'room.max' => 'Phòng thi không được vượt quá 100 ký tự.',
 
             'question_count.required' => 'Vui lòng nhập số câu hỏi.',
             'question_count.integer' => 'Số câu hỏi phải là số nguyên.',
@@ -170,7 +131,6 @@ class StoreExamRequest extends FormRequest
             'credit_count.integer' => 'Số tín chỉ trên phiếu ghi điểm phải là số nguyên.',
             'credit_count.min' => 'Số tín chỉ trên phiếu ghi điểm tối thiểu là 1.',
             'credit_count.max' => 'Số tín chỉ trên phiếu ghi điểm tối đa là 10.',
-            'exam_room.max' => 'Phòng thi trên phiếu ghi điểm không được vượt quá 100 ký tự.',
             'process_percent.integer' => '%KT phải là số nguyên.',
             'process_percent.min' => '%KT tối thiểu là 0.',
             'process_percent.max' => '%KT tối đa là 100.',
@@ -183,16 +143,11 @@ class StoreExamRequest extends FormRequest
         $schoolYear = preg_replace('/\s+/', ' ', trim((string) $this->school_year));
         $academicYear = preg_replace('/\s*-\s*/', '-', $schoolYear);
 
-        $room = $this->room !== null ? trim((string) $this->room) : null;
-
         $this->merge([
             'subject_name' => trim((string) $this->subject_name),
             'subject_code' => strtoupper(trim((string) $this->subject_code)),
-            'class_group' => $this->class_group !== null ? trim((string) $this->class_group) : null,
             'semester' => trim((string) $this->semester),
             'school_year' => $schoolYear,
-            'exam_shift' => $this->exam_shift !== null ? trim((string) $this->exam_shift) : null,
-            'room' => $room,
 
             // Đồng bộ field mới cho xuất phiếu ghi điểm.
             'academic_year' => $this->filled('academic_year')
@@ -202,10 +157,6 @@ class StoreExamRequest extends FormRequest
             'credit_count' => $this->filled('credit_count')
                 ? $this->credit_count
                 : $this->credits,
-
-            'exam_room' => $this->filled('exam_room')
-                ? trim((string) $this->exam_room)
-                : $room,
 
             'process_percent' => $this->filled('process_percent')
                 ? $this->process_percent

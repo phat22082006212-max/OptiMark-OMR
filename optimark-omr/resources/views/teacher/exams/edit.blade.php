@@ -15,11 +15,6 @@
             @csrf
             @method('PUT')
 
-            <input type="hidden" name="class_group" value="{{ old('class_group', $exam->class_group) }}">
-            <input type="hidden" name="exam_date" value="{{ old('exam_date', optional($exam->exam_date)->format('Y-m-d')) }}">
-            <input type="hidden" name="exam_shift" value="{{ old('exam_shift', $exam->exam_shift) }}">
-            <input type="hidden" name="room" value="{{ old('room', $exam->room) }}">
-
             <div class="app-card-header">
                 <h1 class="flex items-center gap-2 text-[16px] font-extrabold text-slate-900 dark:text-slate-100">
                     <span class="material-symbols-outlined text-[18px] text-blue-700 dark:text-blue-300">edit_document</span>

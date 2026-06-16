@@ -36,17 +36,6 @@ class UpdateExamRequest extends FormRequest
                 'regex:/^[A-Za-z0-9._-]+$/',
             ],
 
-            'class_group' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
-            /*
-            |--------------------------------------------------------------------------
-            | Field cũ đang dùng trên form
-            |--------------------------------------------------------------------------
-            */
             'credits' => [
                 'required',
                 'integer',
@@ -65,23 +54,6 @@ class UpdateExamRequest extends FormRequest
                 'string',
                 'max:50',
                 'regex:/^[0-9]{4}\s*-\s*[0-9]{4}$/',
-            ],
-
-            'exam_date' => [
-                'nullable',
-                'date',
-            ],
-
-            'exam_shift' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
-
-            'room' => [
-                'nullable',
-                'string',
-                'max:100',
             ],
 
             'question_count' => [
@@ -123,12 +95,6 @@ class UpdateExamRequest extends FormRequest
                 'max:10',
             ],
 
-            'exam_room' => [
-                'nullable',
-                'string',
-                'max:100',
-            ],
-
             'process_percent' => [
                 'nullable',
                 'integer',
@@ -156,8 +122,6 @@ class UpdateExamRequest extends FormRequest
             'subject_code.max' => 'Mã học phần không được vượt quá 50 ký tự.',
             'subject_code.regex' => 'Mã học phần chỉ được chứa chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.',
 
-            'class_group.max' => 'Nhóm/lớp không được vượt quá 100 ký tự.',
-
             'credits.required' => 'Vui lòng nhập số tín chỉ.',
             'credits.integer' => 'Số tín chỉ phải là số nguyên.',
             'credits.min' => 'Số tín chỉ tối thiểu là 1.',
@@ -168,12 +132,6 @@ class UpdateExamRequest extends FormRequest
 
             'school_year.required' => 'Vui lòng nhập năm học.',
             'school_year.regex' => 'Năm học phải có dạng 2025 - 2026.',
-
-            'exam_date.required' => 'Vui lòng chọn ngày thi.',
-            'exam_date.date' => 'Ngày thi không hợp lệ.',
-
-            'exam_shift.max' => 'Ca thi không được vượt quá 50 ký tự.',
-            'room.max' => 'Phòng thi không được vượt quá 100 ký tự.',
 
             'question_count.required' => 'Vui lòng nhập số câu hỏi.',
             'question_count.integer' => 'Số câu hỏi phải là số nguyên.',
@@ -193,8 +151,6 @@ class UpdateExamRequest extends FormRequest
             'credit_count.min' => 'Số tín chỉ trên phiếu ghi điểm tối thiểu là 1.',
             'credit_count.max' => 'Số tín chỉ trên phiếu ghi điểm tối đa là 10.',
 
-            'exam_room.max' => 'Phòng thi trên phiếu ghi điểm không được vượt quá 100 ký tự.',
-
             'process_percent.integer' => '%KT phải là số nguyên.',
             'process_percent.min' => '%KT tối thiểu là 0.',
             'process_percent.max' => '%KT tối đa là 100.',
@@ -208,22 +164,10 @@ class UpdateExamRequest extends FormRequest
         $subjectName = trim((string) $this->subject_name);
         $subjectCode = strtoupper(trim((string) $this->subject_code));
 
-        $classGroup = $this->class_group !== null
-            ? trim((string) $this->class_group)
-            : null;
-
         $semester = trim((string) $this->semester);
 
         $schoolYear = preg_replace('/\s+/', ' ', trim((string) $this->school_year));
         $academicYearFromSchoolYear = preg_replace('/\s*-\s*/', '-', $schoolYear);
-
-        $examShift = $this->exam_shift !== null
-            ? trim((string) $this->exam_shift)
-            : null;
-
-        $room = $this->room !== null
-            ? trim((string) $this->room)
-            : null;
 
         $status = $this->status !== null
             ? trim((string) $this->status)
@@ -237,10 +181,6 @@ class UpdateExamRequest extends FormRequest
             ? $this->credit_count
             : $this->credits;
 
-        $examRoom = $this->filled('exam_room')
-            ? trim((string) $this->exam_room)
-            : $room;
-
         $processPercent = $this->filled('process_percent')
             ? $this->process_percent
             : null;
@@ -252,11 +192,8 @@ class UpdateExamRequest extends FormRequest
         $this->merge([
             'subject_name' => $subjectName,
             'subject_code' => $subjectCode,
-            'class_group' => $classGroup,
             'semester' => $semester,
             'school_year' => $schoolYear,
-            'exam_shift' => $examShift,
-            'room' => $room,
             'status' => $status,
 
             /*
@@ -266,16 +203,13 @@ class UpdateExamRequest extends FormRequest
             | Form hiện tại vẫn dùng:
             | - credits
             | - school_year
-            | - room
             |
             | Export phiếu ghi điểm ưu tiên:
             | - credit_count
             | - academic_year
-            | - exam_room
             */
             'academic_year' => $academicYear,
             'credit_count' => $creditCount,
-            'exam_room' => $examRoom,
             'process_percent' => $processPercent,
             'lecturer_name' => $lecturerName,
         ]);

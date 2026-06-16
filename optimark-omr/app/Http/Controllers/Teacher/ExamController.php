@@ -7,6 +7,7 @@ use App\Http\Requests\Teacher\StoreExamRequest;
 use App\Http\Requests\Teacher\UpdateExamRequest;
 use App\Models\Exam;
 use App\Support\SystemLogWriter;
+use App\Support\ExamStatusUpdater;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,8 +26,7 @@ class ExamController extends Controller
 
             $query->where(function ($q) use ($keyword) {
                 $q->where('subject_name', 'like', "%{$keyword}%")
-                    ->orWhere('subject_code', 'like', "%{$keyword}%")
-                    ->orWhere('class_group', 'like', "%{$keyword}%");
+                    ->orWhere('subject_code', 'like', "%{$keyword}%");
             });
         }
 
@@ -64,7 +64,6 @@ class ExamController extends Controller
                 'exam_id' => $exam->id,
                 'subject_code' => $exam->subject_code,
                 'subject_name' => $exam->subject_name,
-                'class_group' => $exam->class_group,
                 'question_count' => $exam->question_count,
                 'status' => $exam->status,
             ]
@@ -119,15 +118,16 @@ class ExamController extends Controller
         $oldValues = [
             'subject_code' => $exam->subject_code,
             'subject_name' => $exam->subject_name,
-            'class_group' => $exam->class_group,
             'question_count' => $exam->question_count,
             'status' => $exam->status,
-            'exam_date' => optional($exam->exam_date)->format('Y-m-d'),
         ];
 
         $validated = $request->validated();
 
         $exam->update($validated);
+
+        ExamStatusUpdater::update($exam);
+        $exam->refresh();
 
         SystemLogWriter::write(
             'exam',
@@ -138,10 +138,8 @@ class ExamController extends Controller
             [
                 'subject_code' => $exam->subject_code,
                 'subject_name' => $exam->subject_name,
-                'class_group' => $exam->class_group,
                 'question_count' => $exam->question_count,
                 'status' => $exam->status,
-                'exam_date' => optional($exam->exam_date)->format('Y-m-d'),
             ]
         );
 
@@ -178,7 +176,6 @@ class ExamController extends Controller
             'exam_id' => $exam->id,
             'subject_code' => $exam->subject_code,
             'subject_name' => $exam->subject_name,
-            'class_group' => $exam->class_group,
             'question_count' => $exam->question_count,
             'status' => $exam->status,
         ];

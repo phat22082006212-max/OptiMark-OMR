@@ -9,6 +9,7 @@ use App\Models\ExamCode;
 use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Support\ExamStatusUpdater;
 
 class ExamCodeController extends Controller
 {
@@ -19,6 +20,7 @@ class ExamCodeController extends Controller
         $examCode = $exam->examCodes()->create([
             'code' => strtoupper(trim($request->validated('code'))),
         ]);
+        ExamStatusUpdater::update($exam);
 
         SystemLogWriter::write(
             'exam',
@@ -67,6 +69,44 @@ class ExamCodeController extends Controller
             return back()->with('error', 'Không thể xóa mã đề đã có đáp án.');
         }
 
+        if ($examCode->examGroups()->exists()) {
+            SystemLogWriter::write(
+                'exam',
+                'exam_code_delete_blocked',
+                "Không thể xóa mã đề {$examCode->code} vì đang được gán cho nhóm thi.",
+                $examCode,
+                [
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                ],
+                [
+                    'reason' => 'assigned_to_exam_groups',
+                ]
+            );
+
+            return back()->with('error', 'Không thể xóa mã đề đang được gán cho nhóm thi.');
+        }
+
+        if ($examCode->submissions()->exists()) {
+            SystemLogWriter::write(
+                'exam',
+                'exam_code_delete_blocked',
+                "Không thể xóa mã đề {$examCode->code} vì đã có bài chấm.",
+                $examCode,
+                [
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_code' => $examCode->code,
+                ],
+                [
+                    'reason' => 'has_submissions',
+                ]
+            );
+
+            return back()->with('error', 'Không thể xóa mã đề đã có bài chấm.');
+        }
+
         $oldValues = [
             'exam_id' => $exam->id,
             'subject_code' => $exam->subject_code,
@@ -85,6 +125,8 @@ class ExamCodeController extends Controller
         );
 
         $examCode->delete();
+
+        ExamStatusUpdater::update($exam);
 
         return redirect()
             ->route('teacher.exams.show', $exam)

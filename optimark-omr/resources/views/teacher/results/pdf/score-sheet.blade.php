@@ -15,11 +15,9 @@
 
     $examGroupText = trim(implode(' - ', array_filter([
         $examGroup->group_name ?? null,
-        $examGroup->class_code ?? null,
-        $examGroup->class_name ?? null,
     ])));
 
-    $classGroups = $examGroupText ?: ($classGroupsFromStudents ?: $exam->class_group ?? '........');
+    $classGroups = $examGroupText ?: ($classGroupsFromStudents ?: '........');
 
     $semester = $exam->semester ?? 'II';
     $semester = str_replace(['Học kỳ', 'HỌC KỲ', 'học kỳ'], '', $semester);
@@ -31,7 +29,7 @@
 
     $examDate = '';
 
-    $examDateSource = $examGroup->exam_date ?? ($exam->exam_date ?? null);
+    $examDateSource = $examGroup->exam_date ?? null;
 
     if (!empty($examDateSource)) {
         try {
@@ -41,9 +39,9 @@
         }
     }
 
-    $examShift = $examGroup->exam_shift ?? ($exam->exam_shift ?? '');
+    $examShift = $examGroup->exam_shift ?? '';
 
-    $examRoom = $examGroup->exam_room ?? ($exam->exam_room ?? ($exam->room ?? ''));
+    $examRoom = $examGroup->exam_room ?? '';
 
     $processPercent = $exam->process_percent ?? null;
     $lecturerName = $exam->lecturer_name ?? '';

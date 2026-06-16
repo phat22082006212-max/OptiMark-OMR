@@ -10,6 +10,7 @@ use App\Models\ExamGroup;
 use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Support\ExamStatusUpdater;
 
 class ExamGroupController extends Controller
 {
@@ -21,6 +22,7 @@ class ExamGroupController extends Controller
         $validated['exam_id'] = $exam->id;
 
         $examGroup = ExamGroup::create($validated);
+        ExamStatusUpdater::update($exam);
 
         SystemLogWriter::write(
             'exam',
@@ -43,6 +45,7 @@ class ExamGroupController extends Controller
 
         $oldValues = $examGroup->toArray();
         $examGroup->update($request->validated());
+        ExamStatusUpdater::update($exam);
 
         SystemLogWriter::write(
             'exam',
@@ -71,6 +74,7 @@ class ExamGroupController extends Controller
         $label = $examGroup->group_name;
 
         $examGroup->delete();
+        ExamStatusUpdater::update($exam);
 
         SystemLogWriter::write(
             'exam',

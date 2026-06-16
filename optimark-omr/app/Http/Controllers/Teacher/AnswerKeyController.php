@@ -9,6 +9,7 @@ use App\Models\AnswerKey;
 use App\Models\ExamCode;
 use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ExamStatusUpdater;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
@@ -78,6 +79,8 @@ class AnswerKeyController extends Controller
                 'answers' => $answers,
             ]
         );
+
+        ExamStatusUpdater::update($exam);
 
         return redirect()
             ->route('teacher.exams.show', $exam)

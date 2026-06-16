@@ -105,8 +105,6 @@ class DashboardController extends Controller
                 'exams.id',
                 'exams.subject_code',
                 'exams.subject_name',
-                'exams.class_group',
-                'exams.exam_date',
                 'exams.status',
                 'exams.created_at',
                 'teachers.name as teacher_name'

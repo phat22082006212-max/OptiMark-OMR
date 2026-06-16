@@ -13,11 +13,6 @@
         <form method="POST" action="{{ route('teacher.exams.store') }}" class="app-card ui-reveal">
             @csrf
 
-            <input type="hidden" name="class_group" value="">
-            <input type="hidden" name="exam_date" value="">
-            <input type="hidden" name="exam_shift" value="">
-            <input type="hidden" name="room" value="">
-
             <div class="app-card-header">
                 <h1 class="flex items-center gap-2 text-[16px] font-extrabold text-slate-900 dark:text-slate-100">
                     <span class="material-symbols-outlined text-[18px] text-blue-700 dark:text-blue-300">edit_document</span>

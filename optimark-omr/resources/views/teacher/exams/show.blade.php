@@ -26,7 +26,6 @@
         $semester = $exam->semester ?: 'Chưa nhập';
         $academicYear = $exam->academic_year ?: $exam->school_year;
         $creditCount = $exam->credit_count ?: $exam->credits;
-        $examRoom = $exam->exam_room ?: $exam->room;
         $submissionCount = $exam->submissions_count ?? 0;
         $batchCount = $exam->submission_batches_count ?? 0;
     @endphp

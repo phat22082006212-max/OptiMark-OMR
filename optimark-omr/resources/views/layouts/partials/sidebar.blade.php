@@ -33,6 +33,12 @@
                         'active' => request()->routeIs('admin.students.*'),
                     ],
                     [
+                        'label' => 'Học phần',
+                        'icon' => 'menu_book',
+                        'url' => route('admin.subjects.index'),
+                        'active' => request()->routeIs('admin.subjects.*'),
+                    ],
+                    [
                         'label' => 'Nhật ký',
                         'icon' => 'history',
                         'url' => route('admin.logs.index'),

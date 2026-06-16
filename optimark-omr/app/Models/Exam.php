@@ -12,13 +12,9 @@ class Exam extends Model
         'teacher_id',
         'subject_name',
         'subject_code',
-        'class_group',
         'credits',
         'semester',
         'school_year',
-        'exam_date',
-        'exam_shift',
-        'room',
         'question_count',
         'score_scale',
         'status',
@@ -27,13 +23,11 @@ class Exam extends Model
 
         'academic_year',
         'credit_count',
-        'exam_room',
         'process_percent',
         'lecturer_name',
     ];
 
     protected $casts = [
-        'exam_date' => 'date',
         'published_at' => 'datetime',
         'is_published' => 'boolean',
         'score_scale' => 'decimal:2',
