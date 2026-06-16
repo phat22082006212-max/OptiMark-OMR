@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
+use App\Models\ExamGroup;
 use App\Models\Submission;
 use App\Models\SubmissionBatch;
 use Illuminate\Http\Request;
@@ -37,9 +38,21 @@ class DashboardController extends Controller
             $submissionScope->whereBetween('graded_at', [$dateFrom, $dateTo]);
         }
 
-        $totalExams = Exam::query()
-            ->where('teacher_id', $teacherId)
+        $examScope = Exam::query()
+            ->where('teacher_id', $teacherId);
+
+        $groupScope = ExamGroup::query()
+            ->whereHas('exam', fn($query) => $query->where('teacher_id', $teacherId));
+
+        $totalExams = (clone $examScope)->count();
+
+        $totalGroups = (clone $groupScope)->count();
+
+        $publishedGroups = (clone $groupScope)
+            ->whereNotNull('results_published_at')
             ->count();
+
+        $unpublishedGroups = max(0, $totalGroups - $publishedGroups);
 
         $totalSubmissions = (clone $submissionScope)->count();
 
@@ -81,11 +94,20 @@ class DashboardController extends Controller
             ? round(($reviewedCount / $totalSubmissions) * 100, 1)
             : 0;
 
-        $latestExams = Exam::query()
+        $todaySubmissions = Submission::query()
             ->where('teacher_id', $teacherId)
-            ->withCount(['examCodes', 'answerKeys'])
+            ->whereBetween('graded_at', [now()->startOfDay(), now()->endOfDay()])
+            ->count();
+
+        $thisWeekSubmissions = Submission::query()
+            ->where('teacher_id', $teacherId)
+            ->whereBetween('graded_at', [now()->startOfWeek(), now()->endOfWeek()])
+            ->count();
+
+        $latestExams = (clone $examScope)
+            ->withCount(['examCodes', 'answerKeys', 'examGroups', 'submissions'])
             ->latest()
-            ->limit(6)
+            ->limit(5)
             ->get();
 
         $latestBatchesQuery = SubmissionBatch::query()
@@ -98,18 +120,18 @@ class DashboardController extends Controller
 
         $latestBatches = $latestBatchesQuery
             ->latest()
-            ->limit(6)
+            ->limit(5)
             ->get();
 
         $latestSubmissions = (clone $submissionScope)
-            ->with(['exam', 'examCode', 'batch'])
+            ->with(['exam', 'examCode', 'examGroup', 'batch'])
             ->latest('graded_at')
-            ->limit(8)
+            ->limit(6)
             ->get();
 
         $needReviewSubmissions = (clone $submissionScope)
             ->whereIn('status', ['warning', 'manual_review'])
-            ->with(['exam', 'examCode', 'batch'])
+            ->with(['exam', 'examCode', 'examGroup', 'batch'])
             ->latest('graded_at')
             ->limit(6)
             ->get();
@@ -144,16 +166,6 @@ class DashboardController extends Controller
             ];
         })->values();
 
-        $todaySubmissions = Submission::query()
-            ->where('teacher_id', $teacherId)
-            ->whereBetween('graded_at', [now()->startOfDay(), now()->endOfDay()])
-            ->count();
-
-        $thisWeekSubmissions = Submission::query()
-            ->where('teacher_id', $teacherId)
-            ->whereBetween('graded_at', [now()->startOfWeek(), now()->endOfWeek()])
-            ->count();
-
         $statusSummary = [
             'graded' => $gradedCount,
             'warning' => $warningCount,
@@ -175,31 +187,11 @@ class DashboardController extends Controller
             ->map(fn($score) => (float) $score);
 
         $scoreBuckets = collect([
-            [
-                'label' => '0 - <5',
-                'min' => 0,
-                'max' => 5,
-            ],
-            [
-                'label' => '5 - <6.5',
-                'min' => 5,
-                'max' => 6.5,
-            ],
-            [
-                'label' => '6.5 - <8',
-                'min' => 6.5,
-                'max' => 8,
-            ],
-            [
-                'label' => '8 - <9',
-                'min' => 8,
-                'max' => 9,
-            ],
-            [
-                'label' => '9 - 10',
-                'min' => 9,
-                'max' => 10.01,
-            ],
+            ['label' => '0 - <5', 'min' => 0, 'max' => 5],
+            ['label' => '5 - <6.5', 'min' => 5, 'max' => 6.5],
+            ['label' => '6.5 - <8', 'min' => 6.5, 'max' => 8],
+            ['label' => '8 - <9', 'min' => 8, 'max' => 9],
+            ['label' => '9 - 10', 'min' => 9, 'max' => 10.01],
         ])->map(function (array $bucket) use ($scores) {
             return [
                 'label' => $bucket['label'],
@@ -214,22 +206,12 @@ class DashboardController extends Controller
             'this_week_submissions' => $thisWeekSubmissions,
         ];
 
-        $attentionExams = (clone $submissionScope)
-            ->select('exam_id')
-            ->selectRaw('COUNT(*) as total_submissions')
-            ->selectRaw("SUM(CASE WHEN status IN ('warning', 'manual_review') THEN 1 ELSE 0 END) as need_review_count")
-            ->selectRaw('AVG(score) as average_score')
-            ->whereNotNull('exam_id')
-            ->groupBy('exam_id')
-            ->havingRaw("SUM(CASE WHEN status IN ('warning', 'manual_review') THEN 1 ELSE 0 END) > 0")
-            ->with('exam')
-            ->orderByDesc('need_review_count')
-            ->limit(5)
-            ->get();
-
         return view('teacher.dashboard', compact(
             'range',
             'totalExams',
+            'totalGroups',
+            'publishedGroups',
+            'unpublishedGroups',
             'totalSubmissions',
             'needReviewCount',
             'reviewedCount',
@@ -240,7 +222,6 @@ class DashboardController extends Controller
             'dailyStats',
             'statusSummary',
             'scoreSummary',
-            'attentionExams',
             'scoreBuckets',
             'activitySummary'
         ));
