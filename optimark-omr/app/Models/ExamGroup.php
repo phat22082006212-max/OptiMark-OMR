@@ -16,10 +16,17 @@ class ExamGroup extends Model
         'exam_shift',
         'exam_room',
         'status',
+        'results_published_at',
+        'results_published_by',
+        'result_notification_sent_at',
+        'result_notification_count',
     ];
 
     protected $casts = [
         'exam_date' => 'date',
+        'results_published_at' => 'datetime',
+        'result_notification_sent_at' => 'datetime',
+        'result_notification_count' => 'integer',
     ];
 
     public function exam(): BelongsTo
@@ -35,5 +42,10 @@ class ExamGroup extends Model
     public function submissions(): HasMany
     {
         return $this->hasMany(Submission::class);
+    }
+
+    public function resultsPublishedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'results_published_by');
     }
 }

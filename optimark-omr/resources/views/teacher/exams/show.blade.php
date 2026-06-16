@@ -319,12 +319,14 @@
 
                 <div class="overflow-hidden rounded-[2px] border border-slate-200 dark:border-slate-800">
                     <div
-                        class="grid grid-cols-[1.2fr_1fr_90px_80px_90px_80px_90px] gap-2 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                        class="grid grid-cols-[1.2fr_1fr_90px_70px_90px_110px_150px_70px_70px] gap-2 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                         <div>Nhóm thi</div>
                         <div>Ngày/Ca/Phòng</div>
                         <div>Mã đề</div>
                         <div class="text-center">Bài chấm</div>
                         <div>Trạng thái</div>
+                        <div>Công bố</div>
+                        <div class="text-right">Thao tác điểm</div>
                         <div class="text-right">Sửa</div>
                         <div class="text-right">Xóa</div>
                     </div>
@@ -333,7 +335,7 @@
                         @forelse ($exam->examGroups as $group)
                             <div class="px-3 py-3">
                                 <form method="POST" action="{{ route('teacher.exams.groups.update', [$exam, $group]) }}"
-                                    class="grid grid-cols-[1.2fr_1fr_90px_80px_90px_80px_90px] items-start gap-2">
+                                    class="grid grid-cols-[1.2fr_1fr_90px_70px_90px_110px_150px_70px_70px] items-start gap-2">
                                     @csrf
                                     @method('PATCH')
 
@@ -372,6 +374,53 @@
                                         </select>
                                     </div>
 
+                                    <div class="space-y-1 pt-1">
+                                        @if ($group->results_published_at)
+                                            <span class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                Đã công bố
+                                            </span>
+                                            <div class="text-[8px] leading-3 text-slate-500 dark:text-slate-400">
+                                                {{ $group->results_published_at->format('d/m/Y H:i') }}
+                                            </div>
+                                            @if ($group->result_notification_sent_at)
+                                                <div class="text-[8px] leading-3 text-blue-700 dark:text-blue-300">
+                                                    Mail: {{ number_format($group->result_notification_count) }}
+                                                </div>
+                                            @endif
+                                        @else
+                                            <span class="inline-flex rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                                Chưa công bố
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    <div class="flex flex-col items-end gap-1">
+                                        @if ($group->results_published_at)
+                                            <button type="submit" form="send-result-notifications-{{ $group->id }}"
+                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-200 bg-white px-2 text-[9px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+                                                data-confirm-title="Gửi lại thông báo?"
+                                                data-confirm-message="Hệ thống sẽ gửi email thông báo công bố điểm cho sinh viên có tài khoản trong nhóm {{ $group->group_name }}. Email không chứa điểm.">
+                                                <span class="material-symbols-outlined text-[13px]">mail</span>
+                                                Gửi mail
+                                            </button>
+                                            <button type="submit" form="unpublish-results-{{ $group->id }}"
+                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-red-200 bg-white px-2 text-[9px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300"
+                                                data-confirm-title="Hủy công bố điểm?"
+                                                data-confirm-message="Sinh viên sẽ không còn xem được điểm của nhóm {{ $group->group_name }} cho đến khi công bố lại.">
+                                                <span class="material-symbols-outlined text-[13px]">visibility_off</span>
+                                                Hủy
+                                            </button>
+                                        @else
+                                            <button type="submit" form="publish-results-{{ $group->id }}"
+                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-emerald-200 bg-white px-2 text-[9px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
+                                                data-confirm-title="Công bố điểm?"
+                                                data-confirm-message="Hệ thống sẽ công bố điểm nhóm {{ $group->group_name }} và gửi email thông báo cho sinh viên có tài khoản. Email không chứa điểm.">
+                                                <span class="material-symbols-outlined text-[13px]">campaign</span>
+                                                Công bố
+                                            </button>
+                                        @endif
+                                    </div>
+
                                     <div class="text-right">
                                         <button type="submit" class="inline-flex h-8 items-center justify-center rounded-[2px] bg-blue-700 px-2 text-[10px] font-semibold text-white hover:bg-blue-800">
                                             Lưu
@@ -399,6 +448,21 @@
                                         @method('DELETE')
                                     </form>
                                 @endif
+
+                                <form id="publish-results-{{ $group->id }}" method="POST"
+                                    action="{{ route('teacher.exam-groups.publish-results', $group) }}">
+                                    @csrf
+                                </form>
+
+                                <form id="unpublish-results-{{ $group->id }}" method="POST"
+                                    action="{{ route('teacher.exam-groups.unpublish-results', $group) }}">
+                                    @csrf
+                                </form>
+
+                                <form id="send-result-notifications-{{ $group->id }}" method="POST"
+                                    action="{{ route('teacher.exam-groups.send-result-notifications', $group) }}">
+                                    @csrf
+                                </form>
                             </div>
                         @empty
                             <div class="px-3 py-8 text-center">
@@ -1106,6 +1170,41 @@
                         type: 'danger',
                         onConfirm: () => form.submit()
                     });
+                });
+            });
+
+            document.querySelectorAll('.js-confirm-action').forEach((button) => {
+                button.addEventListener('click', (event) => {
+                    event.preventDefault();
+
+                    const formId = button.getAttribute('form');
+                    const form = formId ? document.getElementById(formId) : button.closest('form');
+
+                    if (!form) {
+                        return;
+                    }
+
+                    const title = button.dataset.confirmTitle || 'Xác nhận thao tác';
+                    const message = button.dataset.confirmMessage || 'Bạn có chắc muốn thực hiện thao tác này?';
+                    const submitForm = () => form.submit();
+
+                    if (typeof openConfirmModal !== 'function') {
+                        submitForm();
+                        return;
+                    }
+
+                    try {
+                        openConfirmModal({
+                            title,
+                            message,
+                            confirmText: 'Xác nhận',
+                            cancelText: 'Hủy',
+                            type: 'warning',
+                            onConfirm: submitForm
+                        });
+                    } catch (error) {
+                        openConfirmModal(title, message, submitForm);
+                    }
                 });
             });
         });

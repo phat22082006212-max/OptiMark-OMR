@@ -3,6 +3,7 @@
 
     $isAdmin = $user?->roles?->contains('name', 'admin') ?? false;
     $isTeacher = $user?->roles?->contains('name', 'teacher') ?? false;
+    $isStudent = $user?->roles?->contains('name', 'student') ?? false;
 
     if ($isAdmin) {
         $sidebarGroups = [
@@ -90,6 +91,26 @@
                         'icon' => 'analytics',
                         'url' => route('teacher.results.index'),
                         'active' => request()->routeIs('teacher.results.*'),
+                    ],
+                ],
+            ],
+        ];
+    } elseif ($isStudent) {
+        $sidebarGroups = [
+            [
+                'title' => 'Tổng quan',
+                'items' => [
+                    [
+                        'label' => 'Dashboard',
+                        'icon' => 'dashboard',
+                        'url' => route('student.dashboard'),
+                        'active' => request()->routeIs('student.dashboard'),
+                    ],
+                    [
+                        'label' => 'Kết quả',
+                        'icon' => 'analytics',
+                        'url' => route('student.results.index'),
+                        'active' => request()->routeIs('student.results.*'),
                     ],
                 ],
             ],

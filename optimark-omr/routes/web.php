@@ -13,9 +13,11 @@ use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyControll
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use App\Http\Controllers\Teacher\ExamCodeController as TeacherExamCodeController;
 use App\Http\Controllers\Teacher\ExamController as TeacherExamController;
+use App\Http\Controllers\Teacher\ExamGroupResultController as TeacherExamGroupResultController;
 use App\Http\Controllers\Teacher\ExamGroupController as TeacherExamGroupController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
+use App\Http\Controllers\Student\ResultController as StudentResultController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -118,6 +120,15 @@ Route::middleware(['auth', 'verified', 'role:teacher'])
         Route::delete('exams/{exam}/groups/{examGroup}', [TeacherExamGroupController::class, 'destroy'])
             ->name('exams.groups.destroy');
 
+        Route::post('exam-groups/{examGroup}/publish-results', [TeacherExamGroupResultController::class, 'publish'])
+            ->name('exam-groups.publish-results');
+
+        Route::post('exam-groups/{examGroup}/unpublish-results', [TeacherExamGroupResultController::class, 'unpublish'])
+            ->name('exam-groups.unpublish-results');
+
+        Route::post('exam-groups/{examGroup}/send-result-notifications', [TeacherExamGroupResultController::class, 'sendNotifications'])
+            ->name('exam-groups.send-result-notifications');
+
         Route::get('exam-codes/{examCode}/answer-keys/edit', [TeacherAnswerKeyController::class, 'edit'])
             ->name('exam-codes.answer-keys.edit');
 
@@ -159,6 +170,12 @@ Route::middleware(['auth', 'verified', 'role:student'])
     ->group(function () {
         Route::get('dashboard', [MainDashboardController::class, 'student'])
             ->name('dashboard');
+
+        Route::get('results', [StudentResultController::class, 'index'])
+            ->name('results.index');
+
+        Route::get('results/{submission}', [StudentResultController::class, 'show'])
+            ->name('results.show');
     });
 
 /*
