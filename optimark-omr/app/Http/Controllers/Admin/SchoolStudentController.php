@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\StudentAccountCreatedMail;
+use App\Models\Role;
 use App\Models\SchoolStudent;
+use App\Models\User;
 use App\Support\StudentCodeHelper;
 use App\Support\SystemLogWriter;
 use Carbon\Carbon;
@@ -11,6 +14,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
@@ -22,7 +27,7 @@ class SchoolStudentController extends Controller
     public function index(Request $request): View
     {
         $studentsQuery = SchoolStudent::query()
-            ->with('importer')
+            ->with(['importer', 'user'])
             ->orderByRaw('COALESCE(sheet_number, 999999)')
             ->orderBy('student_code');
 
@@ -81,6 +86,9 @@ class SchoolStudentController extends Controller
                 ->count('class_code'),
             'last_imported_at' => SchoolStudent::query()
                 ->max('imported_at'),
+            'students_without_accounts' => SchoolStudent::query()
+                ->whereNull('user_id')
+                ->count(),
         ];
 
         return view('admin.students.index', compact(
@@ -442,6 +450,217 @@ class SchoolStudentController extends Controller
         );
 
         return back()->with('success', "Đã xóa sinh viên {$label}.");
+    }
+
+    public function createAccount(Request $request, SchoolStudent $schoolStudent): RedirectResponse
+    {
+        if ($schoolStudent->user_id) {
+            return back()->with('warning', 'Sinh viên này đã có tài khoản đăng nhập.');
+        }
+
+        try {
+            $result = $this->createStudentAccount($schoolStudent);
+        } catch (\Throwable $exception) {
+            SystemLogWriter::write(
+                'student',
+                'student_account_create_failed',
+                "Tạo tài khoản sinh viên {$schoolStudent->student_code} thất bại.",
+                $schoolStudent,
+                [],
+                [
+                    'student_code' => $schoolStudent->student_code,
+                    'reason' => $exception->getMessage(),
+                ]
+            );
+
+            return back()->with('error', 'Không thể tạo tài khoản: ' . $exception->getMessage());
+        }
+
+        SystemLogWriter::write(
+            'student',
+            'student_account_create',
+            "Tạo tài khoản đăng nhập cho sinh viên {$schoolStudent->student_code}.",
+            $schoolStudent,
+            [],
+            [
+                'student_code' => $schoolStudent->student_code,
+                'user_id' => $result['user']->id,
+                'email' => $result['user']->email,
+            ]
+        );
+
+        return back()->with('success', "Đã tạo tài khoản và gửi email cho {$schoolStudent->student_code}.");
+    }
+
+    public function bulkCreateAccounts(Request $request): RedirectResponse
+    {
+        $students = SchoolStudent::query()
+            ->whereNull('user_id')
+            ->orderBy('student_code')
+            ->get();
+
+        $createdCount = 0;
+        $failedCount = 0;
+        $errors = [];
+
+        foreach ($students as $student) {
+            try {
+                $this->createStudentAccount($student);
+                $createdCount++;
+            } catch (\Throwable $exception) {
+                $failedCount++;
+                $errors[] = "{$student->student_code}: {$exception->getMessage()}";
+            }
+        }
+
+        SystemLogWriter::write(
+            'student',
+            'student_account_bulk_create',
+            "Tạo tài khoản hàng loạt cho sinh viên: {$createdCount} thành công, {$failedCount} lỗi.",
+            null,
+            [],
+            [
+                'created_count' => $createdCount,
+                'failed_count' => $failedCount,
+                'errors' => array_slice($errors, 0, 20),
+            ]
+        );
+
+        $message = "Đã tạo {$createdCount} tài khoản sinh viên.";
+
+        if ($failedCount > 0) {
+            $message .= " Có {$failedCount} sinh viên lỗi, user tương ứng đã được rollback.";
+        }
+
+        return back()
+            ->with($createdCount > 0 ? 'success' : 'warning', $message)
+            ->with('account_errors', array_slice($errors, 0, 20));
+    }
+
+    private function createStudentAccount(SchoolStudent $schoolStudent): array
+    {
+        $result = DB::transaction(function () use ($schoolStudent) {
+            $schoolStudent->refresh();
+
+            if ($schoolStudent->user_id) {
+                throw new \RuntimeException('Sinh viên đã có tài khoản.');
+            }
+
+            $studentCode = $this->cleanStudentCode($schoolStudent->student_code);
+
+            if ($studentCode === '') {
+                throw new \RuntimeException('Thiếu MSSV.');
+            }
+
+            if (User::query()->where('username', $studentCode)->exists()) {
+                throw new \RuntimeException('MSSV đã tồn tại trong bảng users.username.');
+            }
+
+            $role = Role::query()
+                ->where('name', 'student')
+                ->first();
+
+            if (!$role) {
+                throw new \RuntimeException('Chưa có role student.');
+            }
+
+            $temporaryPassword = Str::random(12);
+            $email = $this->generateStudentEmail($schoolStudent, $studentCode);
+
+            $user = User::create([
+                'name' => $schoolStudent->full_name ?: $studentCode,
+                'email' => $email,
+                'username' => $studentCode,
+                'password' => Hash::make($temporaryPassword),
+                'status' => 'active',
+            ]);
+
+            $user->roles()->sync([$role->id]);
+
+            $schoolStudent->forceFill([
+                'user_id' => $user->id,
+            ])->save();
+
+            return [
+                'user' => $user,
+                'temporary_password' => $temporaryPassword,
+            ];
+        });
+
+        try {
+            Mail::to($result['user']->email)->send(new StudentAccountCreatedMail(
+                $schoolStudent,
+                $result['user'],
+                $result['temporary_password'],
+                route('login')
+            ));
+        } catch (\Throwable $exception) {
+            $this->rollbackStudentAccount($schoolStudent, $result['user']);
+
+            throw $exception;
+        }
+
+        return [
+            'user' => $result['user'],
+        ];
+    }
+
+    private function rollbackStudentAccount(SchoolStudent $schoolStudent, User $user): void
+    {
+        DB::transaction(function () use ($schoolStudent, $user) {
+            $schoolStudent->refresh();
+            $user->refresh();
+
+            if ((int) $schoolStudent->user_id === (int) $user->id) {
+                $schoolStudent->forceFill([
+                    'user_id' => null,
+                ])->save();
+            }
+
+            $user->roles()->detach();
+            $user->delete();
+        });
+    }
+
+    private function generateStudentEmail(SchoolStudent $schoolStudent, string $studentCode): string
+    {
+        $baseName = $this->lastNameForEmail($schoolStudent);
+        $baseEmail = "{$baseName}{$studentCode}@vnkgu.edu.vn";
+
+        if (!User::query()->where('email', $baseEmail)->exists()) {
+            return $baseEmail;
+        }
+
+        for ($index = 1; $index < 1000; $index++) {
+            $email = "{$baseName}{$studentCode}{$index}@vnkgu.edu.vn";
+
+            if (!User::query()->where('email', $email)->exists()) {
+                return $email;
+            }
+        }
+
+        throw new \RuntimeException('Không tạo được email không trùng.');
+    }
+
+    private function lastNameForEmail(SchoolStudent $schoolStudent): string
+    {
+        $name = trim((string) ($schoolStudent->first_name ?: ''));
+
+        if ($name === '') {
+            $fullName = trim((string) ($schoolStudent->full_name ?: ''));
+            $parts = preg_split('/\s+/', $fullName) ?: [];
+            $name = (string) end($parts);
+        }
+
+        if ($name === '') {
+            $name = 'student';
+        }
+
+        $name = Str::ascii($name);
+        $name = mb_strtolower($name);
+        $name = preg_replace('/[^a-z0-9]+/', '', $name);
+
+        return $name !== '' ? $name : 'student';
     }
 
     private function detectHeaderRow(Collection $rows): ?array

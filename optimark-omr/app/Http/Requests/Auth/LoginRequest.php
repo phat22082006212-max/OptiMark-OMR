@@ -30,7 +30,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string'],
             'password' => ['required', 'string'],
         ];
     }
@@ -44,20 +44,25 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        $email = (string) $this->input('email');
+        $login = trim((string) $this->input('email'));
+        $loginField = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        if (! Auth::attempt([
+            $loginField => $login,
+            'password' => (string) $this->input('password'),
+        ], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             SystemLogWriter::write(
                 'auth',
                 'login_failed',
-                "Đăng nhập thất bại với email {$email}.",
+                "Đăng nhập thất bại với tài khoản {$login}.",
                 null,
                 [],
                 [
-                    'email' => $email,
-                    'reason' => 'Sai email hoặc mật khẩu',
+                    'login' => $login,
+                    'login_field' => $loginField,
+                    'reason' => 'Sai tài khoản hoặc mật khẩu',
                 ]
             );
 
@@ -72,13 +77,14 @@ class LoginRequest extends FormRequest
             SystemLogWriter::write(
                 'security',
                 'login_blocked',
-                "Chặn đăng nhập tài khoản {$email} vì trạng thái không hoạt động.",
+                "Chặn đăng nhập tài khoản {$login} vì trạng thái không hoạt động.",
                 $user,
                 [
                     'status' => $user?->status,
                 ],
                 [
-                    'email' => $email,
+                    'login' => $login,
+                    'login_field' => $loginField,
                     'reason' => 'Tài khoản bị khóa hoặc chưa kích hoạt',
                 ]
             );

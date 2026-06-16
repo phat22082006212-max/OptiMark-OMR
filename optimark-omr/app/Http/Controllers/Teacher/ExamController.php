@@ -11,6 +11,7 @@ use App\Support\ExamStatusUpdater;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use App\Models\Subject;
 
 class ExamController extends Controller
 {
@@ -41,7 +42,12 @@ class ExamController extends Controller
 
     public function create(): View
     {
-        return view('teacher.exams.create');
+        $subjects = Subject::query()
+            ->where('unit_code', 'KH03')
+            ->orderBy('subject_code')
+            ->get(['id', 'subject_code', 'subject_name', 'credit_count']);
+
+        return view('teacher.exams.create', compact('subjects'));
     }
 
     public function store(StoreExamRequest $request): RedirectResponse
@@ -108,7 +114,12 @@ class ExamController extends Controller
     {
         $this->ensureOwner($request, $exam);
 
-        return view('teacher.exams.edit', compact('exam'));
+        $subjects = Subject::query()
+            ->where('unit_code', 'KH03')
+            ->orderBy('subject_code')
+            ->get(['id', 'subject_code', 'subject_name', 'credit_count']);
+
+        return view('teacher.exams.edit', compact('exam', 'subjects'));
     }
 
     public function update(UpdateExamRequest $request, Exam $exam): RedirectResponse

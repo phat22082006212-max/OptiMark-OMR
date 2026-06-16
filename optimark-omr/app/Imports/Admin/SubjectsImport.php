@@ -200,12 +200,12 @@ class SubjectsImport
                 'short_name',
             ]),
             'credit_count' => $this->findHeaderIndex($normalizedHeaders, [
+                'don_vi_hoc_trinh_tin_chi',
                 'don_vi_hoc_trinh',
                 'so_tin_chi',
                 'tin_chi',
                 'tc',
                 'credit_count',
-                'credits',
             ]),
             'department_code' => $this->findHeaderIndex($normalizedHeaders, [
                 'ma_bo_mon',

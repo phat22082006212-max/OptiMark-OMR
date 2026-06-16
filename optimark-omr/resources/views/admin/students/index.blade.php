@@ -30,7 +30,25 @@
 
             $importErrorMessage =
                 $importErrorCount > 0 ? "Có {$importErrorCount} dòng bị bỏ qua. {$firstImportErrors}" : '';
+
+            $accountErrors = session('account_errors', []);
+            $accountErrorCount = is_array($accountErrors) ? count($accountErrors) : 0;
         @endphp
+
+        @if ($accountErrorCount > 0)
+            <section
+                class="rounded-[2px] border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                <div class="mb-1 flex items-center gap-2 font-bold">
+                    <span class="material-symbols-outlined text-[15px]">warning</span>
+                    Có {{ $accountErrorCount }} tài khoản tạo lỗi
+                </div>
+                <div class="space-y-0.5">
+                    @foreach (collect($accountErrors)->take(5) as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
 
         <section class="app-card overflow-hidden ui-reveal">
             <div class="relative px-4 py-4">
@@ -356,6 +374,21 @@
                     </div>
                 </form>
 
+                @if (($summary['students_without_accounts'] ?? 0) > 0)
+                    <form id="bulk-create-student-accounts-form" method="POST"
+                        action="{{ route('admin.students.accounts.bulk') }}" class="mt-3">
+                        @csrf
+
+                        <button type="button" data-confirm-form="bulk-create-student-accounts-form"
+                            data-confirm-title="Tạo tài khoản hàng loạt?"
+                            data-confirm-message="Hệ thống sẽ tạo tài khoản cho {{ number_format($summary['students_without_accounts'] ?? 0) }} sinh viên chưa có tài khoản và gửi email đăng nhập. Nếu gửi mail lỗi, tài khoản vừa tạo sẽ được rollback."
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[10px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
+                            <span class="material-symbols-outlined text-[14px]">group_add</span>
+                            Tạo tài khoản hàng loạt
+                        </button>
+                    </form>
+                @endif
+
                 @if (($summary['total_students'] ?? 0) > 0)
                     <form id="clear-students-form" method="POST" action="{{ route('admin.students.clear') }}"
                         class="mt-3">
@@ -376,15 +409,16 @@
             <div class="app-card-body overflow-hidden">
                 @if ($students->count() > 0)
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-[1120px] table-fixed text-left text-[10px]">
+                        <table class="w-full min-w-[1240px] table-fixed text-left text-[10px]">
                             <colgroup>
-                                <col class="w-[6%]">
-                                <col class="w-[14%]">
+                                <col class="w-[5%]">
+                                <col class="w-[13%]">
+                                <col class="w-[17%]">
+                                <col class="w-[9%]">
+                                <col class="w-[7%]">
+                                <col class="w-[9%]">
                                 <col class="w-[18%]">
-                                <col class="w-[10%]">
                                 <col class="w-[8%]">
-                                <col class="w-[10%]">
-                                <col class="w-[20%]">
                                 <col class="w-[8%]">
                                 <col class="w-[6%]">
                             </colgroup>
@@ -400,6 +434,7 @@
                                     <th class="px-2 py-2">Mã lớp</th>
                                     <th class="px-2 py-2">Ghi chú tên lớp</th>
                                     <th class="px-2 py-2">Tình trạng</th>
+                                    <th class="px-2 py-2">Tài khoản</th>
                                     <th class="px-2 py-2 text-right">Xóa</th>
                                 </tr>
                             </thead>
@@ -469,6 +504,34 @@
                                                     : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300' }}">
                                                 {{ $student->student_status ?: '--' }}
                                             </span>
+                                        </td>
+
+                                        <td class="px-2 py-2 align-top">
+                                            @if ($student->user_id)
+                                                <span
+                                                    class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                    Đã có TK
+                                                </span>
+                                                <div class="mt-0.5 truncate text-[8px] text-slate-400"
+                                                    title="{{ $student->user?->email }}">
+                                                    {{ $student->user?->username ?: $student->student_code }}
+                                                </div>
+                                            @else
+                                                <form id="create-student-account-{{ $student->id }}" method="POST"
+                                                    action="{{ route('admin.students.account', $student) }}">
+                                                    @csrf
+
+                                                    <button type="button"
+                                                        data-confirm-form="create-student-account-{{ $student->id }}"
+                                                        data-confirm-title="Tạo tài khoản sinh viên?"
+                                                        data-confirm-message="Tạo tài khoản đăng nhập cho {{ $student->full_name ?: $student->student_code }} và gửi email thông tin đăng nhập."
+                                                        class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-200 bg-white px-2 text-[9px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+                                                        title="Tạo tài khoản">
+                                                        <span class="material-symbols-outlined text-[13px]">person_add</span>
+                                                        Tạo TK
+                                                    </button>
+                                                </form>
+                                            @endif
                                         </td>
 
                                         <td class="px-2 py-2 text-right align-top">

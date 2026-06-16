@@ -21,6 +21,7 @@ class SchoolStudent extends Model
         'admission_year',
         'cohort',
         'student_status',
+        'user_id',
         'raw_data',
         'imported_by',
         'imported_at',
@@ -35,5 +36,10 @@ class SchoolStudent extends Model
     public function importer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'imported_by');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

@@ -63,8 +63,14 @@ Route::middleware(['auth', 'verified', 'role:admin'])
         Route::post('students', [AdminSchoolStudentController::class, 'store'])
             ->name('students.store');
 
+        Route::post('students/accounts/bulk', [AdminSchoolStudentController::class, 'bulkCreateAccounts'])
+            ->name('students.accounts.bulk');
+
         Route::delete('students/clear', [AdminSchoolStudentController::class, 'clear'])
             ->name('students.clear');
+
+        Route::post('students/{schoolStudent}/account', [AdminSchoolStudentController::class, 'createAccount'])
+            ->name('students.account');
 
         Route::delete('students/{schoolStudent}', [AdminSchoolStudentController::class, 'destroy'])
             ->name('students.destroy');
