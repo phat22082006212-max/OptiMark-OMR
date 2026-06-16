@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController as MainDashboardController;
+use App\Http\Controllers\Auth\ForceChangePasswordController;
 use App\Http\Controllers\ProfileController;
 
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -26,8 +27,16 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', [MainDashboardController::class, 'redirectByRole'])
-    ->middleware(['auth', 'verified'])
+    ->middleware(['auth', 'verified', 'force.password'])
     ->name('dashboard');
+
+Route::middleware(['auth', 'force.password'])->group(function () {
+    Route::get('/password/force-change', [ForceChangePasswordController::class, 'edit'])
+        ->name('password.force-change.edit');
+
+    Route::put('/password/force-change', [ForceChangePasswordController::class, 'update'])
+        ->name('password.force-change.update');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -35,7 +44,7 @@ Route::get('/dashboard', [MainDashboardController::class, 'redirectByRole'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'verified', 'role:admin'])
+Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -96,7 +105,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'verified', 'role:teacher'])
+Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
     ->prefix('teacher')
     ->name('teacher.')
     ->group(function () {
@@ -164,7 +173,7 @@ Route::middleware(['auth', 'verified', 'role:teacher'])
 | Tạm giữ route này cho mở rộng sau, chưa làm chức năng chính.
 */
 
-Route::middleware(['auth', 'verified', 'role:student'])
+Route::middleware(['auth', 'verified', 'force.password', 'role:student'])
     ->prefix('student')
     ->name('student.')
     ->group(function () {
@@ -184,7 +193,7 @@ Route::middleware(['auth', 'verified', 'role:student'])
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'force.password'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])
         ->name('profile.edit');
 

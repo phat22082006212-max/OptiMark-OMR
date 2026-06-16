@@ -22,6 +22,8 @@ class User extends Authenticatable
         'email',
         'username',
         'password',
+        'must_change_password',
+        'password_changed_at',
         'status',
         'last_login_at',
     ];
@@ -36,6 +38,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

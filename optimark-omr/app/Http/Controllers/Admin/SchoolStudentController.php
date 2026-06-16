@@ -572,6 +572,7 @@ class SchoolStudentController extends Controller
                 'email' => $email,
                 'username' => $studentCode,
                 'password' => Hash::make($temporaryPassword),
+                'must_change_password' => true,
                 'status' => 'active',
             ]);
 
