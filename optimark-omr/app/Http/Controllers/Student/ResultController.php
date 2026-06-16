@@ -74,7 +74,7 @@ class ResultController extends Controller
             abort(404);
         }
 
-        $submission->loadMissing(['exam', 'examCode', 'examGroup']);
+        $submission->loadMissing(['exam.examCodes', 'examCode', 'examGroup', 'artifacts']);
 
         if (!$submission->examGroup?->results_published_at) {
             abort(404);
