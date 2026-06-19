@@ -1,0 +1,1096 @@
+BAO CAO TONG QUAN HE THONG OPTIMARK OMR
+Ngay lap: 17/06/2026
+Pham vi: chi doc source code hien tai, khong chay migrate/seed, khong sua source code.
+
+1. TONG QUAN PROJECT
+====================
+
+Ten he thong
+------------
+OptiMark OMR - he thong quan ly ky thi, cham bai trac nghiem OMR bang AI, quan ly ket qua va cong bo diem cho sinh vien.
+
+Muc tieu he thong
+-----------------
+He thong ho tro:
+- Admin quan ly nguoi dung, kho sinh vien, danh muc hoc phan KH03 va log he thong.
+- Giang vien tao ky thi, tao ma de, nhap/quet dap an, tao nhom thi, upload anh phieu tra loi, goi AI cham OMR, review bai can kiem tra, xem/export ket qua, cong bo diem theo nhom thi.
+- Sinh vien dang nhap bang email/MSSV, bat buoc doi mat khau lan dau neu dung mat khau tam, xem diem va chi tiet bai thi da cong bo cua chinh minh.
+
+Cong nghe su dung
+-----------------
+- Backend: Laravel 12, PHP 8.2+.
+- Auth: Laravel Breeze-style auth, session guard web.
+- Frontend: Blade, Tailwind CSS, Vite, Alpine.js, Chart.js.
+- Export: maatwebsite/excel, PhpSpreadsheet.
+- PDF: barryvdh/laravel-dompdf.
+- Mail: Laravel Mail, SMTP/log/array tuy cau hinh env.
+- AI OMR: goi HTTP toi OMR_AI_URL, mac dinh http://127.0.0.1:8001.
+- Storage anh: disk public, duong dan public/storage can co storage link.
+
+Vai tro nguoi dung
+------------------
+- admin: quan tri he thong, nguoi dung, kho sinh vien, hoc phan, log.
+- teacher: quan ly ky thi, ma de, nhom thi, dap an, cham/review/export/cong bo diem.
+- student: xem diem da cong bo, xem chi tiet bai thi, doi mat khau lan dau.
+
+Luong nghiep vu chinh
+---------------------
+1. Admin import kho sinh vien va import hoc phan KH03.
+2. Admin tao tai khoan sinh vien tu kho sinh vien, gui email thong tin dang nhap.
+3. Sinh vien dang nhap bang email hoac MSSV, doi mat khau neu must_change_password = true.
+4. Giang vien tao ky thi tu danh muc hoc phan, tao ma de, nhap/quet dap an.
+5. Giang vien tao nhom thi va gan ma de.
+6. Giang vien upload anh phieu tra loi, he thong goi AI cham bai.
+7. Giang vien review cac bai warning/manual_review.
+8. Giang vien xem/export ket qua, cong bo diem theo nhom thi, gui mail thong bao.
+9. Sinh vien xem danh sach/chi tiet ket qua cua chinh minh khi nhom thi da cong bo.
+
+
+2. PHAN QUYEN VA DANG NHAP
+==========================
+
+Role hien co
+------------
+Seeder RolePermissionSeeder tao 3 role:
+- admin
+- teacher
+- student
+
+He thong co bang permissions va permission_role. RoleMiddleware kiem tra role theo route group. Mot so FormRequest kiem tra permission nhu exam.create, exam.update, submission.review.
+
+Login bang gi
+-------------
+Login form van dung field ten "email", nhung label la "Email hoac MSSV".
+LoginRequest:
+- Neu input hop le email thi Auth::attempt bang users.email.
+- Neu khong phai email thi Auth::attempt bang users.username.
+- Sau khi dang nhap thanh cong: cap nhat last_login_at, ghi system log, redirect intended ve route dashboard.
+- Co rate limit 5 lan theo email/MSSV + IP.
+- Neu user status khac active thi logout va bao loi.
+
+Redirect dashboard theo role
+----------------------------
+DashboardController@redirectByRole:
+- admin -> admin.dashboard
+- teacher -> teacher.dashboard
+- student -> student.dashboard
+- khong co role -> login
+
+Co che bat doi mat khau lan dau
+-------------------------------
+Migration add_force_password_change_fields_to_users_table them:
+- users.must_change_password boolean default false
+- users.password_changed_at nullable timestamp
+
+Khi Admin tao tai khoan sinh vien trong SchoolStudentController::createStudentAccount:
+- users.username = MSSV
+- password = Hash::make(mat khau tam)
+- must_change_password = true
+- status = active
+
+EnsurePasswordIsChanged middleware:
+- Neu user.must_change_password = false thi cho di tiep.
+- Neu true thi chi cho vao route password.force-change.*, password.update, logout.
+- Route web co alias force.password trong bootstrap/app.php.
+- Cac route auth/admin/teacher/student/profile deu gan force.password.
+
+ForceChangePasswordController:
+- GET /password/force-change hien form.
+- PUT /password/force-change validate current_password, password, password_confirmation.
+- Doi mat khau hash, set must_change_password=false, password_changed_at=now.
+- Redirect theo role ve dashboard.
+
+Route lien quan auth/profile/password
+-------------------------------------
+- GET /login -> AuthenticatedSessionController@create
+- POST /login -> AuthenticatedSessionController@store
+- POST /logout -> AuthenticatedSessionController@destroy
+- GET /register, POST /register
+- GET /forgot-password, POST /forgot-password
+- GET /reset-password/{token}, POST /reset-password
+- GET /verify-email, GET /verify-email/{id}/{hash}, POST /email/verification-notification
+- GET /confirm-password, POST /confirm-password
+- PUT /password -> PasswordController@update
+- GET /password/force-change -> ForceChangePasswordController@edit
+- PUT /password/force-change -> ForceChangePasswordController@update
+- GET/PATCH/DELETE /profile -> ProfileController
+
+
+3. CHUC NANG ADMIN
+==================
+
+3.1 Dashboard admin
+-------------------
+Route:
+- GET /admin/dashboard, name admin.dashboard
+
+Controller:
+- App\Http\Controllers\Admin\DashboardController@index
+
+Model/bang lien quan:
+- users, roles, role_user
+- exams, exam_codes, answer_keys
+- school_students
+- submission_batches, submissions, submission_review_logs
+- failed_jobs
+
+View:
+- resources/views/admin/dashboard.blade.php
+
+Chuc nang chinh:
+- Thong ke tong users, active/locked, so admin/teacher/student.
+- Thong ke exams, exam_codes, answer_keys, school_students, batches, submissions.
+- Tong hop trang thai bai cham: graded, warning, manual_review, reviewed.
+- Bieu do theo ngay va hieu suat giang vien.
+- Recent exams, batches, reviews, system health.
+
+Rui ro/ghi chu:
+- Admin dashboard dung DB query truc tiep nhieu noi, can kiem tra index khi du lieu lon.
+- Nhieu chuoi tieng Viet trong source bi mojibake.
+
+3.2 Quan ly nguoi dung
+----------------------
+Route:
+- GET /admin/users -> Admin\UserController@index
+- POST /admin/users -> store
+- PUT /admin/users/{user} -> update
+- PATCH /admin/users/{user}/toggle-status -> toggleStatus
+- PATCH /admin/users/{user}/reset-password -> resetPassword
+
+Controller:
+- App\Http\Controllers\Admin\UserController
+
+Model:
+- User, Role
+
+View:
+- resources/views/admin/users/index.blade.php
+
+Chuc nang chinh:
+- Loc user theo role/status/keyword.
+- Tao user moi, gan role, tao mat khau tam.
+- Gui email AccountCreatedMail.
+- Cap nhat name/email/status/role.
+- Khoa/mo khoa user, khong cho admin tu khoa chinh minh.
+- Reset mat khau va gui PasswordResetByAdminMail.
+- Ghi SystemLogWriter cho tao/sua/khoa/reset.
+
+Rui ro/ghi chu:
+- Admin tao user thong thuong chua set must_change_password=true; chi module tao tai khoan sinh vien set flag nay.
+- Neu gui mail tao user/reset fail thi co rollback logic tot, nhung can test SMTP that.
+
+3.3 Quan ly kho sinh vien va import sinh vien
+---------------------------------------------
+Route:
+- GET /admin/students -> index
+- POST /admin/students -> store/import
+- DELETE /admin/students/clear -> clear
+- DELETE /admin/students/{schoolStudent} -> destroy
+
+Controller:
+- App\Http\Controllers\Admin\SchoolStudentController
+
+Request:
+- App\Http\Requests\Admin\StoreSchoolStudentRequest
+
+Model:
+- SchoolStudent, User
+
+View:
+- resources/views/admin/students/index.blade.php
+
+Chuc nang chinh:
+- Import XLSX/XLS/CSV bang PhpSpreadsheet.
+- Tu tim hang tieu de trong 20 dong dau.
+- Mapping cac cot MSSV, ho/ten, ngay sinh, gioi tinh, lop, trang thai.
+- Loc theo major_keyword, mac dinh "Cong nghe thong tin".
+- Tuy chon chi lay sinh vien con hoc.
+- Luu raw_data, imported_by, imported_at.
+- Tao student_code_key bang StudentCodeHelper::matchKey.
+- Loc danh sach theo keyword, class_code, student_status.
+- Xoa tung sinh vien, xoa toan bo kho.
+
+Rui ro/ghi chu:
+- Source hien co nhieu chuoi mojibake nhu "CĂ²n há»c"; neu DB/import dang dung UTF-8 dung, dieu kien loc co the sai.
+- clear xoa toan bo school_students, can UI confirm tot.
+
+3.4 Tao tai khoan sinh vien
+---------------------------
+Route:
+- POST /admin/students/{schoolStudent}/account -> createAccount
+- POST /admin/students/accounts/bulk -> bulkCreateAccounts
+
+Controller:
+- Admin\SchoolStudentController
+
+Model:
+- SchoolStudent, User, Role
+
+Mail:
+- App\Mail\StudentAccountCreatedMail
+- resources/views/emails/student-account-created.blade.php
+
+Chuc nang chinh:
+- Tao user tu school_students chua co user_id.
+- username = MSSV da clean.
+- Email = ten cuoi khong dau + MSSV + @vnkgu.edu.vn, neu trung thi them so.
+- Password tam Str::random(12), hash trong DB.
+- Gan role student, status active, must_change_password true.
+- Update school_students.user_id.
+- Gui mail sau transaction tao user.
+- Neu gui mail loi: transaction moi rollback school_students.user_id = null, detach role, delete user.
+- Bulk tao tai khoan cho tat ca sinh vien chua co user_id.
+
+Rui ro/ghi chu:
+- Bulk gui mail dong bo, neu danh sach lon co nguy co timeout/rate limit SMTP. Nen queue mail ve sau.
+- Loi mail bi catch va rollback tung user la hop ly, khong log plaintext password.
+
+3.5 Import hoc phan KH03
+------------------------
+Route:
+- GET /admin/subjects -> index
+- POST /admin/subjects -> store/import
+- DELETE /admin/subjects/clear -> clear
+- DELETE /admin/subjects/{subject} -> destroy
+
+Controller:
+- App\Http\Controllers\Admin\SubjectController
+
+Request/Import:
+- App\Http\Requests\Admin\ImportSubjectsRequest
+- App\Imports\Admin\SubjectsImport
+
+Model:
+- Subject
+
+View:
+- resources/views/admin/subjects/index.blade.php
+
+Chuc nang chinh:
+- Nhan XLSX/XLS/CSV.
+- Tu tim header trong 30 dong dau.
+- Mapping theo ten cot: ma hoc phan, ten hoc phan, ten rut gon, tin chi, ma/ten bo mon, ma/ten don vi.
+- Chi luu dong co unit_code = KH03.
+- subject_code unique, updateOrCreate.
+- Luu raw_data theo header/row, imported_by, imported_at.
+- Loc keyword va department_code.
+- Thong ke total_subjects, kh03_subjects, last_imported_at.
+
+Rui ro/ghi chu:
+- Header normalize dung Str::ascii, tot cho tieng Viet.
+- Can test file Excel thuc te co ten cot la "Don vi hoc trinh" hay "So tin chi".
+
+3.6 Log he thong
+----------------
+Route:
+- GET /admin/logs -> Admin\SystemLogController@index
+
+Controller:
+- App\Http\Controllers\Admin\SystemLogController
+
+Model:
+- SystemLog
+
+View:
+- resources/views/admin/logs/index.blade.php
+
+Chuc nang chinh:
+- Xem log, filter action_group, keyword, date_from/date_to.
+- Thong ke tong log, log hom nay, user_logs, security_logs.
+- SystemLogWriter ghi log cho auth, user, student, subject, exam, grading, result.
+
+Rui ro/ghi chu:
+- SystemLogWriter nuot exception de khong lam hong nghiep vu, hop ly.
+- Log co the phinh to, nen can retention/phan trang/index tot khi van hanh lau.
+
+
+4. CHUC NANG TEACHER / GIANG VIEN
+=================================
+
+4.1 Dashboard giang vien
+------------------------
+Route:
+- GET /teacher/dashboard -> Teacher\DashboardController@index
+
+Controller:
+- App\Http\Controllers\Teacher\DashboardController
+
+Model:
+- Exam, ExamGroup, Submission, SubmissionBatch
+
+View:
+- resources/views/teacher/dashboard.blade.php
+
+Chuc nang chinh:
+- Chi lay submissions/exams/groups theo teacher dang dang nhap.
+- Co filter range 7d/30d/all.
+- Thong ke totalExams, totalGroups, published/unpublished groups, totalSubmissions, needReview, reviewed, diem TB/max/min, ty le warning/reviewed.
+- Lay latestExams, latestBatches, latestSubmissions, needReviewSubmissions.
+- Tao dailyStats va scoreBuckets cho chart.
+
+Quyen/bao mat:
+- Query co teacher_id hoac whereHas exam.teacher_id.
+
+Rui ro/ghi chu:
+- Controller hien tai khac voi yeu cau dashboard moi gan day; can xem source la chuan hien tai.
+- View co the dung bien cu/chuoi mojibake, can test render sau cac lan thay doi.
+
+4.2 Quan ly ky thi
+------------------
+Route:
+- GET /teacher/exams
+- GET /teacher/exams/create
+- POST /teacher/exams
+- GET /teacher/exams/{exam}
+- GET /teacher/exams/{exam}/edit
+- PUT/PATCH /teacher/exams/{exam}
+- DELETE /teacher/exams/{exam}
+
+Controller:
+- Teacher\ExamController
+
+Requests:
+- StoreExamRequest
+- UpdateExamRequest
+
+Model:
+- Exam, Subject
+
+Views:
+- teacher/exams/index.blade.php
+- teacher/exams/create.blade.php
+- teacher/exams/edit.blade.php
+- teacher/exams/show.blade.php
+
+Luong xu ly:
+- Danh sach exams cua teacher hien tai, filter keyword/status.
+- Tao ky thi tu hoc phan KH03, status draft.
+- Show load counts ma de, nhom thi, dap an, submissions, batches.
+- Edit/update thong tin hoc phan, so cau, thang diem, field export.
+- Delete chi cho xoa khi status draft.
+- ExamStatusUpdater cap nhat status theo ma de, nhom, dap an, submissions, warnings.
+
+Quyen/bao mat:
+- ensureOwner kiem tra exam.teacher_id == user.id.
+- Request authorize kiem tra permission exam.create/exam.update.
+
+4.3 Quan ly ma de
+-----------------
+Route:
+- POST /teacher/exams/{exam}/exam-codes
+- DELETE /teacher/exams/{exam}/exam-codes/{examCode}
+
+Controller:
+- Teacher\ExamCodeController
+
+Request:
+- StoreExamCodeRequest
+
+Model:
+- Exam, ExamCode, AnswerKey, ExamGroup, Submission
+
+Luong xu ly:
+- Tao ma de duy nhat trong ky thi.
+- Xoa ma de neu chua co answerKeys, examGroups, submissions.
+- Cap nhat status ky thi sau tao/xoa.
+
+Quyen/bao mat:
+- ensureOwner exam.teacher_id.
+- Kiem tra examCode thuoc exam.
+
+4.4 Quan ly nhom thi
+--------------------
+Route:
+- POST /teacher/exams/{exam}/groups
+- PUT/PATCH /teacher/exams/{exam}/groups/{examGroup}
+- DELETE /teacher/exams/{exam}/groups/{examGroup}
+
+Controller:
+- Teacher\ExamGroupController
+
+Requests:
+- StoreExamGroupRequest
+- UpdateExamGroupRequest
+
+Model:
+- Exam, ExamGroup, ExamCode, Submission
+
+Luong xu ly:
+- Tao nhom thi voi group_name, exam_code_id, exam_date, exam_shift, exam_room, status.
+- Update nhom thi; neu da co submissions thi khong cho doi exam_code_id.
+- Xoa nhom thi neu chua co submissions.
+
+Quyen/bao mat:
+- Request authorize kiem tra permission exam.update va owner.
+- ensureBelongsToExam chong thao tac nhom khong thuoc ky thi.
+
+4.5 Nhap/quet dap an
+--------------------
+Route:
+- GET /teacher/exam-codes/{examCode}/answer-keys/edit
+- PUT /teacher/exam-codes/{examCode}/answer-keys
+- POST /teacher/exam-codes/{examCode}/answer-keys/scan-ai
+
+Controller:
+- Teacher\AnswerKeyController
+
+Requests:
+- SaveAnswerKeyRequest
+- ScanAnswerKeyRequest
+
+Model:
+- ExamCode, AnswerKey
+
+View:
+- resources/views/teacher/answer-keys/edit.blade.php
+
+Luong xu ly:
+- Edit lay dap an hien co theo question_number.
+- Save validate du so cau va dap an A/B/C/D, updateOrCreate answer_keys.
+- Scan AI upload anh dap an, goi OMR_AI_URL/api/scan-answer-key, tra JSON answers/warnings.
+- Cap nhat status ky thi sau save.
+
+Quyen/bao mat:
+- ensureOwner examCode.exam.teacher_id.
+
+Rui ro:
+- Phu thuoc AI server va timeout 60s.
+
+4.6 Cham bai OMR bang AI
+------------------------
+Route:
+- GET /teacher/grading
+- POST /teacher/grading
+- GET /teacher/grading/{submission}
+
+Controller:
+- Teacher\SubmissionController
+
+Request:
+- GradeSubmissionRequest
+
+Model:
+- Exam, ExamCode, ExamGroup, SubmissionBatch, Submission, SubmissionArtifact
+
+Views:
+- teacher/grading/index.blade.php
+- teacher/grading/show.blade.php
+
+Luong xu ly:
+- Index lay exams/groups/codes/batches/submissions cua teacher, filter exam, ma de, nhom, status, batch, student_code.
+- Store co the cham theo exam_group_id hoac exam_code_id.
+- Neu cham theo group: bat buoc group co examCode va thuoc teacher.
+- Kiem tra ma de co du answer_keys bang question_count.
+- Tao SubmissionBatch.
+- Luu anh goc vao storage/app/public/grading/batches/{batch}/originals.
+- Goi AI endpoint /api/grade-omr voi image, exam_id, exam_code, question_count, answer_key.
+- Luu annotated image base64 neu co.
+- Tinh diem tu answer key, dem correct/wrong/blank, multiple_count tu warnings type multiple.
+- Tao submission va artifacts original/annotated.
+- Cap nhat counters batch va status submission: graded/warning/manual_review.
+- Cap nhat status exam.
+
+Quyen/bao mat:
+- ensureOwner cho examCode.
+- Query list/show theo exam.teacher_id.
+
+Rui ro:
+- Upload toi da 50 anh, xu ly dong bo co nguy co timeout neu AI cham cham.
+- Loi chuoi message co mojibake.
+- Can storage link de xem anh.
+
+4.7 Review/chinh ket qua bai cham
+---------------------------------
+Route:
+- PUT /teacher/grading/{submission}/review
+
+Controller:
+- Teacher\SubmissionController@review
+
+Request:
+- ReviewSubmissionRequest
+
+Model:
+- Submission, SubmissionReviewLog, ExamCode, AnswerKey
+
+Luong xu ly:
+- Load submission + exam codes.
+- Kiem tra owner.
+- Validate MSSV, detected_exam_code, sheet_number, exam_code_id, answers.
+- Kiem tra exam_code_id thuoc cung exam.
+- Lay answer keys cua ma de duoc chon.
+- Tinh lai diem tu final_answers.
+- Tao manual_overrides cho cau thay doi va metadata thay doi.
+- Update submission: final_answers, manual_overrides, counts, score, result_details, status reviewed, reviewed_by/at.
+- Ghi SubmissionReviewLog.
+- Cap nhat ExamStatusUpdater.
+
+Quyen/bao mat:
+- Request authorize can permission submission.review va exam.teacher_id.
+
+4.8 Xem ket qua
+---------------
+Route:
+- GET /teacher/results
+
+Controller:
+- Teacher\ResultController@index
+
+Model:
+- Submission, SubmissionBatch, Exam, ExamCode, ExamGroup, SchoolStudent
+
+View:
+- teacher/results/index.blade.php
+
+Luong xu ly:
+- Lay exams/batches cua teacher.
+- Query results cua teacher, filter exam, exam_code, exam_group, batch, status, student_code.
+- Tong hop summary diem.
+- buildCompleteResults ghep submissions voi kho sinh vien bang StudentCodeHelper::matchKey/student_code_key.
+- Phan loai matched, duplicate, mismatch, extra, warning, reviewed.
+
+Quyen/bao mat:
+- baseResultsQuery where teacher_id.
+- buildCompleteResults kiem tra examGroup/examCode thuoc teacher.
+
+4.9 Export Excel/PDF
+--------------------
+Route:
+- GET /teacher/results/export
+
+Controller:
+- Teacher\ResultController@export
+
+Exports/views:
+- ResultsExport
+- CompleteResultsExport
+- ScoreSheetExport
+- teacher/results/pdf/score-sheet.blade.php
+
+Luong xu ly:
+- Neu co exam_group_id/exam_code_id va co submission: export bang diem hoan chinh, phieu ghi diem Excel hoac PDF.
+- Neu format=table -> CompleteResultsExport.
+- Neu format=score_sheet_pdf -> DomPDF score-sheet.
+- Mac dinh -> ScoreSheetExport.
+- Neu khong theo ma de/nhom thi -> ResultsExport danh sach bai cham.
+- Ghi system log export.
+
+Rui ro:
+- ScoreSheetExport co nhieu chuoi mojibake trong source, can kiem tra PDF/Excel hien thi tieng Viet.
+- PDF can font/storage font hoat dong.
+
+4.10 Cong bo diem theo nhom thi va gui mail
+-------------------------------------------
+Route:
+- POST /teacher/exam-groups/{examGroup}/publish-results
+- POST /teacher/exam-groups/{examGroup}/unpublish-results
+- POST /teacher/exam-groups/{examGroup}/send-result-notifications
+
+Controller:
+- Teacher\ExamGroupResultController
+
+Model:
+- ExamGroup, Submission, SchoolStudent, User
+
+Mail:
+- ExamResultPublishedMail
+- emails/exam-result-published.blade.php
+
+Luong xu ly:
+- ensureOwner: examGroup.exam.teacher_id phai la user hien tai.
+- publish: khong cho cong bo neu nhom chua co submission.
+- publish: khong cho neu con submissions status warning/manual_review.
+- Set results_published_at, results_published_by.
+- Gui mail cho cac sinh vien co submission trong group, match student_code bang StudentCodeHelper::matchKey -> school_students.student_code_key -> user.
+- Sinh vien chua co account/email thi skipped.
+- Loi mail mot vai nguoi khong rollback cong bo, dem failed_count.
+- unpublish set published fields null.
+- sendNotifications chi gui lai neu da cong bo.
+- Cap nhat result_notification_sent_at/count neu co mail gui thanh cong.
+
+Quyen/bao mat:
+- Owner check theo examGroup.exam.teacher_id.
+- Email khong chua diem, chi thong bao da co diem.
+
+
+5. CHUC NANG STUDENT / SINH VIEN
+================================
+
+Dashboard sinh vien
+-------------------
+Route:
+- GET /student/dashboard
+
+Controller:
+- DashboardController@student
+
+View:
+- resources/views/student/dashboard.blade.php
+
+Chuc nang:
+- Lay SchoolStudent theo user_id cua user dang nhap.
+- Tinh publishedCount, averageScore, bestSubmission, latestSubmission.
+- Lay submissions co examGroup.results_published_at not null.
+- Neu co column submissions.student_code_key thi query theo key, neu khong thi fallback get/filter bang StudentCodeHelper::matchKey.
+
+Xem danh sach ket qua da cong bo
+--------------------------------
+Route:
+- GET /student/results
+
+Controller:
+- Student\ResultController@index
+
+View:
+- student/results/index.blade.php
+
+Chuc nang:
+- Chi lay submission co student_code match schoolStudent.student_code.
+- Chi hien thi neu examGroup.results_published_at != null.
+- Phan trang 10 dong.
+
+Xem chi tiet bai thi
+--------------------
+Route:
+- GET /student/results/{submission}
+
+Controller:
+- Student\ResultController@show
+
+View:
+- student/results/show.blade.php
+
+Chuc nang:
+- Kiem tra co SchoolStudent cua auth user.
+- So sanh StudentCodeHelper::matchKey(submission.student_code) voi matchKey(schoolStudent.student_code).
+- Neu khong khop -> 404.
+- Load exam.examCodes, examCode, examGroup, artifacts.
+- Neu group chua cong bo -> 404.
+- Hien thong tin hoc phan, nhom thi, ma de, MSSV, thoi gian cham.
+- Hien diem tong, thong ke dung/sai/trong/to doi.
+- Hien luoi dap an tung cau: bai lam, dap an dung neu co, status correct/wrong/blank/multiple.
+- View uu tien result_details/final_answers/manual_overrides de tranh warning multiple cu ghi de ket qua review.
+- Hien anh truoc/sau khi cham tu original_image_path/annotated_image_path hoac artifacts original/annotated.
+- Anh co thumbnail va link mo tab moi; neu thieu anh hien "Chua co anh".
+
+Quyen/bao mat:
+- Student chi xem bai cua chinh minh.
+- Khong hien dap an dung neu khong co trong result_details.
+- Khong co action chinh sua/review.
+- Chi xem duoc nhom da cong bo.
+
+Doi mat khau lan dau
+--------------------
+- Xem phan auth. Student account tao moi co must_change_password=true.
+- Middleware redirect sang /password/force-change truoc khi vao dashboard/results.
+
+
+6. CO SO DU LIEU
+================
+
+users
+-----
+Muc dich: tai khoan dang nhap.
+Cot quan trong: id, name, email unique, username unique nullable, password, email_verified_at, status, last_login_at, must_change_password, password_changed_at, remember_token.
+Quan he: belongsToMany roles, hasMany exams/submissions, hasOne schoolStudent.
+
+roles / permissions / role_user / permission_role
+-------------------------------------------------
+Muc dich: RBAC co ban.
+Cot roles: name unique, display_name, description.
+Cot permissions: name unique, display_name, group_name, description.
+Quan he: users <-> roles, roles <-> permissions.
+
+school_students
+---------------
+Muc dich: kho sinh vien import tu file.
+Cot quan trong: student_code unique, student_code_key, sheet_number, last_name, first_name, full_name, date_of_birth, gender, class_code, class_name, admission_year, cohort, student_status, user_id, raw_data, imported_by, imported_at.
+Quan he: belongsTo importer User, belongsTo user User.
+
+subjects
+--------
+Muc dich: danh muc hoc phan KH03.
+Cot quan trong: subject_code unique, subject_name, short_name, credit_count, department_code/name, unit_code/name, raw_data, imported_by, imported_at.
+Quan he: belongsTo importer User.
+
+exams
+-----
+Muc dich: ky thi/hoc phan do teacher tao.
+Cot quan trong: teacher_id, subject_name, subject_code, credits, semester, school_year, academic_year, credit_count, process_percent, lecturer_name, question_count, score_scale, status, is_published, published_at.
+Quan he: belongsTo teacher, hasMany examCodes, examGroups, answerKeys, submissions, submissionBatches.
+Ghi chu: migration dau co cac cot cu class_group/exam_date/exam_shift/room; migration cleanup da drop.
+
+exam_codes
+----------
+Muc dich: ma de trong mot ky thi.
+Cot quan trong: exam_id, code unique theo exam_id.
+Quan he: belongsTo exam, hasMany answerKeys/submissions/examGroups.
+
+exam_groups
+-----------
+Muc dich: nhom thi gan ma de, lich/ca/phong thi va trang thai cong bo.
+Cot quan trong: exam_id, exam_code_id, group_name, exam_date, exam_shift, exam_room, status, results_published_at, results_published_by, result_notification_sent_at, result_notification_count.
+Quan he: belongsTo exam, belongsTo examCode, hasMany submissions, belongsTo resultsPublishedBy.
+Ghi chu: migration cleanup drop class_code, class_name, student_count, note.
+
+answer_keys
+-----------
+Muc dich: dap an dung tung cau theo ma de.
+Cot quan trong: exam_id, exam_code_id, question_number, correct_option, created_by, updated_by.
+Quan he: belongsTo exam, examCode, creator, updater.
+
+submission_batches
+------------------
+Muc dich: mot dot upload/cham bai.
+Cot quan trong: exam_id, exam_code_id, exam_group_id, teacher_id, title, note, total_files, processed_files, success_files, warning_files, error_files, status, started_at, finished_at.
+Quan he: belongsTo exam/examCode/examGroup/teacher, hasMany submissions.
+
+submissions
+-----------
+Muc dich: ket qua cham mot phieu tra loi.
+Cot quan trong: submission_batch_id, exam_id, exam_code_id, exam_group_id, teacher_id, student_code, student_name, sheet_number, detected_exam_code, original_filename, original_image_path, aligned_image_path, annotated_image_path, total_questions, correct_count, wrong_count, blank_count, multiple_count, score, status, answers, final_answers, manual_overrides, result_details, warnings, graded_by, graded_at, reviewed_by, reviewed_at.
+Quan he: belongsTo batch/exam/examCode/examGroup/teacher/grader/reviewer, hasMany artifacts/reviewLogs.
+Ghi chu: code co query Schema::hasColumn('submissions','student_code_key') nhung migration hien tai khong thay cot nay.
+
+submission_artifacts
+--------------------
+Muc dich: anh/file phu tro cua submission.
+Cot quan trong: submission_id, artifact_type, file_path, sort_order, meta.
+Quan he: belongsTo submission.
+
+submission_review_logs
+----------------------
+Muc dich: audit log cac lan review/chinh bai.
+Cot quan trong: submission_id, reviewed_by, before_answers, after_answers, changed_questions, before_meta, after_meta, metadata_changes, note, ip_address, user_agent.
+Quan he: belongsTo submission, reviewer.
+
+system_logs
+-----------
+Muc dich: nhat ky he thong cho auth/user/import/grading/result.
+Cot quan trong: user_id, username, role_name, action_group, action_name, entity_type/id, description, old_values, new_values, ip_address, user_agent, method, url, created_at.
+Quan he: belongsTo user.
+
+Bang khac
+---------
+- cache, jobs, failed_jobs: mac dinh Laravel.
+- password_reset_tokens, sessions: auth/session Laravel.
+- exam_students: migration cu tao bang roster cu, nhung cleanup migration dropIfExists; source hien tai khong co model ExamStudent.
+
+
+7. LUONG NGHIEP VU DAY DU
+=========================
+
+1. Admin import kho sinh vien:
+   - Vao /admin/students, upload XLSX/XLS/CSV.
+   - SchoolStudentController doc sheet dau tien, tim header, loc nganh/trang thai, luu school_students.
+
+2. Admin import hoc phan KH03:
+   - Vao /admin/subjects, upload file.
+   - SubjectsImport tim header, chi lay unit_code KH03, updateOrCreate subjects.
+
+3. Admin tao tai khoan sinh vien va gui mail:
+   - Tao tung sinh vien hoac bulk tu /admin/students.
+   - Tao users.username=MSSV, email sinh vien, password tam hash, role student, must_change_password=true.
+   - Gui StudentAccountCreatedMail.
+
+4. Sinh vien dang nhap bang mat khau tam va doi mat khau:
+   - Login bang email hoac MSSV.
+   - Middleware force.password redirect sang /password/force-change.
+   - Sinh vien nhap mat khau tam va mat khau moi.
+
+5. Giang vien tao ky thi:
+   - /teacher/exams/create, co danh muc subjects KH03.
+   - Luu exams status draft.
+
+6. Chon hoc phan tu danh muc KH03:
+   - ExamController create/edit load Subject unit_code KH03.
+   - View form tao/sua ky thi dung subject data.
+
+7. Tao ma de:
+   - POST /teacher/exams/{exam}/exam-codes.
+   - Ma de unique trong ky thi.
+
+8. Nhap/quet dap an:
+   - GET /teacher/exam-codes/{examCode}/answer-keys/edit.
+   - Nhap tay hoac upload anh dap an de AI scan.
+   - Save answer_keys du question_count.
+
+9. Tao nhom thi va gan ma de:
+   - POST /teacher/exams/{exam}/groups.
+   - Luu group_name, exam_code_id, exam_date, exam_shift, exam_room.
+
+10. Upload anh cham bai:
+   - /teacher/grading upload 1 hoac nhieu anh, chon ma de/nhom thi.
+   - Tao submission_batch.
+
+11. AI xu ly OMR:
+   - Goi OMR_AI_URL/api/grade-omr.
+   - Luu anh goc, anh annotated, answers, warnings, result_details, score.
+
+12. Giang vien review bai canh bao:
+   - /teacher/grading/{submission}, PUT /review.
+   - Dieu chinh MSSV/ma de/STT/dap an, tinh lai diem, ghi review log.
+
+13. Xem/export ket qua:
+   - /teacher/results va /teacher/results/export.
+   - Export Excel/PDF bang ResultsExport, CompleteResultsExport, ScoreSheetExport, DomPDF.
+
+14. Cong bo diem theo nhom thi:
+   - POST /teacher/exam-groups/{examGroup}/publish-results.
+   - Chi cong bo khi nhom co submission va khong con warning/manual_review.
+
+15. Gui mail thong bao diem:
+   - Khi publish gui mail ngay; route send-result-notifications de gui lai.
+   - Mail khong chua diem.
+
+16. Sinh vien xem diem va anh bai thi:
+   - /student/results va /student/results/{submission}.
+   - Chi bai cua chinh sinh vien, chi nhom da cong bo, co anh truoc/sau neu ton tai.
+
+
+8. ROUTES CHINH
+===============
+
+Auth
+----
+- GET /login, login: hien form dang nhap.
+- POST /login: AuthenticatedSessionController@store, dang nhap email/MSSV.
+- POST /logout, logout: dang xuat.
+- GET /dashboard, dashboard: redirect theo role.
+- GET /password/force-change, password.force-change.edit: form doi mat khau bat buoc.
+- PUT /password/force-change, password.force-change.update: luu mat khau moi.
+- GET /profile, profile.edit: sua profile.
+- PATCH /profile, profile.update: cap nhat profile.
+- DELETE /profile, profile.destroy: xoa account.
+- GET/POST forgot/reset/confirm/verify email: route auth Laravel Breeze.
+
+Admin
+-----
+- GET /admin/dashboard -> Admin\DashboardController@index: dashboard admin.
+- GET /admin/users -> Admin\UserController@index: quan ly user.
+- POST /admin/users -> store: tao user.
+- PUT /admin/users/{user} -> update: cap nhat user.
+- PATCH /admin/users/{user}/toggle-status -> khoa/mo khoa.
+- PATCH /admin/users/{user}/reset-password -> reset pass gui mail.
+- GET /admin/students -> SchoolStudentController@index: kho sinh vien.
+- POST /admin/students -> store: import sinh vien.
+- POST /admin/students/accounts/bulk -> bulk tao account sinh vien.
+- POST /admin/students/{schoolStudent}/account -> tao account tung sinh vien.
+- DELETE /admin/students/clear -> xoa kho sinh vien.
+- DELETE /admin/students/{schoolStudent} -> xoa sinh vien.
+- GET /admin/subjects -> SubjectController@index: danh muc hoc phan KH03.
+- POST /admin/subjects -> import hoc phan.
+- DELETE /admin/subjects/clear -> xoa tat ca hoc phan.
+- DELETE /admin/subjects/{subject} -> xoa tung hoc phan.
+- GET /admin/logs -> SystemLogController@index: log he thong.
+
+Teacher
+-------
+- GET /teacher/dashboard -> Teacher\DashboardController@index.
+- Resource /teacher/exams -> ExamController index/create/store/show/edit/update/destroy.
+- POST /teacher/exams/{exam}/exam-codes -> ExamCodeController@store.
+- DELETE /teacher/exams/{exam}/exam-codes/{examCode} -> ExamCodeController@destroy.
+- POST /teacher/exams/{exam}/groups -> ExamGroupController@store.
+- PUT/PATCH /teacher/exams/{exam}/groups/{examGroup} -> ExamGroupController@update.
+- DELETE /teacher/exams/{exam}/groups/{examGroup} -> ExamGroupController@destroy.
+- GET /teacher/exam-codes/{examCode}/answer-keys/edit -> AnswerKeyController@edit.
+- PUT /teacher/exam-codes/{examCode}/answer-keys -> AnswerKeyController@update.
+- POST /teacher/exam-codes/{examCode}/answer-keys/scan-ai -> AnswerKeyController@scanAi.
+- GET /teacher/grading -> SubmissionController@index.
+- POST /teacher/grading -> SubmissionController@store.
+- GET /teacher/grading/{submission} -> SubmissionController@show.
+- PUT /teacher/grading/{submission}/review -> SubmissionController@review.
+- GET /teacher/results -> ResultController@index.
+- GET /teacher/results/export -> ResultController@export.
+- POST /teacher/exam-groups/{examGroup}/publish-results -> ExamGroupResultController@publish.
+- POST /teacher/exam-groups/{examGroup}/unpublish-results -> unpublish.
+- POST /teacher/exam-groups/{examGroup}/send-result-notifications -> sendNotifications.
+
+Student
+-------
+- GET /student/dashboard -> DashboardController@student.
+- GET /student/results -> Student\ResultController@index.
+- GET /student/results/{submission} -> Student\ResultController@show.
+
+
+9. FILE QUAN TRONG
+==================
+
+Routes
+------
+- routes/web.php: dinh nghia route admin/teacher/student/dashboard/force password.
+- routes/auth.php: route auth Breeze login/register/reset/verify/logout/password.
+
+Controllers
+-----------
+- DashboardController.php: redirect theo role va dashboard student.
+- Auth/AuthenticatedSessionController.php: login/logout, log auth.
+- Auth/ForceChangePasswordController.php: doi mat khau bat buoc.
+- Admin/DashboardController.php: dashboard admin.
+- Admin/UserController.php: CRUD user, mail tao/reset account.
+- Admin/SchoolStudentController.php: import kho sinh vien, tao account sinh vien.
+- Admin/SubjectController.php: import/quan ly hoc phan KH03.
+- Admin/SystemLogController.php: xem log.
+- Teacher/DashboardController.php: dashboard giang vien.
+- Teacher/ExamController.php: CRUD ky thi.
+- Teacher/ExamCodeController.php: ma de.
+- Teacher/ExamGroupController.php: nhom thi.
+- Teacher/AnswerKeyController.php: nhap/scan dap an.
+- Teacher/SubmissionController.php: cham OMR, xem/review submission.
+- Teacher/ResultController.php: xem/export ket qua.
+- Teacher/ExamGroupResultController.php: cong bo diem va gui mail.
+- Student/ResultController.php: sinh vien xem ket qua da cong bo.
+
+Models
+------
+- User, Role, Permission.
+- SchoolStudent, Subject.
+- Exam, ExamCode, ExamGroup, AnswerKey.
+- SubmissionBatch, Submission, SubmissionArtifact, SubmissionReviewLog.
+- SystemLog.
+
+Requests
+--------
+- Auth/LoginRequest.
+- Admin/StoreSchoolStudentRequest, ImportSubjectsRequest.
+- Teacher/StoreExamRequest, UpdateExamRequest, StoreExamCodeRequest, StoreExamGroupRequest, UpdateExamGroupRequest.
+- Teacher/SaveAnswerKeyRequest, ScanAnswerKeyRequest, GradeSubmissionRequest, ReviewSubmissionRequest.
+
+Migrations
+----------
+- create_users_table, role/permission pivots, add_status_fields_to_users, add_student_account_fields, add_force_password_change_fields.
+- create_school_students_table.
+- create_subjects_table.
+- create_exams_table, exam_codes, answer_keys, exam_groups.
+- create_submissions, submission_batches, submission_artifacts, submission_review_logs.
+- add exam_group_id to submissions/batches.
+- add result publish fields to exam_groups.
+- cleanup_old_roster_and_exam_columns.
+- create_system_logs_table.
+
+Views
+-----
+- layouts/app.blade.php, layouts/guest.blade.php, sidebar/topbar/toast/confirm-modal.
+- admin/dashboard, admin/users/index, admin/students/index, admin/subjects/index, admin/logs/index.
+- teacher/dashboard, teacher/exams/*, teacher/answer-keys/edit, teacher/grading/index/show, teacher/results/index, teacher/results/pdf/score-sheet.
+- student/dashboard, student/results/index/show.
+- auth/login, auth/force-change-password, auth/reset/forgot/verify/confirm.
+- emails/accounts/*, emails/student-account-created, emails/exam-result-published.
+
+Mailables
+---------
+- AccountCreatedMail: mail tao user admin/teacher.
+- PasswordResetByAdminMail: mail reset pass admin.
+- StudentAccountCreatedMail: mail tai khoan sinh vien.
+- ExamResultPublishedMail: mail thong bao da co diem.
+
+Imports/Exports
+---------------
+- Imports/Admin/SubjectsImport.php.
+- Exports/Teacher/ResultsExport.php.
+- Exports/Teacher/CompleteResultsExport.php.
+- Exports/Teacher/ScoreSheetExport.php.
+
+Support/helper
+--------------
+- StudentCodeHelper: chuan hoa MSSV bang 10 so cuoi.
+- ExamStatusUpdater: cap nhat status ky thi.
+- SystemLogWriter: ghi system logs an toan.
+
+
+10. CAC DIEM CAN KIEM TRA / RUI RO
+==================================
+
+File/view co the du hoac cu
+---------------------------
+- resources/views/dashboards/admin.blade.php, dashboards/teacher.blade.php, dashboards/student.blade.php va resources/views/dashboard.blade.php co the la view placeholder/cu vi route hien dung admin/dashboard.blade.php, teacher/dashboard.blade.php, student/dashboard.blade.php.
+- Migration create_exam_students_table van ton tai trong lich su nhung cleanup migration da drop bang; source khong con model ExamStudent.
+- diff.txt ton tai o root project, can xem co phai file tam khong.
+
+Route placeholder
+-----------------
+- GET / hien welcome mac dinh.
+- Route /register van ton tai trong routes/auth.php; neu he thong chi cho admin tao user thi nen can nhac tat public register.
+
+Module co the thieu test
+------------------------
+- Hien tests chu yeu la Breeze example/profile/auth mac dinh.
+- Chua thay test cho admin import, tao tai khoan sinh vien, grading AI, review, export, publish, student results.
+
+Cho can kiem tra quyen truy cap
+-------------------------------
+- Teacher ResultController base query dung teacher_id, tot; buildCompleteResults co owner check examGroup/examCode.
+- Student ResultController show kiem tra matchKey va published, tot.
+- GradeSubmissionRequest authorize chi user != null, owner check nam trong controller; can duy tri ky.
+- Route /register public co the tao user khong theo role neu khong duoc vo hieu hoa trong controller/view.
+
+Encoding tieng Viet
+-------------------
+- Rat nhieu file hien thi mojibake: seeders, controllers, requests, exports, views/messages. Vi du "ÄĂ£", "CĂ²n há»c".
+- Rui ro: dieu kien loc theo chuoi tieng Viet nhu student_status = 'CĂ²n há»c' co the khong khop du lieu dung UTF-8 "Còn học".
+- Can chuan hoa encoding source ve UTF-8 va test lai giao dien/mail/export.
+
+Gui mail hang loat
+------------------
+- bulkCreateAccounts va publish result notifications gui mail dong bo trong request.
+- Neu so sinh vien lon co the timeout, bi SMTP rate limit, hoac rollback nhieu user.
+- De xuat chuyen sang queued jobs/notifications co retry.
+
+Storage link anh
+----------------
+- Anh cham bai luu disk public va view dung asset('storage/...').
+- Can dam bao php artisan storage:link da duoc chay tren moi moi truong.
+- Can dam bao quyen doc/ghi storage/app/public/grading.
+
+AI server
+---------
+- OMR_AI_URL mac dinh 127.0.0.1:8001.
+- Cham bai/scan dap an phu thuoc endpoint /api/grade-omr va /api/scan-answer-key.
+- Xu ly dong bo co timeout 60/120 giay, can co job queue neu batch lon.
+
+Database/schema
+---------------
+- Student dashboard/results co branch neu submissions co cot student_code_key, nhung migration hien tai khong thay cot nay; he thong se fallback get/filter bang PHP, co the cham khi submissions lon.
+- Status exams trong UpdateExamRequest cho phep "published" nhung yeu cau hien tai mo ta draft/ready/grading/reviewing/completed/archived; can thong nhat.
+- Admin reset password khong set must_change_password=true; neu muon user doi pass sau reset thi can bo sung.
+
+Export/PDF
+----------
+- ScoreSheetExport/PDF dung nhieu chuoi tieng Viet va font Times New Roman; can test font, encoding, layout A4.
+- Ngay/ca/phong trong phieu diem lay tu examGroup trong export, can tiep tuc test voi du lieu nhom.
+
+
+11. DE XUAT BUOC TIEP THEO
+==========================
+
+Viec nen lam ngay
+-----------------
+1. Kiem tra va sua encoding UTF-8 cho source/view/mail/export/seed, vi hien co mojibake ro rang.
+2. Chay test thu cong full luong: import sinh vien -> tao account -> login MSSV -> doi pass -> teacher tao ky thi -> cham -> review -> publish -> student xem.
+3. Kiem tra storage link va anh original/annotated tren moi truong deploy.
+4. Test SMTP voi bulk student accounts va publish notifications bang danh sach nho/trung binh.
+5. Them test feature cho cac route bao mat quan trong: teacher khong xem exam/submission cua teacher khac, student khong xem submission cua nguoi khac/chua cong bo.
+6. Xem lai public register neu khong can dang ky tu do.
+
+Viec co the lam sau
+-------------------
+1. Chuyen cham bai AI va gui mail hang loat sang queue/job co progress.
+2. Them cot submissions.student_code_key va backfill de query student results nhanh hon.
+3. Them dashboard/bao cao nang cao: ty le loi AI theo batch, diem theo nhom, thong ke theo hoc phan.
+4. Them retention/cleanup cho system_logs va artifacts cu.
+5. Them audit chi tiet cho publish/unpublish va export theo user/IP.
+6. Cai thien UI empty state va error state cho AI/mail/export.
+
+Viec khong nen dung neu he thong dang on
+----------------------------------------
+1. Khong doi migration cu neu database da chay o moi truong that; chi tao migration moi khi can.
+2. Khong xoa/drop bang/cot cleanup them neu chua backup va chua xac nhan source khong phu thuoc.
+3. Khong thay doi logic cham diem/review dang dung neu chua co test doi chieu bang mau.
+4. Khong doi dinh dang export phieu diem neu don vi dang da chap nhan mau hien tai.
+5. Khong bat queue mail/AI ngay tren production neu chua cau hinh worker va retry policy.
+
+KET LUAN
+========
+OptiMark OMR hien da co day du cac module cot loi cho quy trinh cham thi trac nghiem: quan tri nguoi dung/kho sinh vien/hoc phan, giang vien quan ly ky thi-ma de-nhom thi-dap an, cham OMR bang AI, review ket qua, export, cong bo diem va sinh vien xem ket qua da cong bo.
+
+Kien truc hien theo Laravel MVC ro rang, phan quyen theo route group role va cac FormRequest/owner check trong controller. Cac rui ro lon nhat can uu tien la encoding tieng Viet, xu ly dong bo voi batch/mail lon, storage link anh, va thieu test cho cac luong nghiep vu chinh.

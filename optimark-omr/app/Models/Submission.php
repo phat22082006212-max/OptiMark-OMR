@@ -15,6 +15,7 @@ class Submission extends Model
         'exam_group_id',
         'teacher_id',
         'student_code',
+        'student_code_key',
         'student_name',
         'sheet_number',
         'detected_exam_code',

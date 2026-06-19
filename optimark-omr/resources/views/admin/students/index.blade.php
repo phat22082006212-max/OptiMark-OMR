@@ -275,6 +275,7 @@
                             </div>
                         </div>
 
+                        {{-- Tạm ẩn khi demo để tránh xóa nhầm dữ liệu kho sinh viên.
                         <div class="xl:col-span-2">
                             <label
                                 class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -291,6 +292,7 @@
                                 </label>
                             </div>
                         </div>
+                        --}}
                     </div>
 
                     <div
@@ -306,7 +308,8 @@
 
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div class="text-[10px] leading-5 text-slate-500 dark:text-slate-400">
-                            Nên bật “Xóa kho cũ” khi import lại file danh sách toàn trường mới nhất để tránh dữ liệu cũ.
+                            Nên kiểm tra kỹ file Excel trước khi import. Nếu cần làm mới toàn bộ kho, hãy thực hiện sau khi
+                            đã sao lưu dữ liệu.
                         </div>
 
                         <button type="submit"
@@ -389,6 +392,7 @@
                     </form>
                 @endif
 
+                {{-- Tạm ẩn khi demo để tránh xóa toàn bộ kho sinh viên.
                 @if (($summary['total_students'] ?? 0) > 0)
                     <form id="clear-students-form" method="POST" action="{{ route('admin.students.clear') }}"
                         class="mt-3">
@@ -404,6 +408,7 @@
                         </button>
                     </form>
                 @endif
+                --}}
             </div>
 
             <div class="app-card-body overflow-hidden">
@@ -527,7 +532,8 @@
                                                         data-confirm-message="Tạo tài khoản đăng nhập cho {{ $student->full_name ?: $student->student_code }} và gửi email thông tin đăng nhập."
                                                         class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-200 bg-white px-2 text-[9px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
                                                         title="Tạo tài khoản">
-                                                        <span class="material-symbols-outlined text-[13px]">person_add</span>
+                                                        <span
+                                                            class="material-symbols-outlined text-[13px]">person_add</span>
                                                         Tạo TK
                                                     </button>
                                                 </form>

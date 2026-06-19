@@ -51,7 +51,8 @@
                         </h1>
 
                         <p class="mt-1 max-w-[820px] text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                            Import danh mục học phần từ XLSX, XLS hoặc CSV. Hệ thống tự tìm dòng tiêu đề, mapping theo tên cột và chỉ lưu các dòng có
+                            Import danh mục học phần từ XLSX, XLS hoặc CSV. Hệ thống tự tìm dòng tiêu đề, mapping theo tên
+                            cột và chỉ lưu các dòng có
                             <span class="font-bold text-slate-700 dark:text-slate-200">Mã đơn vị = KH03</span>.
                         </p>
                     </div>
@@ -150,11 +151,13 @@
                 <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
                     <div>
                         <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">upload_file</span>
+                            <span
+                                class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">upload_file</span>
                             Import học phần
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                            Cột hỗ trợ: Mã học phần, Tên học phần, Tên rút gọn, Đơn vị học trình hoặc Số tín chỉ, Mã bộ môn, Tên bộ môn, Mã đơn vị, Tên đơn vị.
+                            Cột hỗ trợ: Mã học phần, Tên học phần, Tên rút gọn, Đơn vị học trình hoặc Số tín chỉ, Mã bộ môn,
+                            Tên bộ môn, Mã đơn vị, Tên đơn vị.
                         </p>
                     </div>
 
@@ -191,7 +194,9 @@
 
                     <div
                         class="rounded-[2px] border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] leading-5 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                        Dòng có <span class="font-bold">Mã đơn vị</span> khác <span class="font-bold">KH03</span> sẽ bị bỏ qua. Nếu Mã học phần đã tồn tại, hệ thống cập nhật dữ liệu mới và giữ một bản raw_data theo dòng gốc.
+                        Dòng có <span class="font-bold">Mã đơn vị</span> khác <span class="font-bold">KH03</span> sẽ bị bỏ
+                        qua. Nếu Mã học phần đã tồn tại, hệ thống cập nhật dữ liệu mới và giữ một bản raw_data theo dòng
+                        gốc.
                     </div>
                 </form>
             </div>
@@ -203,7 +208,8 @@
                     class="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
                     <div>
                         <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">table</span>
+                            <span
+                                class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">table</span>
                             Danh sách học phần
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -239,6 +245,7 @@
                     </div>
                 </form>
 
+                {{-- Tạm ẩn khi demo để tránh xóa toàn bộ học phần KH03.
                 @if (($summary['total_subjects'] ?? 0) > 0)
                     <form id="clear-subjects-form" method="POST" action="{{ route('admin.subjects.clear') }}" class="mt-3">
                         @csrf
@@ -253,6 +260,7 @@
                         </button>
                     </form>
                 @endif
+                --}}
             </div>
 
             <div class="app-card-body overflow-hidden">
@@ -270,7 +278,8 @@
                                 <col class="w-[6%]">
                             </colgroup>
 
-                            <thead class="bg-slate-50 text-[9px] uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                            <thead
+                                class="bg-slate-50 text-[9px] uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                                 <tr>
                                     <th class="px-2 py-2">Mã học phần</th>
                                     <th class="px-2 py-2">Tên học phần</th>
@@ -287,13 +296,15 @@
                                 @foreach ($subjects as $subject)
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-950">
                                         <td class="px-2 py-2 align-top">
-                                            <div class="truncate font-mono font-extrabold text-slate-900 dark:text-slate-100" title="{{ $subject->subject_code }}">
+                                            <div class="truncate font-mono font-extrabold text-slate-900 dark:text-slate-100"
+                                                title="{{ $subject->subject_code }}">
                                                 {{ $subject->subject_code }}
                                             </div>
                                         </td>
 
                                         <td class="px-2 py-2 align-top">
-                                            <div class="line-clamp-2 font-bold text-slate-900 dark:text-slate-100" title="{{ $subject->subject_name }}">
+                                            <div class="line-clamp-2 font-bold text-slate-900 dark:text-slate-100"
+                                                title="{{ $subject->subject_name }}">
                                                 {{ $subject->subject_name }}
                                             </div>
                                         </td>
@@ -305,7 +316,8 @@
                                         </td>
 
                                         <td class="px-2 py-2 align-top">
-                                            <span class="inline-flex rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
+                                            <span
+                                                class="inline-flex rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
                                                 {{ $subject->credit_count ?: '--' }}
                                             </span>
                                         </td>
@@ -314,7 +326,8 @@
                                             <div class="font-mono font-bold text-slate-700 dark:text-slate-200">
                                                 {{ $subject->department_code ?: '--' }}
                                             </div>
-                                            <div class="mt-0.5 truncate text-[9px] text-slate-500 dark:text-slate-400" title="{{ $subject->department_name }}">
+                                            <div class="mt-0.5 truncate text-[9px] text-slate-500 dark:text-slate-400"
+                                                title="{{ $subject->department_name }}">
                                                 {{ $subject->department_name ?: '--' }}
                                             </div>
                                         </td>
@@ -323,14 +336,16 @@
                                             <div class="font-mono font-bold text-emerald-700 dark:text-emerald-300">
                                                 {{ $subject->unit_code ?: '--' }}
                                             </div>
-                                            <div class="mt-0.5 truncate text-[9px] text-slate-500 dark:text-slate-400" title="{{ $subject->unit_name }}">
+                                            <div class="mt-0.5 truncate text-[9px] text-slate-500 dark:text-slate-400"
+                                                title="{{ $subject->unit_name }}">
                                                 {{ $subject->unit_name ?: '--' }}
                                             </div>
                                         </td>
 
                                         <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300">
                                             <div>{{ optional($subject->imported_at)->format('d/m/Y') ?: '--' }}</div>
-                                            <div class="mt-0.5 truncate text-[9px] text-slate-400" title="{{ $subject->importer->name ?? '' }}">
+                                            <div class="mt-0.5 truncate text-[9px] text-slate-400"
+                                                title="{{ $subject->importer->name ?? '' }}">
                                                 {{ $subject->importer->name ?? '--' }}
                                             </div>
                                         </td>
@@ -361,8 +376,10 @@
                         {{ $subjects->links() }}
                     </div>
                 @else
-                    <div class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
-                        <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                    <div
+                        class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
+                        <div
+                            class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                             <span class="material-symbols-outlined text-[24px]">menu_book</span>
                         </div>
                         <div class="mt-3 text-[13px] font-bold text-slate-900 dark:text-slate-100">
@@ -379,8 +396,10 @@
 
     <div id="subjects-loading-modal"
         class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-950/60 px-4 backdrop-blur-sm">
-        <div class="w-full max-w-[380px] rounded-[2px] border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
-            <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+        <div
+            class="w-full max-w-[380px] rounded-[2px] border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <div
+                class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
                 <span class="material-symbols-outlined animate-spin text-[25px]">progress_activity</span>
             </div>
             <div id="subjects-loading-title" class="mt-3 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
@@ -416,7 +435,8 @@
 
                     form.dataset.submitting = '1';
                     loadingTitle.textContent = form.dataset.loadingTitle || 'Đang xử lý';
-                    loadingMessage.textContent = form.dataset.loadingMessage || 'Vui lòng chờ trong giây lát...';
+                    loadingMessage.textContent = form.dataset.loadingMessage ||
+                        'Vui lòng chờ trong giây lát...';
                     loadingModal.classList.remove('hidden');
                     loadingModal.classList.add('flex');
                     document.body.classList.add('overflow-hidden');
@@ -438,7 +458,8 @@
 
                     openConfirmModal({
                         title: button.dataset.confirmTitle || 'Xác nhận thao tác',
-                        message: button.dataset.confirmMessage || 'Bạn có chắc muốn thực hiện thao tác này?',
+                        message: button.dataset.confirmMessage ||
+                            'Bạn có chắc muốn thực hiện thao tác này?',
                         confirmText: 'Xóa',
                         cancelText: 'Hủy',
                         type: 'danger',

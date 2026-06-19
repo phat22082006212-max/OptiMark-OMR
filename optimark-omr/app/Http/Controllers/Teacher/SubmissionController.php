@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use App\Support\ExamStatusUpdater;
+use App\Models\SchoolStudent;
 
 class SubmissionController extends Controller
 {
@@ -85,7 +86,8 @@ class SubmissionController extends Controller
                     ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%');
 
                 if ($keywordMatchKey !== '') {
-                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
+                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%')
+                        ->orWhere('student_code_key', 'like', '%' . $keywordMatchKey . '%');
                 }
             });
         }
@@ -130,7 +132,7 @@ class SubmissionController extends Controller
         if ((int) $examCode->exam_id !== (int) $examGroup?->exam_id && $examGroup !== null) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'MĂ£ Ä‘á» khĂ´ng thuá»™c ká»³ thi cá»§a nhĂ³m thi.',
+                'message' => 'Mã đề không thuộc kỳ thi của nhóm thi.',
             ], 422);
         }
 
@@ -334,6 +336,25 @@ class SubmissionController extends Controller
                     }
                 }
 
+                $studentCodeKey = $studentCode !== ''
+                    ? StudentCodeHelper::matchKey($studentCode)
+                    : '';
+
+                $matchedStudent = null;
+
+                if ($studentCodeKey !== '' && !str_starts_with($studentCode, 'UNKNOWN_')) {
+                    $matchedStudent = SchoolStudent::query()
+                        ->where('student_code_key', $studentCodeKey)
+                        ->first();
+                }
+
+                $studentNameFromAi = trim((string) ($payload['student_name'] ?? ''));
+                $studentNameFromSchool = trim((string) ($matchedStudent?->full_name ?? ''));
+
+                $studentName = $studentNameFromSchool !== ''
+                    ? $studentNameFromSchool
+                    : ($studentNameFromAi !== '' ? $studentNameFromAi : null);
+
                 $gradeResult = $this->calculateScore(
                     answerKeys: $answerKeys,
                     studentAnswers: $answers,
@@ -361,6 +382,8 @@ class SubmissionController extends Controller
                     $examCode,
                     $examGroup,
                     $studentCode,
+                    $studentCodeKey,
+                    $studentName,
                     $answers,
                     $warnings,
                     $gradeResult,
@@ -381,7 +404,8 @@ class SubmissionController extends Controller
                         'teacher_id' => $request->user()->id,
 
                         'student_code' => $studentCode,
-                        'student_name' => $payload['student_name'] ?? null,
+                        'student_code_key' => $studentCodeKey !== '' ? $studentCodeKey : null,
+                        'student_name' => $studentName,
                         'sheet_number' => $sheetNumber !== '' ? $sheetNumber : null,
                         'detected_exam_code' => $detectedExamCode !== '' ? $detectedExamCode : null,
 
@@ -597,7 +621,8 @@ class SubmissionController extends Controller
                     ->orWhere('detected_exam_code', 'like', '%' . $keyword . '%');
 
                 if ($keywordMatchKey !== '') {
-                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%');
+                    $query->orWhere('student_code', 'like', '%' . $keywordMatchKey . '%')
+                        ->orWhere('student_code_key', 'like', '%' . $keywordMatchKey . '%');
                 }
             });
         }
@@ -638,6 +663,20 @@ class SubmissionController extends Controller
         $questionCount = (int) $submission->total_questions;
 
         $studentCode = trim((string) $request->input('student_code', $submission->student_code));
+        $studentCodeKey = StudentCodeHelper::matchKey($studentCode);
+
+        $matchedStudent = null;
+
+        if ($studentCodeKey !== '') {
+            $matchedStudent = SchoolStudent::query()
+                ->where('student_code_key', $studentCodeKey)
+                ->first();
+        }
+
+        $studentNameFromSchool = trim((string) ($matchedStudent?->full_name ?? ''));
+        $studentName = $studentNameFromSchool !== ''
+            ? $studentNameFromSchool
+            : ($submission->student_name ?: null);
         $detectedExamCode = trim((string) $request->input('detected_exam_code', $submission->detected_exam_code));
         $sheetNumber = trim((string) $request->input('sheet_number', $submission->sheet_number));
         $selectedExamCodeId = (int) $request->input('exam_code_id', $submission->exam_code_id);
@@ -739,6 +778,8 @@ class SubmissionController extends Controller
             $submission,
             $selectedExamCode,
             $studentCode,
+            $studentCodeKey,
+            $studentName,
             $detectedExamCode,
             $sheetNumber,
             $beforeAnswers,
@@ -779,6 +820,8 @@ class SubmissionController extends Controller
             $submission->update([
                 'exam_code_id' => $selectedExamCode->id,
                 'student_code' => $studentCode,
+                'student_code_key' => $studentCodeKey !== '' ? $studentCodeKey : null,
+                'student_name' => $studentName,
                 'detected_exam_code' => $detectedExamCode !== '' ? $detectedExamCode : null,
                 'sheet_number' => $sheetNumber !== '' ? $sheetNumber : null,
 
