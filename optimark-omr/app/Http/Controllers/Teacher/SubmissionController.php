@@ -355,23 +355,33 @@ class SubmissionController extends Controller
                     ? $studentNameFromSchool
                     : ($studentNameFromAi !== '' ? $studentNameFromAi : null);
 
+                $multipleQuestionNumbers = collect($warnings)
+                    ->filter(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'multiple')
+                    ->pluck('question')
+                    ->filter()
+                    ->map(fn($question) => (int) $question)
+                    ->unique()
+                    ->values()
+                    ->toArray();
+
                 $gradeResult = $this->calculateScore(
                     answerKeys: $answerKeys,
                     studentAnswers: $answers,
-                    questionCount: (int) $exam->question_count
+                    questionCount: (int) $exam->question_count,
+                    multipleQuestionNumbers: $multipleQuestionNumbers
                 );
 
-                $multipleCount = collect($warnings)
-                    ->where('type', 'multiple')
-                    ->count();
+                $multipleCount = count($multipleQuestionNumbers);
 
                 $hasExamCodeMismatch = collect($warnings)
-                    ->contains(fn($warning) => ($warning['type'] ?? '') === 'exam_code_mismatch');
+                    ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'exam_code_mismatch');
+
+                $hasMissingStudentCode = collect($warnings)
+                    ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'missing_student_code');
 
                 $status = match (true) {
-                    $multipleCount > 0 => 'manual_review',
-                    $hasExamCodeMismatch => 'manual_review',
-                    count($warnings) > 0 => 'warning',
+                    $hasExamCodeMismatch || $hasMissingStudentCode => 'manual_review',
+                    count($warnings) > 0 || $multipleCount > 0 => 'warning',
                     default => 'graded',
                 };
 
@@ -907,7 +917,12 @@ class SubmissionController extends Controller
         ]);
     }
 
-    private function calculateScore(array $answerKeys, array $studentAnswers, int $questionCount): array
+    private function calculateScore(
+        array $answerKeys,
+        array $studentAnswers,
+        int $questionCount,
+        array $multipleQuestionNumbers = []
+    ): array
     {
         $correctCount = 0;
         $wrongCount = 0;
@@ -920,7 +935,12 @@ class SubmissionController extends Controller
             $correctOption = strtoupper((string) ($answerKeys[$questionNumber] ?? $answerKeys[$key] ?? ''));
             $studentOption = strtoupper((string) ($studentAnswers[$key] ?? $studentAnswers[$questionNumber] ?? ''));
 
-            if ($studentOption === '') {
+            $isMultipleQuestion = in_array($questionNumber, $multipleQuestionNumbers, true);
+
+            if ($isMultipleQuestion) {
+                $wrongCount++;
+                $status = 'multiple';
+            } elseif ($studentOption === '') {
                 $blankCount++;
                 $status = 'blank';
             } elseif ($studentOption === $correctOption) {

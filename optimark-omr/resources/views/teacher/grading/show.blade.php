@@ -163,8 +163,14 @@
             gap: 8px;
         }
 
-        .omr-bubble-input:checked+.omr-bubble,
         .digit-bubble-input:checked+.digit-bubble {
+            border-color: #1d4ed8 !important;
+            background: #2563eb !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+        }
+
+        #review-section.review-mode .omr-bubble-input:checked+.omr-bubble {
             border-color: #1d4ed8 !important;
             background: #2563eb !important;
             color: #ffffff !important;
@@ -473,17 +479,14 @@
 
                     <div class="flex flex-wrap gap-2 text-[10px] font-bold">
                         <span
-                            class="inline-flex items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700"><span
-                                class="h-2 w-2 rounded-full bg-emerald-600"></span>Đúng</span>
+                            class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700"><span
+                                class="h-2 w-2 rounded-full bg-blue-600"></span>Đáp án đúng</span>
                         <span
                             class="inline-flex items-center gap-1 rounded-[2px] border border-red-200 bg-red-50 px-2 py-1 text-red-700"><span
-                                class="h-2 w-2 rounded-full bg-red-600"></span>Sai</span>
+                                class="h-2 w-2 rounded-full bg-red-600"></span>Thí sinh chọn sai</span>
                         <span
                             class="inline-flex items-center gap-1 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700"><span
-                                class="h-2 w-2 rounded-full bg-amber-500"></span>Tô đôi / trống</span>
-                        <span
-                            class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-blue-700"><span
-                                class="h-2 w-2 rounded-full border border-blue-600"></span>Đáp án đúng</span>
+                                class="h-2 w-2 rounded-full bg-amber-500"></span>Dòng có cảnh báo / tô đôi</span>
                         <span
                             class="inline-flex items-center gap-1 rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-1 text-violet-700"><span
                                 class="h-2 w-2 rounded-full bg-violet-600"></span>Đã hiệu chỉnh</span>
@@ -705,18 +708,19 @@
 
                                                         if ($isMultiple && $isDetected) {
                                                             $bubbleClass = 'border-amber-500 bg-amber-400 text-white';
-                                                            $titleText = 'AI nhận tô đôi';
-                                                        } elseif ($isDetected && $questionStatus === 'correct') {
-                                                            $bubbleClass =
-                                                                'border-emerald-600 bg-emerald-600 text-white';
-                                                            $titleText = 'Đúng';
-                                                        } elseif ($isDetected && $questionStatus === 'wrong') {
-                                                            $bubbleClass = 'border-red-600 bg-red-600 text-white';
-                                                            $titleText = 'Sai';
+                                                            $titleText = 'AI nhận diện trong câu tô đôi';
                                                         } elseif ($isCorrectOption) {
+                                                            $bubbleClass = 'border-blue-700 bg-blue-600 text-white';
+                                                            $titleText = $isDetected
+                                                                ? 'Thí sinh chọn đúng'
+                                                                : 'Đáp án đúng';
+                                                        } elseif ($isDetected) {
+                                                            $bubbleClass = 'border-red-600 bg-red-600 text-white';
+                                                            $titleText = 'Thí sinh chọn sai';
+                                                        } elseif ($isMultiple) {
                                                             $bubbleClass =
-                                                                'border-blue-600 bg-white text-blue-700 ring-1 ring-blue-200';
-                                                            $titleText = 'Đáp án đúng';
+                                                                'border-amber-300 bg-amber-50 text-amber-700';
+                                                            $titleText = 'Câu có cảnh báo tô đôi';
                                                         }
                                                     @endphp
 

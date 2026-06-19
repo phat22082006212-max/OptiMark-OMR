@@ -120,12 +120,12 @@ class ExamGroupResultController extends Controller
             return 'Không thể công bố vì nhóm thi chưa có bài chấm.';
         }
 
-        $hasPendingWarnings = $examGroup->submissions()
-            ->whereIn('status', ['warning', 'manual_review'])
-            ->exists();
+        $blockingSubmissions = $examGroup->submissions()
+            ->where('status', 'manual_review')
+            ->count();
 
-        if ($hasPendingWarnings) {
-            return 'Không thể công bố vì nhóm thi còn bài cảnh báo hoặc cần kiểm tra thủ công.';
+        if ($blockingSubmissions > 0) {
+            return 'Nhóm thi còn bài cần kiểm tra bắt buộc như thiếu MSSV hoặc sai mã đề. Cảnh báo tô đôi không chặn công bố điểm.';
         }
 
         return null;
