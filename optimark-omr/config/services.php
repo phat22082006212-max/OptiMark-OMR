@@ -38,5 +38,11 @@ return [
     'omr_ai' => [
         'url' => env('OMR_AI_URL', 'http://127.0.0.1:8001'),
     ],
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'base_url' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-4-6'),
+        'version' => env('ANTHROPIC_VERSION', '2023-06-01'),
+    ],
 
 ];
