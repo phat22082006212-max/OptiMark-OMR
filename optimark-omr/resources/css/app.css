@@ -358,3 +358,42 @@ body {
         animation: none !important;
     }
 }
+
+#mobile-bottom-nav {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-dock-item {
+    transform-origin: center bottom;
+}
+
+.mobile-dock-item:active {
+    transform: scale(0.94) translateY(2px);
+}
+
+.mobile-dock-item,
+.mobile-dock-icon {
+    transition:
+        transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 180ms ease,
+        color 180ms ease,
+        box-shadow 180ms ease;
+}
+
+.mobile-dock-item.is-active > span:first-child {
+    animation: mobileDockPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes mobileDockPop {
+    0% {
+        transform: translateY(8px) scale(0.82);
+    }
+
+    70% {
+        transform: translateY(-2px) scale(1.08);
+    }
+
+    100% {
+        transform: translateY(0) scale(1);
+    }
+}

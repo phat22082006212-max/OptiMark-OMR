@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\RedirectResponse;
 use App\Models\SchoolStudent;
 use App\Models\Submission;
 use App\Support\StudentCodeHelper;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -45,10 +46,19 @@ class DashboardController extends Controller
             ->first();
 
         $publishedSubmissions = collect();
-        $publishedCount = 0;
-        $averageScore = null;
-        $bestSubmission = null;
-        $latestSubmission = null;
+        $allPublishedSubmissions = collect();
+
+        $summary = [
+            'published_count' => 0,
+            'average_score' => null,
+            'max_score' => null,
+            'min_score' => null,
+            'warning_count' => 0,
+            'multiple_count' => 0,
+            'best_submission' => null,
+            'lowest_submission' => null,
+            'latest_submission' => null,
+        ];
 
         if ($schoolStudent) {
             $studentKey = StudentCodeHelper::matchKey($schoolStudent->student_code);
@@ -61,30 +71,18 @@ class DashboardController extends Controller
                     });
 
                 if (Schema::hasColumn('submissions', 'student_code_key')) {
-                    $query = (clone $baseQuery)
-                        ->where('student_code_key', $studentKey);
-
-                    $publishedCount = (clone $query)->count();
-
-                    $averageScore = (clone $query)
-                        ->whereNotNull('score')
-                        ->avg('score');
-
-                    $bestSubmission = (clone $query)
-                        ->whereNotNull('score')
-                        ->orderByDesc('score')
-                        ->first();
-
-                    $latestSubmission = (clone $query)
+                    $allPublishedSubmissions = (clone $baseQuery)
+                        ->where(function ($query) use ($studentKey) {
+                            $query->where('student_code_key', $studentKey)
+                                ->orWhere(function ($query) use ($studentKey) {
+                                    $query->whereNull('student_code_key')
+                                        ->where('student_code', 'like', '%' . $studentKey . '%');
+                                });
+                        })
                         ->latest('graded_at')
-                        ->first();
-
-                    $publishedSubmissions = (clone $query)
-                        ->latest('graded_at')
-                        ->limit(5)
                         ->get();
                 } else {
-                    $allSubmissions = $baseQuery
+                    $allPublishedSubmissions = (clone $baseQuery)
                         ->whereNotNull('student_code')
                         ->latest('graded_at')
                         ->get()
@@ -92,24 +90,24 @@ class DashboardController extends Controller
                             return StudentCodeHelper::matchKey($submission->student_code) === $studentKey;
                         })
                         ->values();
-
-                    $publishedCount = $allSubmissions->count();
-
-                    $averageScore = $allSubmissions
-                        ->whereNotNull('score')
-                        ->avg('score');
-
-                    $bestSubmission = $allSubmissions
-                        ->whereNotNull('score')
-                        ->sortByDesc('score')
-                        ->first();
-
-                    $latestSubmission = $allSubmissions->first();
-
-                    $publishedSubmissions = $allSubmissions->take(5);
                 }
+
+                $summary = $this->buildStudentSummary($allPublishedSubmissions);
+
+                $publishedSubmissions = $allPublishedSubmissions
+                    ->sortByDesc('graded_at')
+                    ->take(5)
+                    ->values();
             }
         }
+
+        $publishedCount = $summary['published_count'];
+        $averageScore = $summary['average_score'];
+        $bestSubmission = $summary['best_submission'];
+        $latestSubmission = $summary['latest_submission'];
+        $lowestSubmission = $summary['lowest_submission'];
+        $warningCount = $summary['warning_count'];
+        $multipleCount = $summary['multiple_count'];
 
         return view('student.dashboard', compact(
             'schoolStudent',
@@ -117,7 +115,68 @@ class DashboardController extends Controller
             'publishedCount',
             'averageScore',
             'bestSubmission',
-            'latestSubmission'
+            'latestSubmission',
+            'lowestSubmission',
+            'warningCount',
+            'multipleCount',
+            'summary'
         ));
+    }
+
+    private function buildStudentSummary(Collection $submissions): array
+    {
+        $scoredSubmissions = $submissions
+            ->filter(fn(Submission $submission) => $submission->score !== null)
+            ->values();
+
+        return [
+            'published_count' => $submissions->count(),
+
+            'average_score' => $scoredSubmissions->count() > 0
+                ? round((float) $scoredSubmissions->avg('score'), 2)
+                : null,
+
+            'max_score' => $scoredSubmissions->count() > 0
+                ? round((float) $scoredSubmissions->max('score'), 2)
+                : null,
+
+            'min_score' => $scoredSubmissions->count() > 0
+                ? round((float) $scoredSubmissions->min('score'), 2)
+                : null,
+
+            'warning_count' => $submissions
+                ->filter(fn(Submission $submission) => $this->hasWarning($submission))
+                ->count(),
+
+            'multiple_count' => $submissions
+                ->filter(fn(Submission $submission) => (int) ($submission->multiple_count ?? 0) > 0)
+                ->count(),
+
+            'best_submission' => $scoredSubmissions
+                ->sortByDesc('score')
+                ->first(),
+
+            'lowest_submission' => $scoredSubmissions
+                ->sortBy('score')
+                ->first(),
+
+            'latest_submission' => $submissions
+                ->sortByDesc('graded_at')
+                ->first(),
+        ];
+    }
+
+    private function hasWarning(Submission $submission): bool
+    {
+        $warnings = $submission->warnings ?? [];
+
+        if (is_string($warnings)) {
+            $decodedWarnings = json_decode($warnings, true);
+            $warnings = is_array($decodedWarnings) ? $decodedWarnings : [];
+        }
+
+        return in_array($submission->status, ['warning', 'manual_review'], true)
+            || (int) ($submission->multiple_count ?? 0) > 0
+            || (is_array($warnings) && count($warnings) > 0);
     }
 }

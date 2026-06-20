@@ -27,16 +27,12 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="font-sans bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+<body class="bg-slate-100 font-sans text-slate-800 dark:bg-slate-950 dark:text-slate-100">
     <div id="app-shell" class="min-h-screen">
-        <div id="mobile-sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-slate-900/40 md:hidden"></div>
-
         @include('layouts.partials.sidebar')
 
-        <div id="main-panel" class="min-h-screen pl-0 md:pl-[15rem] transition-all duration-200">
-            @include('layouts.partials.topbar')
-
-            <main class="p-4 md:p-5">
+        <div id="main-panel" class="min-h-screen pl-0 transition-all duration-200 xl:pl-[15rem]">
+            <main class="p-4 pb-24 md:p-5 md:pb-24 xl:pb-5">
                 @yield('content')
             </main>
         </div>

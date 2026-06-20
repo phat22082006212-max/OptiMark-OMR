@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController as MainDashboardController;
 use App\Http\Controllers\Auth\ForceChangePasswordController;
 use App\Http\Controllers\ProfileController;
 
+
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\SystemLogController as AdminSystemLogController;
@@ -18,7 +19,9 @@ use App\Http\Controllers\Teacher\ExamGroupResultController as TeacherExamGroupRe
 use App\Http\Controllers\Teacher\ExamGroupController as TeacherExamGroupController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
+
 use App\Http\Controllers\Student\ResultController as StudentResultController;
+use App\Http\Controllers\Student\ProfileController as StudentProfileController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -185,6 +188,12 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:student'])
 
         Route::get('results/{submission}', [StudentResultController::class, 'show'])
             ->name('results.show');
+
+        Route::get('/profile', [StudentProfileController::class, 'show'])
+            ->name('profile');
+
+        Route::put('/profile/password', [StudentProfileController::class, 'updatePassword'])
+            ->name('profile.password');
     });
 
 /*
