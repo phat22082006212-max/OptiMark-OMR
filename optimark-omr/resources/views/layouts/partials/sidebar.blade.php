@@ -94,6 +94,17 @@
                     ],
                 ],
             ],
+            [
+                'title' => 'Hỗ trợ',
+                'items' => [
+                    [
+                        'label' => 'Trợ lý AI',
+                        'icon' => 'smart_toy',
+                        'url' => route('teacher.assistant.index'),
+                        'active' => request()->routeIs('teacher.assistant.*'),
+                    ],
+                ],
+            ],
         ];
     } elseif ($isStudent) {
         $sidebarGroups = [
@@ -196,12 +207,12 @@
     class="fixed inset-y-0 left-0 z-40 hidden w-[16rem] flex-col border-r border-slate-200 bg-white text-slate-800 transition-all duration-200 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 xl:flex">
 
     <button id="btn-sidebar-collapse" type="button"
-        class="absolute -right-3 top-4 z-50 hidden h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-500 dark:hover:text-blue-200 xl:inline-flex"
+        class="absolute -right-3 top-5 z-50 hidden h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-500 dark:hover:text-blue-200 xl:inline-flex"
         title="Thu gọn / mở rộng menu">
         <span class="material-symbols-outlined text-[16px] transition-transform">keyboard_double_arrow_left</span>
     </button>
 
-    <div class="flex h-12 items-center border-b border-slate-200 px-3 dark:border-slate-800">
+    <div class="flex h-14 items-center border-b border-slate-200 px-3 dark:border-slate-800">
         <a href="{{ route('dashboard') }}" class="sidebar-brand flex min-w-0 items-center gap-2 overflow-hidden">
             <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-white">
                 <span class="material-symbols-outlined text-[16px]">{{ $brandIcon }}</span>

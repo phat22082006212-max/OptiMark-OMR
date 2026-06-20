@@ -19,6 +19,7 @@ use App\Http\Controllers\Teacher\ExamGroupResultController as TeacherExamGroupRe
 use App\Http\Controllers\Teacher\ExamGroupController as TeacherExamGroupController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
+use App\Http\Controllers\Teacher\AssistantController;
 
 use App\Http\Controllers\Student\ResultController as StudentResultController;
 use App\Http\Controllers\Student\ProfileController as StudentProfileController;
@@ -167,6 +168,24 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
 
         Route::get('results/export', [TeacherResultController::class, 'export'])
             ->name('results.export');
+
+        Route::get('/assistant', [AssistantController::class, 'index'])
+            ->name('assistant.index');
+
+        Route::get('/assistant/{conversation}', [AssistantController::class, 'index'])
+            ->name('assistant.show');
+
+        Route::post('/assistant/conversations', [AssistantController::class, 'createConversation'])
+            ->name('assistant.conversations.create');
+
+        Route::delete('/assistant/{conversation}', [AssistantController::class, 'destroy'])
+            ->name('assistant.destroy');
+
+        Route::patch('/assistant/{conversation}/pin', [AssistantController::class, 'togglePin'])
+            ->name('assistant.pin');
+
+        Route::post('/assistant/chat', [AssistantController::class, 'chat'])
+            ->name('assistant.chat');
     });
 
 /*

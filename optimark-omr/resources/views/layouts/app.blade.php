@@ -31,7 +31,11 @@
     <div id="app-shell" class="min-h-screen">
         @include('layouts.partials.sidebar')
 
-        <div id="main-panel" class="min-h-screen pl-0 transition-all duration-200 xl:pl-[15rem]">
+        <div id="main-panel" class="min-h-screen pl-0 transition-all duration-200 xl:pl-[16rem]">
+            <div class="sticky top-0 z-40 hidden xl:block">
+                @include('layouts.partials.topbar')
+            </div>
+
             <main class="p-4 pb-24 md:p-5 md:pb-24 xl:pb-5">
                 @yield('content')
             </main>
