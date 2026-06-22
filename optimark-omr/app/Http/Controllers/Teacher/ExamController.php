@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\Subject;
+use App\Models\SystemSetting;
 
 class ExamController extends Controller
 {
@@ -47,12 +48,29 @@ class ExamController extends Controller
             ->orderBy('subject_code')
             ->get(['id', 'subject_code', 'subject_name', 'credit_count']);
 
-        return view('teacher.exams.create', compact('subjects'));
+        $defaultQuestionCount = (int) SystemSetting::getValue('omr_default_question_count', 40);
+        $defaultScoreScale = (float) SystemSetting::getValue('omr_default_score_scale', 10);
+
+        return view('teacher.exams.create', compact(
+            'subjects',
+            'defaultQuestionCount',
+            'defaultScoreScale'
+        ));
     }
 
     public function store(StoreExamRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+
+        $validated['question_count'] = (int) (
+            $validated['question_count']
+            ?? SystemSetting::getValue('omr_default_question_count', 40)
+        );
+
+        $validated['score_scale'] = (float) (
+            $validated['score_scale']
+            ?? SystemSetting::getValue('omr_default_score_scale', 10)
+        );
 
         $validated['teacher_id'] = $request->user()->id;
         $validated['status'] = 'draft';

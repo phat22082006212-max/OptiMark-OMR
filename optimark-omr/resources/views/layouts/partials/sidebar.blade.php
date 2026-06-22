@@ -304,6 +304,16 @@
                 <span class="material-symbols-outlined text-[15px]">dashboard</span>
                 Về dashboard
             </a>
+            @if ($isAdmin && Route::has('admin.settings.index'))
+                <a href="{{ route('admin.settings.index') }}"
+                    class="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium transition
+        {{ request()->routeIs('admin.settings.*')
+            ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+            : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
+                    <span class="material-symbols-outlined text-[15px]">settings</span>
+                    Cấu hình hệ thống
+                </a>
+            @endif
 
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

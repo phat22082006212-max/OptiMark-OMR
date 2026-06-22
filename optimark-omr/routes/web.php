@@ -5,11 +5,13 @@ use App\Http\Controllers\Auth\ForceChangePasswordController;
 use App\Http\Controllers\ProfileController;
 
 
+
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\SystemLogController as AdminSystemLogController;
 use App\Http\Controllers\Admin\SchoolStudentController as AdminSchoolStudentController;
 use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
+use App\Http\Controllers\Admin\SystemSettingController;
 
 use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -101,6 +103,15 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
 
         Route::delete('subjects/{subject}', [AdminSubjectController::class, 'destroy'])
             ->name('subjects.destroy');
+
+        Route::get('settings', [SystemSettingController::class, 'index'])
+            ->name('settings.index');
+
+        Route::put('settings', [SystemSettingController::class, 'update'])
+            ->name('settings.update');
+
+        Route::patch('settings/reset-prompts', [SystemSettingController::class, 'resetPrompts'])
+            ->name('settings.reset-prompts');
     });
 
 /*
@@ -171,6 +182,11 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
 
         Route::get('/assistant', [AssistantController::class, 'index'])
             ->name('assistant.index');
+
+        Route::get('assistant/progress/{requestId}', [AssistantController::class, 'progress'])
+            ->name('assistant.progress');
+        Route::patch('assistant/{conversation}/rename', [AssistantController::class, 'rename'])
+            ->name('assistant.rename');
 
         Route::get('/assistant/{conversation}', [AssistantController::class, 'index'])
             ->name('assistant.show');

@@ -27,6 +27,7 @@
             <div class="app-card-body space-y-4">
                 @php
                     $selectedSubjectCode = old('subject_code');
+                    $selectedScoreScale = old('score_scale', $defaultScoreScale ?? 10);
                 @endphp
 
                 <input id="subject_name" name="subject_name" type="hidden" value="{{ old('subject_name') }}">
@@ -114,7 +115,7 @@
                         </label>
 
                         <input id="question_count" name="question_count" type="number" min="1" max="100"
-                            value="{{ old('question_count', 40) }}"
+                            value="{{ old('question_count', $defaultQuestionCount ?? 40) }}"
                             class="app-input @error('question_count') border-red-400 @enderror">
 
                         @error('question_count')
@@ -129,8 +130,8 @@
 
                         <select id="score_scale" name="score_scale"
                             class="app-select @error('score_scale') border-red-400 @enderror">
-                            <option value="10" @selected(old('score_scale', 10) == 10)>Thang điểm 10</option>
-                            <option value="100" @selected(old('score_scale') == 100)>Thang điểm 100</option>
+                            <option value="10" @selected((string) $selectedScoreScale === '10')>Thang điểm 10</option>
+                            <option value="100" @selected((string) $selectedScoreScale === '100')>Thang điểm 100</option>
                         </select>
 
                         @error('score_scale')

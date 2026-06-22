@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use App\Support\ExamStatusUpdater;
 use App\Models\SchoolStudent;
+use App\Models\SystemSetting;
 
 class SubmissionController extends Controller
 {
@@ -139,7 +140,24 @@ class SubmissionController extends Controller
         $exam = $examCode->exam;
         $uploadedImages = $this->getUploadedImages($request);
 
+        $maxUploadMb = max(1, (int) SystemSetting::getValue('omr_max_upload_mb', 10));
+        $storeOriginalImage = SystemSetting::boolValue('omr_store_original_image', true);
+        $storeAnnotatedImage = SystemSetting::boolValue('omr_store_annotated_image', true);
+
         if (count($uploadedImages) === 0) {
+
+            $invalidSizeFiles = collect($uploadedImages)
+                ->filter(fn($file) => $file->getSize() > ($maxUploadMb * 1024 * 1024))
+                ->map(fn($file) => $file->getClientOriginalName())
+                ->values()
+                ->toArray();
+
+            if (count($invalidSizeFiles) > 0) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Có file vượt quá dung lượng tối đa ' . $maxUploadMb . 'MB: ' . implode(', ', $invalidSizeFiles),
+                ], 422);
+            }
             SystemLogWriter::write(
                 'grading',
                 'batch_failed',
@@ -241,7 +259,9 @@ class SubmissionController extends Controller
             $annotatedImagePath = null;
 
             try {
-                $originalImagePath = $this->storeOriginalImage($file, $batch, $index);
+                $originalImagePath = $storeOriginalImage
+                    ? $this->storeOriginalImage($file, $batch, $index)
+                    : null;
 
                 $response = Http::timeout(120)
                     ->attach(
@@ -287,12 +307,14 @@ class SubmissionController extends Controller
                     continue;
                 }
 
-                $annotatedImagePath = $this->storeBase64Image(
-                    $payload['artifacts']['annotated_image_base64'] ?? null,
-                    $batch,
-                    $index,
-                    'annotated'
-                );
+                $annotatedImagePath = $storeAnnotatedImage
+                    ? $this->storeBase64Image(
+                        $payload['artifacts']['annotated_image_base64'] ?? null,
+                        $batch,
+                        $index,
+                        'annotated'
+                    )
+                    : null;
 
                 $studentCode = trim((string) ($payload['student_code'] ?? ''));
                 $answers = $payload['answers'] ?? [];
@@ -368,7 +390,8 @@ class SubmissionController extends Controller
                     answerKeys: $answerKeys,
                     studentAnswers: $answers,
                     questionCount: (int) $exam->question_count,
-                    multipleQuestionNumbers: $multipleQuestionNumbers
+                    multipleQuestionNumbers: $multipleQuestionNumbers,
+                    scoreScale: (float) ($exam->score_scale ?: SystemSetting::getValue('omr_default_score_scale', 10))
                 );
 
                 $multipleCount = count($multipleQuestionNumbers);
@@ -765,7 +788,8 @@ class SubmissionController extends Controller
         $gradeResult = $this->calculateScore(
             answerKeys: $answerKeys,
             studentAnswers: $finalAnswers,
-            questionCount: $questionCount
+            questionCount: $questionCount,
+            scoreScale: (float) ($submission->exam?->score_scale ?: SystemSetting::getValue('omr_default_score_scale', 10))
         );
 
         $changedQuestions = $this->buildChangedQuestions(
@@ -921,9 +945,9 @@ class SubmissionController extends Controller
         array $answerKeys,
         array $studentAnswers,
         int $questionCount,
-        array $multipleQuestionNumbers = []
-    ): array
-    {
+        array $multipleQuestionNumbers = [],
+        float $scoreScale = 10
+    ): array {
         $correctCount = 0;
         $wrongCount = 0;
         $blankCount = 0;
@@ -960,7 +984,7 @@ class SubmissionController extends Controller
         }
 
         $score = $questionCount > 0
-            ? round(($correctCount / $questionCount) * 10, 2)
+            ? round(($correctCount / $questionCount) * $scoreScale, 2)
             : 0;
 
         return [

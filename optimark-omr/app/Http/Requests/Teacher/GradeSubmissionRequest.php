@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Teacher;
 
+use App\Models\SystemSetting;
 use Illuminate\Foundation\Http\FormRequest;
 
 class GradeSubmissionRequest extends FormRequest
@@ -13,6 +14,9 @@ class GradeSubmissionRequest extends FormRequest
 
     public function rules(): array
     {
+        $maxUploadMb = max(1, (int) SystemSetting::getValue('omr_max_upload_mb', 10));
+        $maxUploadKb = $maxUploadMb * 1024;
+
         return [
             'exam_code_id' => [
                 'nullable',
@@ -27,7 +31,6 @@ class GradeSubmissionRequest extends FormRequest
                 'exists:exam_groups,id',
             ],
 
-            // Dùng cho upload nhiều ảnh.
             'images' => [
                 'nullable',
                 'array',
@@ -39,16 +42,15 @@ class GradeSubmissionRequest extends FormRequest
                 'file',
                 'image',
                 'mimes:jpg,jpeg,png',
-                'max:10240',
+                'max:' . $maxUploadKb,
             ],
 
-            // Giữ lại để không vỡ code chấm 1 ảnh cũ.
             'image' => [
                 'nullable',
                 'file',
                 'image',
                 'mimes:jpg,jpeg,png',
-                'max:10240',
+                'max:' . $maxUploadKb,
             ],
 
             'batch_title' => [
@@ -82,10 +84,15 @@ class GradeSubmissionRequest extends FormRequest
 
     public function messages(): array
     {
+        $maxUploadMb = max(1, (int) SystemSetting::getValue('omr_max_upload_mb', 10));
+
         return [
             'exam_code_id.required' => 'Vui lòng chọn mã đề.',
             'exam_code_id.integer' => 'Mã đề không hợp lệ.',
             'exam_code_id.exists' => 'Mã đề không tồn tại.',
+
+            'exam_group_id.integer' => 'Nhóm thi không hợp lệ.',
+            'exam_group_id.exists' => 'Nhóm thi không tồn tại.',
 
             'images.array' => 'Danh sách ảnh tải lên không hợp lệ.',
             'images.max' => 'Mỗi lần chỉ nên tải tối đa 50 ảnh để hệ thống xử lý ổn định.',
@@ -94,12 +101,12 @@ class GradeSubmissionRequest extends FormRequest
             'images.*.file' => 'Tệp tải lên không hợp lệ.',
             'images.*.image' => 'Tệp tải lên phải là hình ảnh.',
             'images.*.mimes' => 'Ảnh phiếu trả lời phải có định dạng JPG, JPEG hoặc PNG.',
-            'images.*.max' => 'Mỗi ảnh phiếu trả lời không được vượt quá 10MB.',
+            'images.*.max' => 'Mỗi ảnh phiếu trả lời không được vượt quá ' . $maxUploadMb . 'MB.',
 
             'image.file' => 'Tệp tải lên không hợp lệ.',
             'image.image' => 'Tệp tải lên phải là hình ảnh.',
             'image.mimes' => 'Ảnh phiếu trả lời phải có định dạng JPG, JPEG hoặc PNG.',
-            'image.max' => 'Ảnh phiếu trả lời không được vượt quá 10MB.',
+            'image.max' => 'Ảnh phiếu trả lời không được vượt quá ' . $maxUploadMb . 'MB.',
 
             'batch_title.string' => 'Tên đợt chấm không hợp lệ.',
             'batch_title.max' => 'Tên đợt chấm không được vượt quá 180 ký tự.',
