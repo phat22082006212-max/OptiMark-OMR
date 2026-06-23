@@ -154,6 +154,14 @@
                 'filename' => basename((string) $annotatedImagePath),
             ],
         ];
+
+        $submissionStatusLabel = match ($submission->status) {
+            'graded' => 'Đã chấm',
+            'warning' => 'Có cảnh báo',
+            'manual_review' => 'Cần kiểm tra',
+            'reviewed' => 'Đã hiệu chỉnh',
+            default => $submission->status ?: '--',
+        };
     @endphp
 
     <div class="space-y-4">
@@ -185,6 +193,9 @@
                             </span>
                             <span class="inline-flex items-center rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                 Đã công bố
+                            </span>
+                            <span class="inline-flex items-center rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                Trạng thái: {{ $submissionStatusLabel }}
                             </span>
                         </div>
 

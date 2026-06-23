@@ -509,7 +509,7 @@ BẮT BUỘC:
             ],
         ];
 
-        if ($this->settingBool('assistant_show_sql_debug', true) && !empty($this->lastSqlDebug)) {
+        if ($this->canShowSqlDebug() && !empty($this->lastSqlDebug)) {
             $payload['debug_sql'] = $this->lastSqlDebug;
         }
 
@@ -568,6 +568,11 @@ BẮT BUỘC:
         $value = $this->settingValue($key, $default ? '1' : '0');
 
         return in_array((string) $value, ['1', 'true', 'on', 'yes'], true);
+    }
+
+    private function canShowSqlDebug(): bool
+    {
+        return (bool) config('app.debug') && $this->settingBool('assistant_show_sql_debug', true);
     }
 
     private function assistantModel(): string
@@ -1055,7 +1060,7 @@ PROMPT;
                 ->withHeaders($this->anthropicHeaders($apiKey))
                 ->post($this->assistantBaseUrl() . '/v1/messages', [
                     'model' => $this->assistantModel(),
-                    'max_tokens' => 900,
+                    'max_tokens' => min($this->assistantMaxTokens(), 900),
                     'system' => $this->sqlPlannerPrompt($teacherId, $schemaContext),
                     'messages' => [
                         [
@@ -1454,42 +1459,105 @@ PROMPT;
 
         foreach ($usedTables as $table) {
             if (!in_array($table, $this->allowedSqlTables(), true)) {
-                return "Bảng {$table} không nằm trong whitelist.";
+                return "Bảng {$table} không nằm trong whitelist cho Teacher Assistant.";
             }
         }
 
-        if (!$this->sqlHasTeacherScope($normalizedNoBacktick, $teacherId)) {
-            return "Thiếu điều kiện lọc teacher_id = {$teacherId}.";
+        $aliases = $this->sqlTableAliases($normalizedNoBacktick, $usedTables->all());
+        $used = $usedTables->all();
+
+        if (in_array('submissions', $used, true) && !$this->sqlHasQualifiedTeacherScope($normalizedNoBacktick, $aliases['submissions'] ?? ['submissions'], $teacherId)) {
+            return "Thiếu điều kiện lọc submissions.teacher_id = {$teacherId}.";
+        }
+
+        if (in_array('exams', $used, true) && !$this->sqlHasQualifiedTeacherScope($normalizedNoBacktick, $aliases['exams'] ?? ['exams'], $teacherId)) {
+            return "Thiếu điều kiện lọc exams.teacher_id = {$teacherId}.";
+        }
+
+        if (in_array('submission_batches', $used, true) && !$this->sqlHasQualifiedTeacherScope($normalizedNoBacktick, $aliases['submission_batches'] ?? ['submission_batches'], $teacherId)) {
+            return "Thiếu điều kiện lọc submission_batches.teacher_id = {$teacherId}.";
+        }
+
+        $examOwnedTables = ['exam_codes', 'answer_keys', 'exam_groups'];
+        if (count(array_intersect($used, $examOwnedTables)) > 0) {
+            if (!in_array('exams', $used, true)) {
+                return 'Truy vấn exam_codes/answer_keys/exam_groups phải JOIN exams để lọc đúng giảng viên.';
+            }
+
+            if (!$this->sqlHasQualifiedTeacherScope($normalizedNoBacktick, $aliases['exams'] ?? ['exams'], $teacherId)) {
+                return "Thiếu điều kiện lọc exams.teacher_id = {$teacherId} cho dữ liệu kỳ thi.";
+            }
+        }
+
+        $submissionOwnedTables = ['submission_artifacts', 'submission_review_logs', 'school_students'];
+        if (count(array_intersect($used, $submissionOwnedTables)) > 0) {
+            if (!in_array('submissions', $used, true)) {
+                return 'Truy vấn submission_artifacts/submission_review_logs/school_students phải JOIN submissions để lọc đúng giảng viên.';
+            }
+
+            if (!$this->sqlHasQualifiedTeacherScope($normalizedNoBacktick, $aliases['submissions'] ?? ['submissions'], $teacherId)) {
+                return "Thiếu điều kiện lọc submissions.teacher_id = {$teacherId} cho dữ liệu bài chấm/sinh viên.";
+            }
+        }
+
+        if (!in_array('submissions', $used, true)
+            && !in_array('exams', $used, true)
+            && !in_array('submission_batches', $used, true)
+        ) {
+            return 'SQL chưa gắn với bảng dữ liệu thuộc giảng viên hiện tại.';
         }
 
         return null;
     }
 
-    private function sqlHasTeacherScope(string $normalizedSql, int $teacherId): bool
+    private function sqlTableAliases(string $normalizedSql, array $tables): array
+    {
+        $aliases = [];
+
+        foreach ($tables as $table) {
+            $table = strtolower($table);
+            $aliases[$table] = [$table];
+
+            $pattern = '/\b(?:from|join)\s+' . preg_quote($table, '/') . '(?:\s+(?:as\s+)?([a-z_][a-z0-9_]*))?/i';
+
+            if (preg_match_all($pattern, $normalizedSql, $matches)) {
+                foreach ($matches[1] ?? [] as $alias) {
+                    $alias = strtolower(trim((string) $alias));
+
+                    if ($alias !== '' && !in_array($alias, ['on', 'where', 'join', 'left', 'right', 'inner', 'outer', 'cross'], true)) {
+                        $aliases[$table][] = $alias;
+                    }
+                }
+            }
+
+            $aliases[$table] = array_values(array_unique($aliases[$table]));
+        }
+
+        return $aliases;
+    }
+
+    private function sqlHasQualifiedTeacherScope(string $normalizedSql, array $qualifiers, int $teacherId): bool
     {
         $id = preg_quote((string) $teacherId, '/');
 
-        $patterns = [
-            "/\bteacher_id\s*=\s*{$id}\b/i",
-            "/\bteacher_id\s*=\s*'{$id}'/i",
-            "/\bteacher_id\s*=\s*\"{$id}\"/i",
-            "/\bsubmissions\.teacher_id\s*=\s*{$id}\b/i",
-            "/\bexams\.teacher_id\s*=\s*{$id}\b/i",
-            "/\bsubmission_batches\.teacher_id\s*=\s*{$id}\b/i",
-            "/\bs\.teacher_id\s*=\s*{$id}\b/i",
-            "/\be\.teacher_id\s*=\s*{$id}\b/i",
-            "/\bb\.teacher_id\s*=\s*{$id}\b/i",
-        ];
+        foreach ($qualifiers as $qualifier) {
+            $qualifier = preg_quote(strtolower($qualifier), '/');
 
-        foreach ($patterns as $pattern) {
-            if (preg_match($pattern, $normalizedSql)) {
-                return true;
+            $patterns = [
+                "/\b{$qualifier}\.teacher_id\s*=\s*{$id}\b/i",
+                "/\b{$qualifier}\.teacher_id\s*=\s*'{$id}'/i",
+                "/\b{$qualifier}\.teacher_id\s*=\s*\"{$id}\"/i",
+            ];
+
+            foreach ($patterns as $pattern) {
+                if (preg_match($pattern, $normalizedSql)) {
+                    return true;
+                }
             }
         }
 
         return false;
     }
-
     private function ensureSqlLimit(string $sql): string
     {
         $sql = trim($sql);
@@ -1511,13 +1579,6 @@ PROMPT;
     private function allowedSqlTables(): array
     {
         return [
-            'users',
-            'roles',
-            'permissions',
-            'role_user',
-            'permission_role',
-            'role_permission',
-            'subjects',
             'school_students',
             'exams',
             'exam_codes',
@@ -1527,7 +1588,6 @@ PROMPT;
             'submissions',
             'submission_artifacts',
             'submission_review_logs',
-            'system_logs',
         ];
     }
 
@@ -1688,6 +1748,10 @@ PROMPT;
             'sql_debug' => [],
             'done' => false,
         ]);
+
+        if (!$this->canShowSqlDebug()) {
+            $data['sql_debug'] = [];
+        }
 
         return response()->json($data);
     }

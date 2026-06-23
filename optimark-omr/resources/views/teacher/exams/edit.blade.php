@@ -131,11 +131,9 @@
                     <div>
                         <label for="score_scale" class="mb-1 block text-[10px] font-bold uppercase text-slate-500">Thang
                             điểm *</label>
-                        <select id="score_scale" name="score_scale"
-                            class="app-select @error('score_scale') border-red-400 @enderror">
-                            <option value="10" @selected(old('score_scale', $exam->score_scale) == 10)>Thang điểm 10</option>
-                            <option value="100" @selected(old('score_scale', $exam->score_scale) == 100)>Thang điểm 100</option>
-                        </select>
+                        <input id="score_scale" name="score_scale" type="number" min="1" max="100" step="0.01"
+                            value="{{ old('score_scale', $exam->score_scale) }}"
+                            class="app-input @error('score_scale') border-red-400 @enderror">
                         @error('score_scale')
                             <p class="mt-1 text-[10px] font-medium text-red-600">{{ $message }}</p>
                         @enderror

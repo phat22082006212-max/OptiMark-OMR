@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\ExamResultPublishedMail;
 use App\Models\ExamGroup;
 use App\Models\SchoolStudent;
+use App\Models\SystemSetting;
 use App\Support\StudentCodeHelper;
 use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
@@ -120,12 +121,27 @@ class ExamGroupResultController extends Controller
             return 'Không thể công bố vì nhóm thi chưa có bài chấm.';
         }
 
-        $blockingSubmissions = $examGroup->submissions()
-            ->where('status', 'manual_review')
-            ->count();
+        $blockManualReview = SystemSetting::boolValue('omr_block_manual_review_publish', true);
+        $allowWarning = SystemSetting::boolValue('omr_allow_warning_publish', true);
 
-        if ($blockingSubmissions > 0) {
-            return 'Nhóm thi còn bài cần kiểm tra bắt buộc như thiếu MSSV hoặc sai mã đề. Cảnh báo tô đôi không chặn công bố điểm.';
+        $manualReviewCount = $blockManualReview
+            ? $examGroup->submissions()
+                ->where('status', 'manual_review')
+                ->count()
+            : 0;
+
+        if ($manualReviewCount > 0) {
+            return "Không thể công bố vì nhóm thi còn {$manualReviewCount} bài cần kiểm tra bắt buộc như thiếu MSSV hoặc sai mã đề.";
+        }
+
+        $warningCount = !$allowWarning
+            ? $examGroup->submissions()
+                ->where('status', 'warning')
+                ->count()
+            : 0;
+
+        if ($warningCount > 0) {
+            return "Không thể công bố vì cấu hình hệ thống đang chặn công bố khi còn bài cảnh báo. Nhóm thi còn {$warningCount} bài trạng thái warning.";
         }
 
         return null;

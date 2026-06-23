@@ -4,7 +4,15 @@
 
 /* Font nhỏ gọn cho giao diện quản trị */
 html {
+    font-size: 100%;
+}
+
+html.ui-compact {
     font-size: 70%;
+}
+
+html.ui-comfortable {
+    font-size: 100%;
 }
 
 body {
@@ -339,6 +347,38 @@ body {
     100% {
         transform: scale(1) rotate(0);
     }
+}
+
+html.ui-animations-disabled .ui-reveal,
+html.ui-animations-disabled .ui-reveal-up,
+html.ui-animations-disabled .ui-reveal-left,
+html.ui-animations-disabled .ui-reveal-right,
+html.ui-animations-disabled .ui-reveal-scale,
+html.ui-animations-disabled .ui-row-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+}
+
+html.ui-animations-disabled .ui-score-ring.is-visible,
+html.ui-animations-disabled .ai-warning-blink,
+html.ui-animations-disabled .mobile-dock-item.is-active > span:first-child {
+    animation: none !important;
+}
+
+html.ui-animations-disabled .ui-hover-lift,
+html.ui-animations-disabled .ai-warning-jump,
+html.ui-animations-disabled .mobile-dock-item,
+html.ui-animations-disabled .mobile-dock-icon {
+    transition: none !important;
+}
+
+html.ui-animations-disabled .ui-hover-lift:hover,
+html.ui-animations-disabled .ai-warning-jump:hover,
+html.ui-animations-disabled .mobile-dock-item:active {
+    transform: none !important;
+    box-shadow: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

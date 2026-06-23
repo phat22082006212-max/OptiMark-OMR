@@ -5,6 +5,9 @@
     $isTeacher = $user?->roles?->contains('name', 'teacher') ?? false;
     $isStudent = $user?->roles?->contains('name', 'student') ?? false;
 
+    $displayAppName = trim((string) ($appDisplayName ?? 'OptiMark OMR')) ?: 'OptiMark OMR';
+    $displaySchoolName = trim((string) ($schoolName ?? 'Academic Grading')) ?: 'Academic Grading';
+
     if ($isAdmin) {
         $sidebarGroups = [
             [
@@ -26,6 +29,12 @@
                         'icon' => 'manage_accounts',
                         'url' => route('admin.users.index'),
                         'active' => request()->routeIs('admin.users.*'),
+                    ],
+                    [
+                        'label' => 'Phân quyền',
+                        'icon' => 'admin_panel_settings',
+                        'url' => route('admin.permissions.index'),
+                        'active' => request()->routeIs('admin.permissions.*'),
                     ],
                     [
                         'label' => 'Kho sinh viên',
@@ -146,8 +155,8 @@
         $user?->roles?->pluck('display_name')->first() ?? ($user?->roles?->pluck('name')->first() ?? 'Tài khoản');
 
     $brandIcon = $isAdmin ? 'admin_panel_settings' : ($isStudent ? 'school' : 'fact_check');
-    $brandTitle = $isAdmin ? 'OptiMark Admin' : ($isStudent ? 'OptiMark Student' : 'OptiMark OMR');
-    $brandSubtitle = $isAdmin ? 'System Management' : ($isStudent ? 'Student Portal' : 'Academic Grading');
+    $brandTitle = $isAdmin ? $displayAppName . ' Admin' : ($isStudent ? $displayAppName . ' Student' : $displayAppName);
+    $brandSubtitle = $displaySchoolName;
 
     $profileUrl = $isStudent && Route::has('student.profile') ? route('student.profile') : route('profile.edit');
 

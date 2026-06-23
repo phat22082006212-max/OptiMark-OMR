@@ -74,13 +74,15 @@ class DashboardController extends Controller
                     $allPublishedSubmissions = (clone $baseQuery)
                         ->where(function ($query) use ($studentKey) {
                             $query->where('student_code_key', $studentKey)
-                                ->orWhere(function ($query) use ($studentKey) {
+                                ->orWhere(function ($query) {
                                     $query->whereNull('student_code_key')
-                                        ->where('student_code', 'like', '%' . $studentKey . '%');
+                                        ->whereNotNull('student_code');
                                 });
                         })
                         ->latest('graded_at')
-                        ->get();
+                        ->get()
+                        ->filter(fn(Submission $submission) => $this->submissionBelongsToStudent($submission, $studentKey))
+                        ->values();
                 } else {
                     $allPublishedSubmissions = (clone $baseQuery)
                         ->whereNotNull('student_code')
@@ -121,6 +123,17 @@ class DashboardController extends Controller
             'multipleCount',
             'summary'
         ));
+    }
+
+    private function submissionBelongsToStudent(Submission $submission, string $studentKey): bool
+    {
+        $submissionKey = trim((string) ($submission->student_code_key ?? ''));
+
+        if ($submissionKey === '') {
+            $submissionKey = StudentCodeHelper::matchKey($submission->student_code);
+        }
+
+        return $studentKey !== '' && $submissionKey !== '' && $submissionKey === $studentKey;
     }
 
     private function buildStudentSummary(Collection $submissions): array

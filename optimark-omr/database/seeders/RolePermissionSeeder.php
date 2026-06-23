@@ -39,9 +39,11 @@ class RolePermissionSeeder extends Seeder
 
         $permissions = [
             // Admin
+            // Admin
             ['name' => 'admin.dashboard', 'display_name' => 'Xem dashboard admin', 'group_name' => 'Admin'],
             ['name' => 'user.manage', 'display_name' => 'Quản lý người dùng', 'group_name' => 'Admin'],
             ['name' => 'role.manage', 'display_name' => 'Quản lý vai trò và quyền', 'group_name' => 'Admin'],
+            ['name' => 'permission.manage', 'display_name' => 'Quản lý phân quyền', 'group_name' => 'Admin', 'description' => 'Cho phép quản trị viên xem và cập nhật ma trận phân quyền hệ thống.'],
             ['name' => 'system.log.view', 'display_name' => 'Xem nhật ký hệ thống', 'group_name' => 'Admin'],
 
             // Exam

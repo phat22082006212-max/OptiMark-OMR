@@ -48,8 +48,8 @@ class ExamController extends Controller
             ->orderBy('subject_code')
             ->get(['id', 'subject_code', 'subject_name', 'credit_count']);
 
-        $defaultQuestionCount = (int) SystemSetting::getValue('omr_default_question_count', 40);
-        $defaultScoreScale = (float) SystemSetting::getValue('omr_default_score_scale', 10);
+        $defaultQuestionCount = min(100, max(1, (int) SystemSetting::getValue('omr_default_question_count', 40)));
+        $defaultScoreScale = min(100, max(1, (float) SystemSetting::getValue('omr_default_score_scale', 10)));
 
         return view('teacher.exams.create', compact(
             'subjects',

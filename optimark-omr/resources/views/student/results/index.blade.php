@@ -344,7 +344,7 @@
                                         <th class="px-2 py-2">Học kỳ</th>
                                         <th class="px-2 py-2">Nhóm</th>
                                         <th class="px-2 py-2">Mã đề</th>
-                                        <th class="px-2 py-2">Thời gian</th>
+                                        <th class="px-2 py-2">Công bố</th>
                                         <th class="px-2 py-2">Điểm</th>
                                         <th class="px-2 py-2">Cảnh báo</th>
                                         <th class="px-2 py-2 text-right">Xem</th>
@@ -399,7 +399,7 @@
                                             </td>
 
                                             <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300">
-                                                {{ optional($submission->graded_at)->format('d/m/Y H:i') ?: '--' }}
+                                                {{ optional($submission->examGroup?->results_published_at)->format('d/m/Y H:i') ?: '--' }}
                                             </td>
 
                                             <td class="px-2 py-2 align-top">

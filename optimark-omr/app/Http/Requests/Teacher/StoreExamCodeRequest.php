@@ -9,8 +9,11 @@ class StoreExamCodeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null
-            && $this->user()->isTeacher();
+        $exam = $this->route('exam');
+
+        return $this->user()?->hasPermission('exam.update')
+            && $exam
+            && (int) $exam->teacher_id === (int) $this->user()->id;
     }
 
     public function rules(): array

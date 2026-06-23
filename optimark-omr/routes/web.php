@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\SystemLogController as AdminSystemLogController;
 use App\Http\Controllers\Admin\SchoolStudentController as AdminSchoolStudentController;
 use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Admin\SystemSettingController;
+use App\Http\Controllers\Admin\PermissionController as AdminPermissionController;
 
 use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -112,6 +113,12 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
 
         Route::patch('settings/reset-prompts', [SystemSettingController::class, 'resetPrompts'])
             ->name('settings.reset-prompts');
+
+        Route::get('permissions', [AdminPermissionController::class, 'index'])
+            ->name('permissions.index');
+
+        Route::put('permissions', [AdminPermissionController::class, 'update'])
+            ->name('permissions.update');
     });
 
 /*

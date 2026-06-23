@@ -27,7 +27,6 @@
             <div class="app-card-body space-y-4">
                 @php
                     $selectedSubjectCode = old('subject_code');
-                    $selectedScoreScale = old('score_scale', $defaultScoreScale ?? 10);
                 @endphp
 
                 <input id="subject_name" name="subject_name" type="hidden" value="{{ old('subject_name') }}">
@@ -128,11 +127,9 @@
                             Thang điểm *
                         </label>
 
-                        <select id="score_scale" name="score_scale"
-                            class="app-select @error('score_scale') border-red-400 @enderror">
-                            <option value="10" @selected((string) $selectedScoreScale === '10')>Thang điểm 10</option>
-                            <option value="100" @selected((string) $selectedScoreScale === '100')>Thang điểm 100</option>
-                        </select>
+                        <input id="score_scale" name="score_scale" type="number" min="1" max="100" step="0.01"
+                            value="{{ old('score_scale', $defaultScoreScale ?? 10) }}"
+                            class="app-input @error('score_scale') border-red-400 @enderror">
 
                         @error('score_scale')
                             <p class="mt-1 text-[10px] font-medium text-red-600">{{ $message }}</p>

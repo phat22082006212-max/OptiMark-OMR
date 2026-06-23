@@ -2,7 +2,7 @@
     <div class="flex h-14 items-center justify-between px-4 md:px-5">
         <div class="min-w-0">
             <div class="text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
-                OptiMark OMR
+                {{ $appDisplayName ?? 'OptiMark OMR' }}
             </div>
             <div class="truncate text-[13px] font-bold text-slate-800 dark:text-slate-100">
                 @yield('page_title', 'Dashboard')

@@ -312,7 +312,7 @@
                                                 <th class="px-2 py-2">Học phần</th>
                                                 <th class="px-2 py-2">Nhóm</th>
                                                 <th class="px-2 py-2">Mã đề</th>
-                                                <th class="px-2 py-2">Thời gian</th>
+                                                <th class="px-2 py-2">Công bố</th>
                                                 <th class="px-2 py-2">Điểm</th>
                                                 <th class="px-2 py-2">Cảnh báo</th>
                                                 <th class="px-2 py-2 text-right">Xem</th>
@@ -367,7 +367,7 @@
                                                     </td>
 
                                                     <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300">
-                                                        {{ $shortDate($submission->graded_at) }}
+                                                        {{ $shortDate($submission->examGroup?->results_published_at) }}
                                                     </td>
 
                                                     <td class="px-2 py-2 align-top">
@@ -492,7 +492,7 @@
 
                                 <div
                                     class="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-600 dark:text-slate-300">
-                                    <span>{{ $shortDate($latestSubmission->graded_at) }}</span>
+                                    <span>{{ $shortDate($latestSubmission->examGroup?->results_published_at) }}</span>
                                     <span class="font-bold text-blue-700 dark:text-blue-300">
                                         {{ $scoreText($latestSubmission->score) }}
                                     </span>

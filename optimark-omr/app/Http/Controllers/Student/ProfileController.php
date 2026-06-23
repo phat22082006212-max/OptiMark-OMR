@@ -48,6 +48,10 @@ class ProfileController extends Controller
             'password' => Hash::make($validated['password']),
         ];
 
+        if (Schema::hasColumn('users', 'must_change_password')) {
+            $updateData['must_change_password'] = false;
+        }
+
         if (Schema::hasColumn('users', 'force_password_change')) {
             $updateData['force_password_change'] = false;
         }

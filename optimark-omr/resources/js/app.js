@@ -300,6 +300,14 @@ function initUiRevealAnimations() {
         return;
     }
 
+    const animationsDisabled = document.documentElement.classList.contains('ui-animations-disabled')
+        || document.body?.dataset.uiAnimations === '0';
+
+    if (animationsDisabled || !('IntersectionObserver' in window)) {
+        items.forEach((item) => item.classList.add('is-visible'));
+        return;
+    }
+
     const observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
             if (!entry.isIntersecting) {

@@ -1,12 +1,33 @@
+@php
+    $appDisplayName = 'OptiMark OMR';
+    $schoolName = 'Khoa Công nghệ thông tin';
+    $maintenanceNote = '';
+    $uiCompactMode = true;
+    $uiAnimationsEnabled = true;
+
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('system_settings')) {
+            $appDisplayName = trim((string) \App\Models\SystemSetting::getValue('app_display_name', $appDisplayName)) ?: $appDisplayName;
+            $schoolName = trim((string) \App\Models\SystemSetting::getValue('school_name', $schoolName)) ?: $schoolName;
+            $maintenanceNote = trim((string) \App\Models\SystemSetting::getValue('maintenance_note', ''));
+            $uiCompactMode = \App\Models\SystemSetting::boolValue('ui_compact_mode', true);
+            $uiAnimationsEnabled = \App\Models\SystemSetting::boolValue('ui_enable_animations', true);
+        }
+    } catch (\Throwable) {
+        // Fall back to defaults when settings are not available yet.
+    }
+@endphp
+
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
+    class="{{ $uiCompactMode ? 'ui-compact' : 'ui-comfortable' }} {{ $uiAnimationsEnabled ? 'ui-animations-enabled' : 'ui-animations-disabled' }}">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'OptiMark OMR') }}</title>
+    <title>@yield('page_title', $appDisplayName) - {{ $appDisplayName }}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +48,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="bg-slate-100 font-sans text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+<body class="bg-slate-100 font-sans text-slate-800 dark:bg-slate-950 dark:text-slate-100 {{ $uiCompactMode ? 'ui-compact' : 'ui-comfortable' }} {{ $uiAnimationsEnabled ? 'ui-animations-enabled' : 'ui-animations-disabled' }}" data-ui-animations="{{ $uiAnimationsEnabled ? '1' : '0' }}">
     <div id="app-shell" class="min-h-screen">
         @include('layouts.partials.sidebar')
 
@@ -35,6 +56,15 @@
             <div class="sticky top-0 z-40 hidden xl:block">
                 @include('layouts.partials.topbar')
             </div>
+
+            @if ($maintenanceNote !== '')
+                <div class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100 md:px-5">
+                    <div class="flex items-start gap-2">
+                        <span class="material-symbols-outlined mt-0.5 text-[15px]">info</span>
+                        <span>{{ $maintenanceNote }}</span>
+                    </div>
+                </div>
+            @endif
 
             <main class="p-4 pb-24 md:p-5 md:pb-24 xl:pb-5">
                 @yield('content')

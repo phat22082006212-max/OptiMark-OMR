@@ -14,7 +14,7 @@ class SaveAnswerKeyRequest extends FormRequest
             return false;
         }
 
-        return $this->user()->isTeacher()
+        return $this->user()->hasPermission('answer_key.manage')
             && (int) $examCode->exam->teacher_id === (int) $this->user()->id;
     }
 
