@@ -44,6 +44,7 @@ class ExamCodeController extends Controller
 
     public function destroy(Request $request, Exam $exam, ExamCode $examCode): RedirectResponse
     {
+        $this->ensurePermission($request, 'exam.delete');
         $this->ensureOwner($request, $exam);
 
         if ((int) $examCode->exam_id !== (int) $exam->id) {
@@ -131,6 +132,11 @@ class ExamCodeController extends Controller
         return redirect()
             ->route('teacher.exams.show', $exam)
             ->with('success', 'Đã xóa mã đề thành công.');
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function ensureOwner(Request $request, Exam $exam): void

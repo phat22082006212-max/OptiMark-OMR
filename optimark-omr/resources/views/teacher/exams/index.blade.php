@@ -3,6 +3,11 @@
 @section('page_title', 'Kỳ thi của tôi')
 
 @section('content')
+    @php
+        $canCreateExam = auth()->user()?->hasPermission('exam.create') ?? false;
+        $canUpdateExam = auth()->user()?->hasPermission('exam.update') ?? false;
+        $canDeleteExam = auth()->user()?->hasPermission('exam.delete') ?? false;
+    @endphp
     <div class="space-y-4">
         <x-breadcrumb :items="[
             [
@@ -26,10 +31,12 @@
                 </p>
             </div>
 
+            @if ($canCreateExam)
             <a href="{{ route('teacher.exams.create') }}" class="app-btn-primary ui-hover-lift">
                 <span class="material-symbols-outlined text-[15px]">add</span>
                 Tạo kỳ thi mới
             </a>
+            @endif
         </div>
 
         {{-- Filter --}}
@@ -244,12 +251,15 @@
                                             <span class="material-symbols-outlined text-[16px]">visibility</span>
                                         </a>
 
+                                        @if ($canUpdateExam)
                                         <a href="{{ route('teacher.exams.edit', $exam) }}"
                                             class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                                             title="Sửa">
                                             <span class="material-symbols-outlined text-[16px]">edit</span>
                                         </a>
+                                        @endif
 
+                                        @if ($canDeleteExam)
                                         <form method="POST" action="{{ route('teacher.exams.destroy', $exam) }}"
                                             class="js-delete-exam-form">
                                             @csrf
@@ -261,6 +271,7 @@
                                                 <span class="material-symbols-outlined text-[16px]">delete</span>
                                             </button>
                                         </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
@@ -281,11 +292,13 @@
                                             Tạo kỳ thi đầu tiên để nhập đáp án và chấm phiếu OMR.
                                         </p>
 
+                                        @if ($canCreateExam)
                                         <a href="{{ route('teacher.exams.create') }}"
                                             class="app-btn-primary ui-hover-lift mt-4">
                                             <span class="material-symbols-outlined text-[15px]">add</span>
                                             Tạo kỳ thi mới
                                         </a>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

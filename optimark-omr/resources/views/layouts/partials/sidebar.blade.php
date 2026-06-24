@@ -4,6 +4,7 @@
     $isAdmin = $user?->roles?->contains('name', 'admin') ?? false;
     $isTeacher = $user?->roles?->contains('name', 'teacher') ?? false;
     $isStudent = $user?->roles?->contains('name', 'student') ?? false;
+    $can = fn (?string $permission = null) => $permission === null || ($user?->hasPermission($permission) ?? false);
 
     $displayAppName = trim((string) ($appDisplayName ?? 'OptiMark OMR')) ?: 'OptiMark OMR';
     $displaySchoolName = trim((string) ($schoolName ?? 'Academic Grading')) ?: 'Academic Grading';
@@ -29,18 +30,21 @@
                         'icon' => 'manage_accounts',
                         'url' => route('admin.users.index'),
                         'active' => request()->routeIs('admin.users.*'),
+                        'permission' => 'user.manage',
                     ],
                     [
                         'label' => 'Phân quyền',
                         'icon' => 'admin_panel_settings',
                         'url' => route('admin.permissions.index'),
                         'active' => request()->routeIs('admin.permissions.*'),
+                        'permission' => 'permission.manage',
                     ],
                     [
                         'label' => 'Kho sinh viên',
                         'icon' => 'groups',
                         'url' => route('admin.students.index'),
                         'active' => request()->routeIs('admin.students.*'),
+                        'permission' => 'school_students.view',
                     ],
                     [
                         'label' => 'Học phần',
@@ -53,6 +57,7 @@
                         'icon' => 'history',
                         'url' => route('admin.logs.index'),
                         'active' => request()->routeIs('admin.logs.*'),
+                        'permission' => 'system.log.view',
                     ],
                 ],
             ],
@@ -78,6 +83,7 @@
                         'icon' => 'description',
                         'url' => route('teacher.exams.index'),
                         'active' => request()->routeIs('teacher.exams.*') || request()->routeIs('teacher.exam-codes.*'),
+                        'permission' => 'exam.view',
                     ],
                 ],
             ],
@@ -89,6 +95,7 @@
                         'icon' => 'fact_check',
                         'url' => route('teacher.grading.index'),
                         'active' => request()->routeIs('teacher.grading.*'),
+                        'permission' => 'submission.upload',
                     ],
                 ],
             ],
@@ -100,6 +107,7 @@
                         'icon' => 'analytics',
                         'url' => route('teacher.results.index'),
                         'active' => request()->routeIs('teacher.results.*'),
+                        'permission' => 'result.view',
                     ],
                 ],
             ],
@@ -131,6 +139,7 @@
                         'icon' => 'analytics',
                         'url' => route('student.results.index'),
                         'active' => request()->routeIs('student.results.*'),
+                        'permission' => 'student.score.view',
                     ],
                 ],
             ],

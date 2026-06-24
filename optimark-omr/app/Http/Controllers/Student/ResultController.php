@@ -18,6 +18,8 @@ class ResultController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->ensurePermission($request);
+
         $schoolStudent = $this->schoolStudent($request);
 
         $filters = [
@@ -110,6 +112,8 @@ class ResultController extends Controller
 
     public function show(Request $request, Submission $submission): View
     {
+        $this->ensurePermission($request);
+
         $schoolStudent = $this->schoolStudent($request);
 
         if (!$schoolStudent) {
@@ -136,6 +140,11 @@ class ResultController extends Controller
         $submission->loadMissing(['exam.examCodes', 'examCode', 'examGroup', 'artifacts']);
 
         return view('student.results.show', compact('schoolStudent', 'submission'));
+    }
+
+    private function ensurePermission(Request $request): void
+    {
+        abort_unless($request->user()?->hasPermission('student.score.view'), 403);
     }
 
     private function schoolStudent(Request $request): ?SchoolStudent

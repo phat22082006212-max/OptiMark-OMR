@@ -40,6 +40,8 @@
 
         $hasReviewed = !empty($finalAnswers);
         $reviewLogs = $submission->reviewLogs ?? collect();
+        $canReviewSubmission = auth()->user()?->hasPermission('submission.review') ?? false;
+        $canUploadSubmission = auth()->user()?->hasPermission('submission.upload') ?? false;
 
         $originalArtifact = $submission->artifacts->firstWhere('artifact_type', 'original');
         $originalImagePath = $submission->original_image_path ?: optional($originalArtifact)->file_path;
@@ -459,6 +461,7 @@
                                 sửa bằng cách chọn ô tròn như phiếu thật.</p>
                         </div>
 
+                        @if ($canReviewSubmission)
                         <div class="flex flex-wrap gap-2">
                             <button type="button" id="btn-enable-review"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/30">
@@ -475,6 +478,7 @@
                                 <span class="material-symbols-outlined text-[15px]">save</span> Lưu hiệu chỉnh
                             </button>
                         </div>
+                        @endif
                     </div>
 
                     <div class="flex flex-wrap gap-2 text-[10px] font-bold">
@@ -494,6 +498,7 @@
                 </div>
             </div>
 
+            @if ($canReviewSubmission)
             <div id="review-note-panel"
                 class="hidden border-b border-slate-200 bg-blue-50/60 px-4 py-3 dark:border-slate-800 dark:bg-blue-950/20">
                 <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">Ghi
@@ -504,6 +509,7 @@
                 <p class="mt-1 text-[10px] text-blue-700 dark:text-blue-300">Khi lưu, hệ thống sẽ ghi lại người sửa, thời
                     gian sửa, thông tin trước/sau và ghi chú này.</p>
             </div>
+            @endif
 
             <div class="app-card-body ui-reveal">
                 <form id="review-form">
@@ -1016,6 +1022,10 @@
             const btnSaveReview = document.getElementById('btn-save-review');
             const reviewNotePanel = document.getElementById('review-note-panel');
             const reviewNote = document.getElementById('review-note');
+
+            if (!btnEnableReview || !btnSaveReview) {
+                return;
+            }
 
             const reviewInputs = Array.from(document.querySelectorAll('.review-answer-input'));
             const blankLabels = Array.from(document.querySelectorAll('.review-blank-label'));

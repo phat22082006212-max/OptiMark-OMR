@@ -18,6 +18,8 @@ class AnswerKeyController extends Controller
 {
     public function edit(Request $request, ExamCode $examCode): View
     {
+        $this->ensurePermission($request, 'answer_key.manage');
+
         $examCode->load(['exam.teacher']);
 
         $this->ensureOwner($request, $examCode);
@@ -208,6 +210,11 @@ class AnswerKeyController extends Controller
                 'message' => 'Không thể kết nối AI Server: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function ensureOwner(Request $request, ExamCode $examCode): void

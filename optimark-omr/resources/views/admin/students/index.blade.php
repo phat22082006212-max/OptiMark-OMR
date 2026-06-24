@@ -8,6 +8,7 @@
             request()->filled('keyword') || request()->filled('class_code') || request()->filled('student_status');
 
         $lastImportedAt = $summary['last_imported_at'] ?? null;
+        $canImportStudents = auth()->user()?->hasPermission('school_students.import') ?? false;
     @endphp
 
     <div class="space-y-4">
@@ -204,6 +205,7 @@
             </div>
         </section>
 
+        @if ($canImportStudents)
         <section id="student-import-card" class="app-card ui-reveal">
             <div class="app-card-header">
                 <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
@@ -321,6 +323,7 @@
                 </form>
             </div>
         </section>
+        @endif
 
         <section class="app-card ui-reveal">
             <div class="app-card-header">
@@ -377,7 +380,7 @@
                     </div>
                 </form>
 
-                @if (($summary['students_without_accounts'] ?? 0) > 0)
+                @if ($canImportStudents && ($summary['students_without_accounts'] ?? 0) > 0)
                     <form id="bulk-create-student-accounts-form" method="POST"
                         action="{{ route('admin.students.accounts.bulk') }}" class="mt-3">
                         @csrf
@@ -521,7 +524,7 @@
                                                     title="{{ $student->user?->email }}">
                                                     {{ $student->user?->username ?: $student->student_code }}
                                                 </div>
-                                            @else
+                                            @elseif ($canImportStudents)
                                                 <form id="create-student-account-{{ $student->id }}" method="POST"
                                                     action="{{ route('admin.students.account', $student) }}">
                                                     @csrf
@@ -541,6 +544,7 @@
                                         </td>
 
                                         <td class="px-2 py-2 text-right align-top">
+                                            @if ($canImportStudents)
                                             <form id="delete-student-{{ $student->id }}" method="POST"
                                                 action="{{ route('admin.students.destroy', $student) }}">
                                                 @csrf
@@ -555,6 +559,7 @@
                                                     <span class="material-symbols-outlined text-[14px]">delete</span>
                                                 </button>
                                             </form>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

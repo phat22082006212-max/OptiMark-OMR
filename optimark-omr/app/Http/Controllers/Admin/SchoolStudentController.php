@@ -26,6 +26,8 @@ class SchoolStudentController extends Controller
 {
     public function index(Request $request): View
     {
+        abort_unless($request->user()?->hasPermission('school_students.view'), 403);
+
         $studentsQuery = SchoolStudent::query()
             ->with(['importer', 'user'])
             ->orderByRaw('COALESCE(sheet_number, 999999)')
@@ -412,6 +414,8 @@ class SchoolStudentController extends Controller
 
     public function clear(Request $request): RedirectResponse
     {
+        $this->ensureImportPermission($request);
+
         $total = SchoolStudent::query()->count();
 
         SchoolStudent::query()->delete();
@@ -434,6 +438,8 @@ class SchoolStudentController extends Controller
 
     public function destroy(Request $request, SchoolStudent $schoolStudent): RedirectResponse
     {
+        $this->ensureImportPermission($request);
+
         $oldValues = $schoolStudent->toArray();
 
         $label = $schoolStudent->full_name ?: $schoolStudent->student_code;
@@ -454,6 +460,8 @@ class SchoolStudentController extends Controller
 
     public function createAccount(Request $request, SchoolStudent $schoolStudent): RedirectResponse
     {
+        $this->ensureImportPermission($request);
+
         if ($schoolStudent->user_id) {
             return back()->with('warning', 'Sinh viên này đã có tài khoản đăng nhập.');
         }
@@ -494,6 +502,8 @@ class SchoolStudentController extends Controller
 
     public function bulkCreateAccounts(Request $request): RedirectResponse
     {
+        $this->ensureImportPermission($request);
+
         $students = SchoolStudent::query()
             ->whereNull('user_id')
             ->orderBy('student_code')
@@ -604,6 +614,11 @@ class SchoolStudentController extends Controller
         return [
             'user' => $result['user'],
         ];
+    }
+
+    private function ensureImportPermission(Request $request): void
+    {
+        abort_unless($request->user()?->hasPermission('school_students.import'), 403);
     }
 
     private function rollbackStudentAccount(SchoolStudent $schoolStudent, User $user): void

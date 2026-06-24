@@ -132,6 +132,10 @@
         };
 
         $publishedPercent = ($totalGroups ?? 0) > 0 ? round((($publishedGroups ?? 0) / max(1, $totalGroups)) * 100) : 0;
+        $canCreateExam = auth()->user()?->hasPermission('exam.create') ?? false;
+        $canUploadSubmission = auth()->user()?->hasPermission('submission.upload') ?? false;
+        $canViewExam = auth()->user()?->hasPermission('exam.view') ?? false;
+        $canViewResult = auth()->user()?->hasPermission('result.view') ?? false;
     @endphp
 
     <div class="space-y-4">
@@ -194,23 +198,29 @@
                         </div>
 
                         <div class="flex flex-wrap gap-2 xl:justify-end">
-                            <a href="{{ route('teacher.exams.create') }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
-                                <span class="material-symbols-outlined text-[15px]">add_circle</span>
-                                Tạo kỳ thi
-                            </a>
+                            @if ($canCreateExam)
+                                <a href="{{ route('teacher.exams.create') }}"
+                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
+                                    <span class="material-symbols-outlined text-[15px]">add_circle</span>
+                                    Tạo kỳ thi
+                                </a>
+                            @endif
 
-                            <a href="{{ route('teacher.grading.index') }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
-                                <span class="material-symbols-outlined text-[15px]">document_scanner</span>
-                                Chấm bài
-                            </a>
+                            @if ($canUploadSubmission)
+                                <a href="{{ route('teacher.grading.index') }}"
+                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                                    <span class="material-symbols-outlined text-[15px]">document_scanner</span>
+                                    Chấm bài
+                                </a>
+                            @endif
 
-                            <a href="{{ route('teacher.results.index') }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                <span class="material-symbols-outlined text-[15px]">leaderboard</span>
-                                Kết quả
-                            </a>
+                            @if ($canViewResult)
+                                <a href="{{ route('teacher.results.index') }}"
+                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                    <span class="material-symbols-outlined text-[15px]">leaderboard</span>
+                                    Kết quả
+                                </a>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -235,74 +245,84 @@
                 <div class="mt-3 text-[10px] text-slate-500 dark:text-slate-400">Tổng kỳ thi đã tạo.</div>
             </a>
 
-            <a href="{{ route('teacher.grading.index') }}"
-                class="app-card block p-4 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-sm ui-reveal">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Bài đã
-                            chấm</div>
-                        <div class="mt-2 text-[26px] font-extrabold text-slate-900 dark:text-slate-100">
-                            {{ number_format($totalSubmissions ?? 0) }}</div>
-                    </div>
-                    <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <span class="material-symbols-outlined text-[22px]">fact_check</span>
-                    </div>
-                </div>
-                <div class="mt-3 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                    <span>Hôm nay</span>
-                    <span
-                        class="font-bold text-slate-800 dark:text-slate-100">{{ number_format($activitySummary['today_submissions'] ?? 0) }}</span>
-                </div>
-            </a>
-
-            <a href="{{ route('teacher.grading.index', ['status' => 'needs_review']) }}"
-                class="app-card block p-4 transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm ui-reveal">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cần
-                            kiểm tra</div>
-                        <div class="mt-2 text-[26px] font-extrabold text-amber-700 dark:text-amber-300">
-                            {{ number_format($needReviewCount ?? 0) }}</div>
-                    </div>
-                    <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                        <span class="material-symbols-outlined text-[22px]">warning</span>
-                    </div>
-                </div>
-                <div class="mt-3 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                    <span>Tỉ lệ cảnh báo</span>
-                    <span
-                        class="font-bold text-amber-700 dark:text-amber-300">{{ $scoreSummary['warning_rate'] ?? 0 }}%</span>
-                </div>
-            </a>
-
-            <a href="{{ route('teacher.results.index') }}"
-                class="app-card block p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-sm ui-reveal">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Công
-                            bố điểm</div>
-                        <div class="mt-2 text-[26px] font-extrabold text-violet-700 dark:text-violet-300">
-                            {{ number_format($publishedGroups ?? 0) }}/{{ number_format($totalGroups ?? 0) }}
+            @if ($canUploadSubmission)
+                <a href="{{ route('teacher.grading.index') }}"
+                    class="app-card block p-4 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-sm ui-reveal">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Bài đã
+                                chấm</div>
+                            <div class="mt-2 text-[26px] font-extrabold text-slate-900 dark:text-slate-100">
+                                {{ number_format($totalSubmissions ?? 0) }}</div>
+                        </div>
+                        <div
+                            class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            <span class="material-symbols-outlined text-[22px]">fact_check</span>
                         </div>
                     </div>
-                    <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
-                        <span class="material-symbols-outlined text-[22px]">campaign</span>
+                    <div class="mt-3 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                        <span>Hôm nay</span>
+                        <span
+                            class="font-bold text-slate-800 dark:text-slate-100">{{ number_format($activitySummary['today_submissions'] ?? 0) }}</span>
                     </div>
-                </div>
-                <div class="mt-3">
-                    <div class="mb-1 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                        <span>Đã công bố</span>
-                        <span class="font-bold text-violet-700 dark:text-violet-300">{{ $publishedPercent }}%</span>
+                </a>
+            @endif
+
+            @if ($canUploadSubmission)
+                <a href="{{ route('teacher.grading.index', ['status' => 'needs_review']) }}"
+                    class="app-card block p-4 transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm ui-reveal">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Cần
+                                kiểm tra</div>
+                            <div class="mt-2 text-[26px] font-extrabold text-amber-700 dark:text-amber-300">
+                                {{ number_format($needReviewCount ?? 0) }}</div>
+                        </div>
+                        <div
+                            class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                            <span class="material-symbols-outlined text-[22px]">warning</span>
+                        </div>
                     </div>
-                    <div class="h-1.5 overflow-hidden rounded-[2px] bg-slate-100 dark:bg-slate-800">
-                        <div class="h-full bg-violet-700 dark:bg-violet-400"
-                            style="width: {{ min(100, $publishedPercent) }}%;"></div>
+                    <div class="mt-3 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                        <span>Tỉ lệ cảnh báo</span>
+                        <span
+                            class="font-bold text-amber-700 dark:text-amber-300">{{ $scoreSummary['warning_rate'] ?? 0 }}%</span>
                     </div>
-                </div>
-            </a>
+                </a>
+            @endif
+
+
+            @if ($canViewResult)
+                <a href="{{ route('teacher.results.index') }}"
+                    class="app-card block p-4 transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-sm ui-reveal">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Công
+                                bố điểm</div>
+                            <div class="mt-2 text-[26px] font-extrabold text-violet-700 dark:text-violet-300">
+                                {{ number_format($publishedGroups ?? 0) }}/{{ number_format($totalGroups ?? 0) }}
+                            </div>
+                        </div>
+                        <div
+                            class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
+                            <span class="material-symbols-outlined text-[22px]">campaign</span>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="mb-1 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+                            <span>Đã công bố</span>
+                            <span class="font-bold text-violet-700 dark:text-violet-300">{{ $publishedPercent }}%</span>
+                        </div>
+                        <div class="h-1.5 overflow-hidden rounded-[2px] bg-slate-100 dark:bg-slate-800">
+                            <div class="h-full bg-violet-700 dark:bg-violet-400"
+                                style="width: {{ min(100, $publishedPercent) }}%;"></div>
+                        </div>
+                    </div>
+                </a>
+            @endif
         </section>
 
         <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -357,11 +377,13 @@
                                 </p>
                             </div>
 
-                            <a href="{{ route('teacher.grading.index', ['status' => 'needs_review']) }}"
-                                class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-amber-300 bg-white px-2 text-[10px] font-semibold text-amber-700 transition hover:bg-amber-50 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-300">
-                                Xem thêm
-                                <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
-                            </a>
+                            @if ($canUploadSubmission)
+                                <a href="{{ route('teacher.grading.index', ['status' => 'needs_review']) }}"
+                                    class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-amber-300 bg-white px-2 text-[10px] font-semibold text-amber-700 transition hover:bg-amber-50 dark:border-amber-900 dark:bg-slate-900 dark:text-amber-300">
+                                    Xem thêm
+                                    <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+                                </a>
+                            @endif
                         </div>
                     </div>
 
@@ -444,25 +466,28 @@
                 @if (($needReviewCount ?? 0) > 0 || ($unpublishedGroups ?? 0) > 0)
                     <section class="grid grid-cols-1 gap-3 lg:grid-cols-1">
                         @if (($needReviewCount ?? 0) > 0)
-                            <a href="{{ route('teacher.grading.index', ['status' => 'needs_review']) }}"
-                                class="app-card block border-amber-200 bg-amber-50 p-4 transition hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-100 hover:shadow-sm dark:border-amber-900 dark:bg-amber-950/30 dark:hover:bg-amber-950/50 ui-reveal">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div>
-                                        <div
-                                            class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
-                                            <span class="material-symbols-outlined text-[16px]">priority_high</span>
-                                            Bài cần xử lý
+                            @if ($canUploadSubmission)
+                                <a href="{{ route('teacher.grading.index', ['status' => 'needs_review']) }}"
+                                    class="app-card block border-amber-200 bg-amber-50 p-4 transition hover:-translate-y-0.5 hover:border-amber-300 hover:bg-amber-100 hover:shadow-sm dark:border-amber-900 dark:bg-amber-950/30 dark:hover:bg-amber-950/50 ui-reveal">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div>
+                                            <div
+                                                class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                                                <span class="material-symbols-outlined text-[16px]">priority_high</span>
+                                                Bài cần xử lý
+                                            </div>
+                                            <div
+                                                class="mt-2 text-[24px] font-extrabold text-amber-800 dark:text-amber-200">
+                                                {{ number_format($needReviewCount) }}</div>
+                                            <p class="mt-1 text-[10px] leading-5 text-amber-700 dark:text-amber-300">
+                                                Cần kiểm tra trước khi xuất hoặc công bố điểm.
+                                            </p>
                                         </div>
-                                        <div class="mt-2 text-[24px] font-extrabold text-amber-800 dark:text-amber-200">
-                                            {{ number_format($needReviewCount) }}</div>
-                                        <p class="mt-1 text-[10px] leading-5 text-amber-700 dark:text-amber-300">
-                                            Cần kiểm tra trước khi xuất hoặc công bố điểm.
-                                        </p>
+                                        <span
+                                            class="material-symbols-outlined text-[26px] text-amber-700 dark:text-amber-300">warning</span>
                                     </div>
-                                    <span
-                                        class="material-symbols-outlined text-[26px] text-amber-700 dark:text-amber-300">warning</span>
-                                </div>
-                            </a>
+                                </a>
+                            @endif
                         @endif
 
                         @if (($unpublishedGroups ?? 0) > 0)
@@ -565,8 +590,10 @@
                             Đợt chấm gần đây
                         </h2>
 
-                        <a href="{{ route('teacher.grading.index') }}"
-                            class="text-[10px] font-bold text-blue-700 hover:underline dark:text-blue-300">Tất cả</a>
+                        @if ($canUploadSubmission)
+                            <a href="{{ route('teacher.grading.index') }}"
+                                class="text-[10px] font-bold text-blue-700 hover:underline dark:text-blue-300">Tất cả</a>
+                        @endif
                     </div>
                 </div>
 
@@ -741,17 +768,21 @@
                                     </div>
 
                                     <div class="mt-3 grid grid-cols-2 gap-2">
-                                        <a href="{{ route('teacher.exams.show', $exam) }}"
-                                            class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                            <span class="material-symbols-outlined text-[13px]">visibility</span>
-                                            Chi tiết
-                                        </a>
+                                        @if ($canViewExam)
+                                            <a href="{{ route('teacher.exams.show', $exam) }}"
+                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                                <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                                Chi tiết
+                                            </a>
+                                        @endif
 
-                                        <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
-                                            class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-2 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
-                                            <span class="material-symbols-outlined text-[13px]">document_scanner</span>
-                                            Chấm bài
-                                        </a>
+                                        @if ($canUploadSubmission)
+                                            <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
+                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-2 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
+                                                <span class="material-symbols-outlined text-[13px]">document_scanner</span>
+                                                Chấm bài
+                                            </a>
+                                        @endif
                                     </div>
                                 </div>
                             @endforeach

@@ -14,8 +14,10 @@ use Illuminate\View\View;
 
 class PermissionController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $this->ensurePermission($request);
+
         $roles = $this->getOrderedRoles();
 
         $permissions = Permission::query()
@@ -73,6 +75,8 @@ class PermissionController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $this->ensurePermission($request);
+
         $roles = $this->getOrderedRoles();
 
         $permissions = Permission::query()
@@ -139,6 +143,11 @@ class PermissionController extends Controller
                 };
             })
             ->values();
+    }
+
+    private function ensurePermission(Request $request): void
+    {
+        abort_unless($request->user()?->hasPermission('permission.manage'), 403);
     }
 
     private function buildRolePermissionMatrix(Collection $roles): array

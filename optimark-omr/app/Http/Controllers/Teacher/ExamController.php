@@ -18,6 +18,8 @@ class ExamController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->ensurePermission($request, 'exam.view');
+
         $query = Exam::query()
             ->where('teacher_id', $request->user()->id)
             ->withCount(['examCodes', 'examGroups', 'answerKeys', 'submissions'])
@@ -41,8 +43,10 @@ class ExamController extends Controller
         return view('teacher.exams.index', compact('exams'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->ensurePermission($request, 'exam.create');
+
         $subjects = Subject::query()
             ->where('unit_code', 'KH03')
             ->orderBy('subject_code')
@@ -100,6 +104,7 @@ class ExamController extends Controller
 
     public function show(Request $request, Exam $exam): View
     {
+        $this->ensurePermission($request, 'exam.view');
         $this->ensureOwner($request, $exam);
 
         $exam->loadCount([
@@ -130,6 +135,7 @@ class ExamController extends Controller
 
     public function edit(Request $request, Exam $exam): View
     {
+        $this->ensurePermission($request, 'exam.update');
         $this->ensureOwner($request, $exam);
 
         $subjects = Subject::query()
@@ -179,6 +185,7 @@ class ExamController extends Controller
 
     public function destroy(Request $request, Exam $exam): RedirectResponse
     {
+        $this->ensurePermission($request, 'exam.delete');
         $this->ensureOwner($request, $exam);
 
         if ($exam->status !== 'draft') {
@@ -223,6 +230,11 @@ class ExamController extends Controller
         return redirect()
             ->route('teacher.exams.index')
             ->with('success', 'Đã xóa kỳ thi thành công.');
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function ensureOwner(Request $request, Exam $exam): void

@@ -19,6 +19,8 @@ class UserController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->ensurePermission($request);
+
         $roles = Role::query()
             ->orderBy('id')
             ->get();
@@ -76,6 +78,8 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->ensurePermission($request);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
@@ -155,6 +159,8 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $this->ensurePermission($request);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => [
@@ -218,6 +224,8 @@ class UserController extends Controller
 
     public function toggleStatus(Request $request, User $user): RedirectResponse
     {
+        $this->ensurePermission($request);
+
         if ((int) $request->user()->id === (int) $user->id) {
             return back()->with('error', 'Bạn không thể tự khóa tài khoản đang đăng nhập.');
         }
@@ -252,6 +260,8 @@ class UserController extends Controller
 
     public function resetPassword(Request $request, User $user): RedirectResponse
     {
+        $this->ensurePermission($request);
+
         $temporaryPassword = $this->generateTemporaryPassword();
         $oldPassword = $user->password;
         $loginUrl = route('login');
@@ -311,5 +321,10 @@ class UserController extends Controller
         }
 
         return $password;
+    }
+
+    private function ensurePermission(Request $request): void
+    {
+        abort_unless($request->user()?->hasPermission('user.manage'), 403);
     }
 }

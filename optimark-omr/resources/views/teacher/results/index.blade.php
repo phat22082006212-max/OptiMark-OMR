@@ -79,6 +79,8 @@
         $selectedCompleteExamCode = $selectedCompleteExamCode ?? null;
         $selectedCompleteExamGroup = $selectedCompleteExamGroup ?? null;
         $hasCompleteSelection = $selectedCompleteExamCode || $selectedCompleteExamGroup;
+        $canUploadSubmission = auth()->user()?->hasPermission('submission.upload') ?? false;
+        $canExportResult = auth()->user()?->hasPermission('result.export') ?? false;
     @endphp
 
     <style>
@@ -170,20 +172,24 @@
 
                     <div class="flex shrink-0 flex-col items-start gap-2 xl:items-end">
                         <div class="flex flex-wrap items-center gap-2">
+                            @if ($canUploadSubmission)
                             <a href="{{ route('teacher.grading.index') }}"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
                                 <span class="material-symbols-outlined text-[15px]">fact_check</span>
                                 Chấm bài
                             </a>
+                            @endif
 
+                            @if ($canExportResult)
                             <a href="{{ route('teacher.results.export', request()->query()) }}"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
                                 <span class="material-symbols-outlined text-[15px]">download</span>
                                 Xuất bài đã chấm
                             </a>
+                            @endif
                         </div>
 
-                        @if ($selectedCompleteExamCode)
+                        @if ($canExportResult && $selectedCompleteExamCode)
                             <div
                                 class="flex max-w-full flex-wrap items-center justify-end gap-2 rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-2 dark:border-emerald-900 dark:bg-emerald-950/40">
                                 <span
@@ -224,7 +230,7 @@
                                     </button>
                                 </form>
                             </div>
-                        @else
+                        @elseif ($canExportResult)
                             <div
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-amber-200 bg-amber-50 px-3 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
                                 <span class="material-symbols-outlined text-[14px]">info</span>
@@ -501,7 +507,7 @@
                                     {{ $selectedCompleteExamCode?->exam?->subject_code ?? $selectedCompleteExamGroup?->exam?->subject_code ?? 'Kỳ thi' }}
                                 </span>
 
-                                @if ($selectedCompleteExamCode)
+                                @if ($canExportResult && $selectedCompleteExamCode)
                                     <span
                                         class="inline-flex items-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                         Mã đề {{ $selectedCompleteExamCode->code }}

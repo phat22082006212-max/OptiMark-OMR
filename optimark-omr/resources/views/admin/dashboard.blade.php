@@ -4,6 +4,11 @@
 
 @section('content')
     @php
+        $canManageUsers = auth()->user()?->hasPermission('user.manage') ?? false;
+        $canViewLogs = auth()->user()?->hasPermission('system.log.view') ?? false;
+        $canViewSchoolStudents = auth()->user()?->hasPermission('school_students.view') ?? false;
+    @endphp
+    @php
         $rangeLabel = match ($range ?? '30d') {
             '7d' => '7 ngày gần nhất',
             'all' => 'Toàn bộ dữ liệu',
@@ -108,17 +113,21 @@
                         </div>
 
                         <div class="flex flex-wrap gap-2 xl:justify-end">
+                            @if ($canManageUsers)
                             <a href="{{ url('/admin/users') }}"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
                                 <span class="material-symbols-outlined text-[15px]">manage_accounts</span>
                                 Người dùng
                             </a>
+                            @endif
 
+                            @if ($canViewLogs)
                             <a href="{{ url('/admin/logs') }}"
                                 class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                                 <span class="material-symbols-outlined text-[15px]">history</span>
                                 Nhật ký
                             </a>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -347,11 +356,13 @@
                     </div>
 
                     <div class="flex flex-wrap gap-2">
+                        @if ($canViewSchoolStudents)
                         <a href="{{ url('/admin/students') }}"
                             class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                             <span class="material-symbols-outlined text-[15px]">badge</span>
                             Kho sinh viên
                         </a>
+                        @endif
 
                         <a href="{{ url('/admin/subjects') }}"
                             class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">

@@ -24,6 +24,8 @@ class ResultController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->ensurePermission($request, 'result.view');
+
         $teacherId = $request->user()->id;
 
         $exams = Exam::query()
@@ -109,6 +111,8 @@ class ResultController extends Controller
 
     public function export(Request $request)
     {
+        $this->ensurePermission($request, 'result.export');
+
         $teacherId = $request->user()->id;
 
         if ($request->filled('exam_group_id') || $request->filled('exam_code_id')) {
@@ -234,6 +238,11 @@ class ResultController extends Controller
             new ResultsExport($resultsQuery),
             $filename
         );
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function baseResultsQuery(int $teacherId): Builder

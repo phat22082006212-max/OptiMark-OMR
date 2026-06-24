@@ -13,6 +13,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request): View
     {
+        abort_unless($request->user()?->hasPermission('admin.dashboard'), 403);
+
         $range = (string) $request->input('range', '30d');
 
         if (!in_array($range, ['7d', '30d', 'all'], true)) {

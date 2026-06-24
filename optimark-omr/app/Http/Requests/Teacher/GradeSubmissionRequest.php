@@ -9,7 +9,8 @@ class GradeSubmissionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasPermission('submission.upload') ?? false;
+        return ($this->user()?->hasPermission('submission.upload') ?? false)
+            && ($this->user()?->hasPermission('submission.grade') ?? false);
     }
 
     public function rules(): array

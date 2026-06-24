@@ -11,6 +11,8 @@ class SystemLogController extends Controller
 {
     public function index(Request $request): View
     {
+        abort_unless($request->user()?->hasPermission('system.log.view'), 403);
+
         $logsQuery = SystemLog::query()
             ->with('user')
             ->latest('created_at');

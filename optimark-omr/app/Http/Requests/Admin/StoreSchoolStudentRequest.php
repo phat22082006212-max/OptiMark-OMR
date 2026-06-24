@@ -8,7 +8,8 @@ class StoreSchoolStudentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('admin') === true;
+        return $this->user()?->hasRole('admin') === true
+            && ($this->user()?->hasPermission('school_students.import') ?? false);
     }
 
     public function rules(): array

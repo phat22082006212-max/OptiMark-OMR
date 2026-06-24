@@ -18,6 +18,7 @@ class ExamGroupResultController extends Controller
 {
     public function publish(Request $request, ExamGroup $examGroup): RedirectResponse
     {
+        $this->ensurePermission($request, 'result.publish');
         $this->ensureOwner($request, $examGroup);
 
         $validationMessage = $this->validatePublishable($examGroup);
@@ -55,6 +56,7 @@ class ExamGroupResultController extends Controller
 
     public function unpublish(Request $request, ExamGroup $examGroup): RedirectResponse
     {
+        $this->ensurePermission($request, 'result.publish');
         $this->ensureOwner($request, $examGroup);
 
         $examGroup->forceFill([
@@ -78,6 +80,7 @@ class ExamGroupResultController extends Controller
 
     public function sendNotifications(Request $request, ExamGroup $examGroup): RedirectResponse
     {
+        $this->ensurePermission($request, 'result.publish');
         $this->ensureOwner($request, $examGroup);
 
         if (!$examGroup->results_published_at) {
@@ -104,6 +107,11 @@ class ExamGroupResultController extends Controller
             $notificationResult['failed_count'] > 0 ? 'warning' : 'success',
             $this->notificationMessage('Đã gửi thông báo', $notificationResult)
         );
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function ensureOwner(Request $request, ExamGroup $examGroup): void

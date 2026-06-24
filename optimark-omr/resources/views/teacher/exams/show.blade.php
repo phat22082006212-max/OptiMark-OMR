@@ -28,6 +28,13 @@
         $creditCount = $exam->credit_count ?: $exam->credits;
         $submissionCount = $exam->submissions_count ?? 0;
         $batchCount = $exam->submission_batches_count ?? 0;
+        $canUpdateExam = auth()->user()?->hasPermission('exam.update') ?? false;
+        $canDeleteExam = auth()->user()?->hasPermission('exam.delete') ?? false;
+        $canManageAnswerKey = auth()->user()?->hasPermission('answer_key.manage') ?? false;
+        $canUploadSubmission = auth()->user()?->hasPermission('submission.upload') ?? false;
+        $canViewResult = auth()->user()?->hasPermission('result.view') ?? false;
+        $canPublishResult = auth()->user()?->hasPermission('result.publish') ?? false;
+        $canExportResult = auth()->user()?->hasPermission('result.export') ?? false;
     @endphp
 
     <div class="space-y-4">
@@ -79,17 +86,21 @@
                     </div>
 
                     <div class="flex flex-wrap gap-2">
-                        <a href="{{ route('teacher.exams.edit', $exam) }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
-                            <span class="material-symbols-outlined text-[15px]">edit</span>
-                            Sửa kỳ thi
-                        </a>
+                        @if ($canUpdateExam)
+                            <a href="{{ route('teacher.exams.edit', $exam) }}"
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
+                                <span class="material-symbols-outlined text-[15px]">edit</span>
+                                Sửa kỳ thi
+                            </a>
+                        @endif
 
+                        @if ($canViewResult)
                         <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
                             class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
                             <span class="material-symbols-outlined text-[15px]">leaderboard</span>
                             Kết quả
                         </a>
+                        @endif
 
                         <a href="{{ route('teacher.exams.index') }}"
                             class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
@@ -117,30 +128,32 @@
 
             <div class="app-card-body space-y-4 ui-reveal">
                 {{-- Add exam code --}}
-                <form method="POST" action="{{ route('teacher.exams.exam-codes.store', $exam) }}"
-                    class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                    @csrf
+                @if ($canUpdateExam)
+                    <form method="POST" action="{{ route('teacher.exams.exam-codes.store', $exam) }}"
+                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        @csrf
 
-                    <label for="code"
-                        class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                        Thêm mã đề
-                    </label>
+                        <label for="code"
+                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Thêm mã đề
+                        </label>
 
-                    <div class="flex flex-col gap-2 sm:flex-row">
-                        <input id="code" name="code" type="text" value="{{ old('code') }}"
-                            class="app-input uppercase @error('code') border-red-400 dark:border-red-600 @enderror"
-                            placeholder="VD: 101, 102, 103" autocomplete="off">
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <input id="code" name="code" type="text" value="{{ old('code') }}"
+                                class="app-input uppercase @error('code') border-red-400 dark:border-red-600 @enderror"
+                                placeholder="VD: 101, 102, 103" autocomplete="off">
 
-                        <button type="submit" class="app-btn-primary shrink-0 ui-hover-lift">
-                            <span class="material-symbols-outlined text-[15px]">add</span>
-                            Thêm
-                        </button>
-                    </div>
+                            <button type="submit" class="app-btn-primary shrink-0 ui-hover-lift">
+                                <span class="material-symbols-outlined text-[15px]">add</span>
+                                Thêm
+                            </button>
+                        </div>
 
-                    @error('code')
-                        <p class="mt-1 text-[10px] font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
-                    @enderror
-                </form>
+                        @error('code')
+                            <p class="mt-1 text-[10px] font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
+                    </form>
+                @endif
 
                 {{-- Answer progress --}}
                 <div>
@@ -189,24 +202,28 @@
                                 </div>
 
                                 <div class="flex justify-end gap-1">
-                                    <a href="{{ route('teacher.exam-codes.answer-keys.edit', $examCode) }}"
-                                        class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950 dark:hover:text-blue-300"
-                                        title="Nhập đáp án">
-                                        <span class="material-symbols-outlined text-[16px]">fact_check</span>
-                                    </a>
+                                    @if ($canManageAnswerKey)
+                                        <a href="{{ route('teacher.exam-codes.answer-keys.edit', $examCode) }}"
+                                            class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950 dark:hover:text-blue-300"
+                                            title="Nhập đáp án">
+                                            <span class="material-symbols-outlined text-[16px]">fact_check</span>
+                                        </a>
+                                    @endif
 
-                                    <form method="POST"
-                                        action="{{ route('teacher.exams.exam-codes.destroy', [$exam, $examCode]) }}"
-                                        class="js-delete-exam-code-form">
-                                        @csrf
-                                        @method('DELETE')
+                                    @if ($canDeleteExam)
+                                        <form method="POST"
+                                            action="{{ route('teacher.exams.exam-codes.destroy', [$exam, $examCode]) }}"
+                                            class="js-delete-exam-code-form">
+                                            @csrf
+                                            @method('DELETE')
 
-                                        <button type="button"
-                                            class="ui-hover-lift js-delete-exam-code-btn inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-300 dark:hover:bg-red-950 dark:hover:text-red-300"
-                                            data-code="{{ $examCode->code }}" title="Xóa mã đề">
-                                            <span class="material-symbols-outlined text-[16px]">delete</span>
-                                        </button>
-                                    </form>
+                                            <button type="button"
+                                                class="ui-hover-lift js-delete-exam-code-btn inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-300 dark:hover:bg-red-950 dark:hover:text-red-300"
+                                                data-code="{{ $examCode->code }}" title="Xóa mã đề">
+                                                <span class="material-symbols-outlined text-[16px]">delete</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </div>
                         @empty
@@ -252,70 +269,80 @@
                     Nhóm thi
                 </h2>
                 <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                    Một kỳ thi có thể có nhiều nhóm thi. Mỗi nhóm thi gắn đúng một mã đề; một mã đề có thể dùng cho nhiều nhóm.
+                    Một kỳ thi có thể có nhiều nhóm thi. Mỗi nhóm thi gắn đúng một mã đề; một mã đề có thể dùng cho nhiều
+                    nhóm.
                 </p>
             </div>
 
             <div class="app-card-body space-y-4 ui-reveal">
-                <form method="POST" action="{{ route('teacher.exams.groups.store', $exam) }}"
-                    class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                    @csrf
+                @if ($canUpdateExam)
+                    <form method="POST" action="{{ route('teacher.exams.groups.store', $exam) }}"
+                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        @csrf
 
-                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-                        <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Tên nhóm thi
-                            </label>
-                            <input name="group_name" value="{{ old('group_name') }}" class="app-input" required maxlength="150"
-                                placeholder="VD: Nhóm 01, Ca 1 - Phòng A101">
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+                            <div>
+                                <label
+                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                    Tên nhóm thi
+                                </label>
+                                <input name="group_name" value="{{ old('group_name') }}" class="app-input" required
+                                    maxlength="150" @disabled(!$canUpdateExam)
+                                    placeholder="VD: Nhóm 01, Ca 1 - Phòng A101">
+                            </div>
+
+                            <div>
+                                <label
+                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                    Mã đề
+                                </label>
+                                <select name="exam_code_id" class="app-select">
+                                    <option value="">-- Chọn mã đề --</option>
+                                    @foreach ($exam->examCodes as $examCode)
+                                        <option value="{{ $examCode->id }}" @selected((string) old('exam_code_id') === (string) $examCode->id)>
+                                            {{ $examCode->code }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label
+                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                    Ngày thi
+                                </label>
+                                <input name="exam_date" type="date" value="{{ old('exam_date') }}"
+                                    class="app-input">
+                            </div>
+
+                            <div>
+                                <label
+                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                    Ca thi
+                                </label>
+                                <input name="exam_shift" value="{{ old('exam_shift') }}" class="app-input"
+                                    maxlength="50" placeholder="VD: Ca 1">
+                            </div>
+
+                            <div>
+                                <label
+                                    class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                    Phòng
+                                </label>
+                                <input name="exam_room" value="{{ old('exam_room') }}" class="app-input"
+                                    maxlength="100" placeholder="VD: A101">
+                            </div>
+
                         </div>
 
-                        <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Mã đề
-                            </label>
-                            <select name="exam_code_id" class="app-select">
-                                <option value="">-- Chọn mã đề --</option>
-                                @foreach ($exam->examCodes as $examCode)
-                                    <option value="{{ $examCode->id }}" @selected((string) old('exam_code_id') === (string) $examCode->id)>
-                                        {{ $examCode->code }}
-                                    </option>
-                                @endforeach
-                            </select>
+                        <div class="mt-3 flex justify-end">
+                            <button type="submit" class="app-btn-primary ui-hover-lift">
+                                <span class="material-symbols-outlined text-[15px]">add</span>
+                                Thêm nhóm thi
+                            </button>
                         </div>
-
-                        <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Ngày thi
-                            </label>
-                            <input name="exam_date" type="date" value="{{ old('exam_date') }}" class="app-input">
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Ca thi
-                            </label>
-                            <input name="exam_shift" value="{{ old('exam_shift') }}" class="app-input" maxlength="50"
-                                placeholder="VD: Ca 1">
-                        </div>
-
-                        <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                                Phòng
-                            </label>
-                            <input name="exam_room" value="{{ old('exam_room') }}" class="app-input" maxlength="100"
-                                placeholder="VD: A101">
-                        </div>
-
-                    </div>
-
-                    <div class="mt-3 flex justify-end">
-                        <button type="submit" class="app-btn-primary ui-hover-lift">
-                            <span class="material-symbols-outlined text-[15px]">add</span>
-                            Thêm nhóm thi
-                        </button>
-                    </div>
-                </form>
+                    </form>
+                @endif
 
                 <div class="overflow-hidden rounded-[2px] border border-slate-200 dark:border-slate-800">
                     <div
@@ -340,17 +367,24 @@
                                     @method('PATCH')
 
                                     <div class="space-y-1">
-                                        <input name="group_name" value="{{ old('group_name', $group->group_name) }}" class="app-input" required maxlength="150">
+                                        <input name="group_name" value="{{ old('group_name', $group->group_name) }}"
+                                            class="app-input" required maxlength="150" @disabled(!$canUpdateExam)>
                                     </div>
 
                                     <div class="space-y-1">
-                                        <input name="exam_date" type="date" value="{{ old('exam_date', optional($group->exam_date)->format('Y-m-d')) }}" class="app-input">
-                                        <input name="exam_shift" value="{{ old('exam_shift', $group->exam_shift) }}" class="app-input" maxlength="50" placeholder="Ca thi">
-                                        <input name="exam_room" value="{{ old('exam_room', $group->exam_room) }}" class="app-input" maxlength="100" placeholder="Phòng">
+                                        <input name="exam_date" type="date"
+                                            value="{{ old('exam_date', optional($group->exam_date)->format('Y-m-d')) }}"
+                                            class="app-input" @disabled(!$canUpdateExam)>
+                                        <input name="exam_shift" value="{{ old('exam_shift', $group->exam_shift) }}"
+                                            class="app-input" maxlength="50" placeholder="Ca thi"
+                                            @disabled(!$canUpdateExam)>
+                                        <input name="exam_room" value="{{ old('exam_room', $group->exam_room) }}"
+                                            class="app-input" maxlength="100" placeholder="Phòng"
+                                            @disabled(!$canUpdateExam)>
                                     </div>
 
                                     <div>
-                                        <select name="exam_code_id" class="app-select" @disabled($group->submissions_count > 0)>
+                                        <select name="exam_code_id" class="app-select" @disabled($group->submissions_count > 0 || !$canUpdateExam)>
                                             <option value="">--</option>
                                             @foreach ($exam->examCodes as $examCode)
                                                 <option value="{{ $examCode->id }}" @selected((string) old('exam_code_id', $group->exam_code_id) === (string) $examCode->id)>
@@ -358,8 +392,10 @@
                                                 </option>
                                             @endforeach
                                         </select>
-                                        @if ($group->submissions_count > 0)
-                                            <input type="hidden" name="exam_code_id" value="{{ $group->exam_code_id }}">
+                                        @if (!$canDeleteExam)
+                                        @elseif ($group->submissions_count > 0)
+                                            <input type="hidden" name="exam_code_id"
+                                                value="{{ $group->exam_code_id }}">
                                         @endif
                                     </div>
 
@@ -368,15 +404,16 @@
                                     </div>
 
                                     <div>
-                                        <select name="status" class="app-select">
+                                        <select name="status" class="app-select" @disabled(!$canUpdateExam)>
                                             <option value="active" @selected($group->status === 'active')>active</option>
                                             <option value="inactive" @selected($group->status === 'inactive')>inactive</option>
                                         </select>
                                     </div>
 
                                     <div class="space-y-1 pt-1">
-                                        @if ($group->results_published_at)
-                                            <span class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                        @if ($canPublishResult && $group->results_published_at)
+                                            <span
+                                                class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                                 Đã công bố
                                             </span>
                                             <div class="text-[8px] leading-3 text-slate-500 dark:text-slate-400">
@@ -388,14 +425,15 @@
                                                 </div>
                                             @endif
                                         @else
-                                            <span class="inline-flex rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                            <span
+                                                class="inline-flex rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                                 Chưa công bố
                                             </span>
                                         @endif
                                     </div>
 
                                     <div class="flex flex-col items-end gap-1">
-                                        @if ($group->results_published_at)
+                                        @if ($canPublishResult && $group->results_published_at)
                                             <button type="submit" form="send-result-notifications-{{ $group->id }}"
                                                 class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-200 bg-white px-2 text-[9px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
                                                 data-confirm-title="Gửi lại thông báo?"
@@ -410,7 +448,7 @@
                                                 <span class="material-symbols-outlined text-[13px]">visibility_off</span>
                                                 Hủy
                                             </button>
-                                        @else
+                                        @elseif ($canPublishResult)
                                             <button type="submit" form="publish-results-{{ $group->id }}"
                                                 class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-emerald-200 bg-white px-2 text-[9px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
                                                 data-confirm-title="Công bố điểm?"
@@ -422,14 +460,19 @@
                                     </div>
 
                                     <div class="text-right">
-                                        <button type="submit" class="inline-flex h-8 items-center justify-center rounded-[2px] bg-blue-700 px-2 text-[10px] font-semibold text-white hover:bg-blue-800">
-                                            Lưu
-                                        </button>
+                                        @if ($canUpdateExam)
+                                            <button type="submit"
+                                                class="inline-flex h-8 items-center justify-center rounded-[2px] bg-blue-700 px-2 text-[10px] font-semibold text-white hover:bg-blue-800">
+                                                Lưu
+                                            </button>
+                                        @endif
                                     </div>
 
                                     <div class="text-right">
-                                        @if ($group->submissions_count > 0)
-                                            <span class="inline-flex h-8 items-center rounded-[2px] bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                        @if (!$canDeleteExam)
+                                        @elseif ($group->submissions_count > 0)
+                                            <span
+                                                class="inline-flex h-8 items-center rounded-[2px] bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                                 Đã có bài
                                             </span>
                                         @else
@@ -441,7 +484,7 @@
                                     </div>
                                 </form>
 
-                                @if ($group->submissions_count === 0)
+                                @if ($canDeleteExam && $group->submissions_count === 0)
                                     <form id="delete-exam-group-{{ $group->id }}" method="POST"
                                         action="{{ route('teacher.exams.groups.destroy', [$exam, $group]) }}">
                                         @csrf
@@ -449,20 +492,22 @@
                                     </form>
                                 @endif
 
-                                <form id="publish-results-{{ $group->id }}" method="POST"
-                                    action="{{ route('teacher.exam-groups.publish-results', $group) }}">
-                                    @csrf
-                                </form>
+                                @if ($canPublishResult)
+                                    <form id="publish-results-{{ $group->id }}" method="POST"
+                                        action="{{ route('teacher.exam-groups.publish-results', $group) }}">
+                                        @csrf
+                                    </form>
 
-                                <form id="unpublish-results-{{ $group->id }}" method="POST"
-                                    action="{{ route('teacher.exam-groups.unpublish-results', $group) }}">
-                                    @csrf
-                                </form>
+                                    <form id="unpublish-results-{{ $group->id }}" method="POST"
+                                        action="{{ route('teacher.exam-groups.unpublish-results', $group) }}">
+                                        @csrf
+                                    </form>
 
-                                <form id="send-result-notifications-{{ $group->id }}" method="POST"
-                                    action="{{ route('teacher.exam-groups.send-result-notifications', $group) }}">
-                                    @csrf
-                                </form>
+                                    <form id="send-result-notifications-{{ $group->id }}" method="POST"
+                                        action="{{ route('teacher.exam-groups.send-result-notifications', $group) }}">
+                                        @csrf
+                                    </form>
+                                @endif
                             </div>
                         @empty
                             <div class="px-3 py-8 text-center">
@@ -501,25 +546,33 @@
                     Nhóm thi
                 </a>
 
+                @if ($canViewResult)
                 <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
                     class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
                     Kết quả ghép
                 </a>
+                @endif
 
-                <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
-                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Upload & Chấm bài
-                </a>
+                @if ($canUploadSubmission)
+                    <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
+                        class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
+                        Upload & Chấm bài
+                    </a>
+                @endif
 
+                @if ($canViewResult)
                 <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
                     class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
                     Kết quả
                 </a>
+                @endif
 
-                <a href="#export-score-sheet-section"
-                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Xuất phiếu
-                </a>
+                @if ($canExportResult)
+                    <a href="#export-score-sheet-section"
+                        class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
+                        Xuất phiếu
+                    </a>
+                @endif
             </div>
         </section>
 
@@ -618,11 +671,13 @@
                         </p>
                     </div>
 
-                    <a href="{{ route('teacher.exams.edit', $exam) }}"
-                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                        <span class="material-symbols-outlined text-[15px]">edit</span>
-                        Sửa thông tin
-                    </a>
+                    @if ($canUpdateExam)
+                        <a href="{{ route('teacher.exams.edit', $exam) }}"
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <span class="material-symbols-outlined text-[15px]">edit</span>
+                            Sửa thông tin
+                        </a>
+                    @endif
                 </div>
             </div>
 
@@ -722,180 +777,188 @@
         </section>
 
         {{-- Export score sheet --}}
-        <section id="export-score-sheet-section" class="app-card ui-reveal">
-            <div class="app-card-header">
-                <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
-                                download
-                            </span>
-                            Xuất phiếu ghi điểm
-                        </h2>
-                        <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                            Chọn mã đề để xuất phiếu ghi điểm Excel/PDF. Hệ thống dùng bài đã chấm, ghép MSSV với Kho sinh
-                            viên và lấy STT/Số tờ từ bài thi AI đọc được.
-                        </p>
+        @if ($canExportResult)
+            <section id="export-score-sheet-section" class="app-card ui-reveal">
+                <div class="app-card-header">
+                    <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                        <div>
+                            <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
+                                <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
+                                    download
+                                </span>
+                                Xuất phiếu ghi điểm
+                            </h2>
+                            <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                Chọn mã đề để xuất phiếu ghi điểm Excel/PDF. Hệ thống dùng bài đã chấm, ghép MSSV với Kho
+                                sinh
+                                viên và lấy STT/Số tờ từ bài thi AI đọc được.
+                            </p>
+                        </div>
+
+                        @if ($canViewResult)
+                        <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <span class="material-symbols-outlined text-[15px]">leaderboard</span>
+                            Xem bảng kết quả
+                        </a>
+                        @endif
                     </div>
-
-                    <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                        <span class="material-symbols-outlined text-[15px]">leaderboard</span>
-                        Xem bảng kết quả
-                    </a>
                 </div>
-            </div>
 
-            <div class="app-card-body">
-                @if ($exam->examCodes->count() > 0)
-                    <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                        @foreach ($exam->examCodes as $examCode)
-                            @php
-                                $answerCount = $examCode->answer_keys_count ?? 0;
-                                $submissionByCodeCount = $examCode->submissions_count ?? 0;
-                                $hasSubmissions = $submissionByCodeCount > 0;
-                            @endphp
+                <div class="app-card-body">
+                    @if ($exam->examCodes->count() > 0)
+                        <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                            @foreach ($exam->examCodes as $examCode)
+                                @php
+                                    $answerCount = $examCode->answer_keys_count ?? 0;
+                                    $submissionByCodeCount = $examCode->submissions_count ?? 0;
+                                    $hasSubmissions = $submissionByCodeCount > 0;
+                                @endphp
 
-                            <div
-                                class="flex h-full flex-col rounded-[2px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                                <div class="border-b border-slate-100 p-3 dark:border-slate-800">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="min-w-0">
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <span
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                    <span class="material-symbols-outlined text-[16px]">description</span>
-                                                </span>
+                                <div
+                                    class="flex h-full flex-col rounded-[2px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                                    <div class="border-b border-slate-100 p-3 dark:border-slate-800">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span
+                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                        <span
+                                                            class="material-symbols-outlined text-[16px]">description</span>
+                                                    </span>
 
-                                                <div class="min-w-0">
-                                                    <div
-                                                        class="font-mono text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                                                        Mã đề {{ $examCode->code }}
+                                                    <div class="min-w-0">
+                                                        <div
+                                                            class="font-mono text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
+                                                            Mã đề {{ $examCode->code }}
+                                                        </div>
+                                                        <div class="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                                            Dữ liệu xuất từ bài đã chấm và tự ghép với Kho sinh viên theo
+                                                            MSSV.
+                                                        </div>
                                                     </div>
-                                                    <div class="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-                                                        Dữ liệu xuất từ bài đã chấm và tự ghép với Kho sinh viên theo MSSV.
-                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id, 'exam_code_id' => $examCode->id]) }}"
+                                                class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                                <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                                Xem
+                                            </a>
+                                        </div>
+
+                                        <div class="mt-3 grid grid-cols-3 gap-2">
+                                            <div
+                                                class="rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-2 text-center dark:border-blue-900 dark:bg-blue-950/40">
+                                                <div
+                                                    class="text-[9px] font-bold uppercase text-blue-700 dark:text-blue-300">
+                                                    Đáp án
+                                                </div>
+                                                <div
+                                                    class="mt-0.5 text-[12px] font-extrabold text-blue-800 dark:text-blue-200">
+                                                    {{ $answerCount }}/{{ $exam->question_count }}
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-2 text-center dark:border-emerald-900 dark:bg-emerald-950/40">
+                                                <div
+                                                    class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                                                    Ghép kho SV
+                                                </div>
+                                                <div
+                                                    class="mt-0.5 text-[12px] font-extrabold text-emerald-800 dark:text-emerald-200">
+                                                    Theo MSSV
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                class="rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-2 text-center dark:border-violet-900 dark:bg-violet-950/40">
+                                                <div
+                                                    class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">
+                                                    Bài chấm
+                                                </div>
+                                                <div
+                                                    class="mt-0.5 text-[12px] font-extrabold text-violet-800 dark:text-violet-200">
+                                                    {{ number_format($submissionByCodeCount) }}
                                                 </div>
                                             </div>
                                         </div>
 
-                                        <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id, 'exam_code_id' => $examCode->id]) }}"
-                                            class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
-                                            <span class="material-symbols-outlined text-[13px]">visibility</span>
-                                            Xem
-                                        </a>
+                                        @if (!$hasSubmissions)
+                                            <div
+                                                class="mt-3 flex items-start gap-2 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-semibold leading-4 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                                <span class="material-symbols-outlined mt-0.5 text-[14px]">warning</span>
+                                                <span>Mã đề này chưa có bài chấm. Hãy chấm bài trước khi xuất phiếu.</span>
+                                            </div>
+                                        @endif
                                     </div>
 
-                                    <div class="mt-3 grid grid-cols-3 gap-2">
-                                        <div
-                                            class="rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-2 text-center dark:border-blue-900 dark:bg-blue-950/40">
-                                            <div class="text-[9px] font-bold uppercase text-blue-700 dark:text-blue-300">
-                                                Đáp án
-                                            </div>
-                                            <div
-                                                class="mt-0.5 text-[12px] font-extrabold text-blue-800 dark:text-blue-200">
-                                                {{ $answerCount }}/{{ $exam->question_count }}
-                                            </div>
-                                        </div>
+                                    <form method="GET" action="{{ route('teacher.results.export') }}"
+                                        class="mt-auto flex flex-col gap-2 bg-slate-50 p-3 dark:bg-slate-950">
+                                        <input type="hidden" name="exam_id" value="{{ $exam->id }}">
+                                        <input type="hidden" name="exam_code_id" value="{{ $examCode->id }}">
 
-                                        <div
-                                            class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-2 text-center dark:border-emerald-900 dark:bg-emerald-950/40">
-                                            <div
-                                                class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                                                Ghép kho SV
-                                            </div>
-                                            <div
-                                                class="mt-0.5 text-[12px] font-extrabold text-emerald-800 dark:text-emerald-200">
-                                                Theo MSSV
-                                            </div>
-                                        </div>
+                                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                            <div class="flex flex-wrap gap-2">
+                                                @if ($hasSubmissions)
+                                                    <button type="submit" name="format" value="score_sheet"
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
+                                                        <span class="material-symbols-outlined text-[13px]">download</span>
+                                                        Excel phiếu
+                                                    </button>
 
-                                        <div
-                                            class="rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-2 text-center dark:border-violet-900 dark:bg-violet-950/40">
-                                            <div
-                                                class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">
-                                                Bài chấm
-                                            </div>
-                                            <div
-                                                class="mt-0.5 text-[12px] font-extrabold text-violet-800 dark:text-violet-200">
-                                                {{ number_format($submissionByCodeCount) }}
-                                            </div>
-                                        </div>
-                                    </div>
+                                                    <button type="submit" name="format" value="score_sheet_pdf"
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white transition hover:bg-red-800">
+                                                        <span
+                                                            class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+                                                        PDF
+                                                    </button>
+                                                @else
+                                                    <button type="button"
+                                                        onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất phiếu.', 'warning');"
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white opacity-60">
+                                                        <span class="material-symbols-outlined text-[13px]">download</span>
+                                                        Excel phiếu
+                                                    </button>
 
-                                    @if (!$hasSubmissions)
-                                        <div
-                                            class="mt-3 flex items-start gap-2 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-semibold leading-4 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                                            <span class="material-symbols-outlined mt-0.5 text-[14px]">warning</span>
-                                            <span>Mã đề này chưa có bài chấm. Hãy chấm bài trước khi xuất phiếu.</span>
+                                                    <button type="button"
+                                                        onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất PDF.', 'warning');"
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white opacity-60">
+                                                        <span
+                                                            class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+                                                        PDF
+                                                    </button>
+                                                @endif
+
+                                                <button type="submit" name="format" value="table"
+                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                                                    <span class="material-symbols-outlined text-[13px]">table</span>
+                                                    Bảng
+                                                </button>
+                                            </div>
                                         </div>
-                                    @endif
+                                    </form>
                                 </div>
-
-                                <form method="GET" action="{{ route('teacher.results.export') }}"
-                                    class="mt-auto flex flex-col gap-2 bg-slate-50 p-3 dark:bg-slate-950">
-                                    <input type="hidden" name="exam_id" value="{{ $exam->id }}">
-                                    <input type="hidden" name="exam_code_id" value="{{ $examCode->id }}">
-
-                                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                        <div class="flex flex-wrap gap-2">
-                                            @if ($hasSubmissions)
-                                                <button type="submit" name="format" value="score_sheet"
-                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
-                                                    <span class="material-symbols-outlined text-[13px]">download</span>
-                                                    Excel phiếu
-                                                </button>
-
-                                                <button type="submit" name="format" value="score_sheet_pdf"
-                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white transition hover:bg-red-800">
-                                                    <span
-                                                        class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
-                                                    PDF
-                                                </button>
-                                            @else
-                                                <button type="button"
-                                                    onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất phiếu.', 'warning');"
-                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white opacity-60">
-                                                    <span class="material-symbols-outlined text-[13px]">download</span>
-                                                    Excel phiếu
-                                                </button>
-
-                                                <button type="button"
-                                                    onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất PDF.', 'warning');"
-                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white opacity-60">
-                                                    <span
-                                                        class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
-                                                    PDF
-                                                </button>
-                                            @endif
-
-                                            <button type="submit" name="format" value="table"
-                                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
-                                                <span class="material-symbols-outlined text-[13px]">table</span>
-                                                Bảng
-                                            </button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        @endforeach
-                    </div>
-                @else
-                    <div
-                        class="rounded-[2px] border border-amber-200 bg-amber-50 p-4 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                        <div class="flex items-start gap-2">
-                            <span class="material-symbols-outlined mt-0.5 text-[16px]">info</span>
-                            <div>
-                                <div class="font-bold">Chưa có mã đề để xuất phiếu ghi điểm</div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div
+                            class="rounded-[2px] border border-amber-200 bg-amber-50 p-4 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                            <div class="flex items-start gap-2">
+                                <span class="material-symbols-outlined mt-0.5 text-[16px]">info</span>
                                 <div>
-                                    Vui lòng thêm mã đề, nhập đáp án và chấm bài trước khi xuất phiếu ghi điểm.
+                                    <div class="font-bold">Chưa có mã đề để xuất phiếu ghi điểm</div>
+                                    <div>
+                                        Vui lòng thêm mã đề, nhập đáp án và chấm bài trước khi xuất phiếu ghi điểm.
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                @endif
-            </div>
-        </section>
+                    @endif
+                </div>
+            </section>
+        @endif
 
         {{-- Main layout --}}
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -1088,12 +1151,15 @@
 
                     <div class="border-t border-slate-200 pt-3 dark:border-slate-800">
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                            @if ($canUpdateExam)
                             <a href="#exam-codes-section"
                                 class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
                                 <span class="material-symbols-outlined text-[15px]">inventory_2</span>
                                 Thêm mã đề
                             </a>
+                            @endif
 
+                            @if ($canManageAnswerKey)
                             @if ($exam->examCodes->count() > 0)
                                 <a href="{{ route('teacher.exam-codes.answer-keys.edit', $exam->examCodes->first()) }}"
                                     class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
@@ -1109,23 +1175,30 @@
                                 </button>
                             @endif
 
-                            <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
-                                class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-800">
-                                <span class="material-symbols-outlined text-[15px]">document_scanner</span>
-                                Chấm bài
-                            </a>
+                            @endif
+                            @if ($canUploadSubmission)
+                                <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
+                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-800">
+                                    <span class="material-symbols-outlined text-[15px]">document_scanner</span>
+                                    Chấm bài
+                                </a>
+                            @endif
 
+                            @if ($canViewResult)
                             <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
                                 class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
                                 <span class="material-symbols-outlined text-[15px]">leaderboard</span>
                                 Xem kết quả
                             </a>
+                            @endif
 
-                            <a href="#export-score-sheet-section"
-                                class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-red-300 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
-                                <span class="material-symbols-outlined text-[15px]">picture_as_pdf</span>
-                                Xuất phiếu
-                            </a>
+                            @if ($canExportResult)
+                                <a href="#export-score-sheet-section"
+                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-red-300 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
+                                    <span class="material-symbols-outlined text-[15px]">picture_as_pdf</span>
+                                    Xuất phiếu
+                                </a>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -1185,7 +1258,8 @@
                     }
 
                     const title = button.dataset.confirmTitle || 'Xác nhận thao tác';
-                    const message = button.dataset.confirmMessage || 'Bạn có chắc muốn thực hiện thao tác này?';
+                    const message = button.dataset.confirmMessage ||
+                        'Bạn có chắc muốn thực hiện thao tác này?';
                     const submitForm = () => form.submit();
 
                     if (typeof openConfirmModal !== 'function') {

@@ -29,6 +29,8 @@ class SubmissionController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->ensurePermission($request, 'submission.upload');
+
         $exams = Exam::query()
             ->where('teacher_id', $request->user()->id)
             ->with(['examCodes' => function ($query) {
@@ -599,6 +601,8 @@ class SubmissionController extends Controller
 
     public function show(Request $request, Submission $submission): View
     {
+        $this->ensurePermission($request, 'result.view');
+
         $submission->load([
             'exam.examCodes',
             'examCode',
@@ -1147,6 +1151,11 @@ class SubmissionController extends Controller
         }
 
         return $changes;
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function ensureOwner(Request $request, ExamCode $examCode): void

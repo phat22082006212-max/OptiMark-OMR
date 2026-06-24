@@ -63,6 +63,7 @@ class ExamGroupController extends Controller
 
     public function destroy(Request $request, Exam $exam, ExamGroup $examGroup): RedirectResponse
     {
+        $this->ensurePermission($request, 'exam.delete');
         $this->ensureOwner($request, $exam);
         $this->ensureBelongsToExam($exam, $examGroup);
 
@@ -88,6 +89,11 @@ class ExamGroupController extends Controller
         return redirect()
             ->route('teacher.exams.show', $exam)
             ->with('success', 'Đã xóa nhóm thi thành công.');
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()?->hasPermission($permission), 403);
     }
 
     private function ensureOwner(Request $request, Exam $exam): void
