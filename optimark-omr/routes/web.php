@@ -22,6 +22,7 @@ use App\Http\Controllers\Teacher\ExamGroupResultController as TeacherExamGroupRe
 use App\Http\Controllers\Teacher\ExamGroupController as TeacherExamGroupController;
 use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
+use App\Http\Controllers\Teacher\ProfileController as TeacherProfileController;
 use App\Http\Controllers\Teacher\AssistantController;
 
 use App\Http\Controllers\Student\ResultController as StudentResultController;
@@ -42,6 +43,7 @@ Route::middleware(['auth', 'force.password'])->group(function () {
         ->name('password.force-change.edit');
 
     Route::put('/password/force-change', [ForceChangePasswordController::class, 'update'])
+        ->middleware(['throttle:password-update', 'no.repeat'])
         ->name('password.force-change.update');
 });
 
@@ -62,15 +64,19 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
             ->name('users.index');
 
         Route::post('users', [AdminUserController::class, 'store'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('users.store');
 
         Route::put('users/{user}', [AdminUserController::class, 'update'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('users.update');
 
         Route::patch('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('users.toggle-status');
 
         Route::patch('users/{user}/reset-password', [AdminUserController::class, 'resetPassword'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('users.reset-password');
         Route::get('logs', [AdminSystemLogController::class, 'index'])
             ->name('logs.index');
@@ -79,45 +85,56 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
             ->name('students.index');
 
         Route::post('students', [AdminSchoolStudentController::class, 'store'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.store');
 
         Route::post('students/accounts/bulk', [AdminSchoolStudentController::class, 'bulkCreateAccounts'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.accounts.bulk');
 
         Route::delete('students/clear', [AdminSchoolStudentController::class, 'clear'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.clear');
 
         Route::post('students/{schoolStudent}/account', [AdminSchoolStudentController::class, 'createAccount'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.account');
 
         Route::delete('students/{schoolStudent}', [AdminSchoolStudentController::class, 'destroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.destroy');
 
         Route::get('subjects', [AdminSubjectController::class, 'index'])
             ->name('subjects.index');
 
         Route::post('subjects', [AdminSubjectController::class, 'store'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('subjects.store');
 
         Route::delete('subjects/clear', [AdminSubjectController::class, 'clear'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('subjects.clear');
 
         Route::delete('subjects/{subject}', [AdminSubjectController::class, 'destroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('subjects.destroy');
 
         Route::get('settings', [SystemSettingController::class, 'index'])
             ->name('settings.index');
 
         Route::put('settings', [SystemSettingController::class, 'update'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('settings.update');
 
         Route::patch('settings/reset-prompts', [SystemSettingController::class, 'resetPrompts'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('settings.reset-prompts');
 
         Route::get('permissions', [AdminPermissionController::class, 'index'])
             ->name('permissions.index');
 
         Route::put('permissions', [AdminPermissionController::class, 'update'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('permissions.update');
     });
 
@@ -134,48 +151,80 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
         Route::get('dashboard', [TeacherDashboardController::class, 'index'])
             ->name('dashboard');
 
-        Route::resource('exams', TeacherExamController::class);
+        Route::get('profile/password', [TeacherProfileController::class, 'editPassword'])
+            ->name('profile.password.edit');
+
+        Route::put('profile/password', [TeacherProfileController::class, 'updatePassword'])
+            ->middleware(['throttle:password-update', 'no.repeat'])
+            ->name('profile.password.update');
+
+        Route::resource('exams', TeacherExamController::class)
+            ->except(['store', 'update', 'destroy']);
+
+        Route::post('exams', [TeacherExamController::class, 'store'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('exams.store');
+
+        Route::match(['put', 'patch'], 'exams/{exam}', [TeacherExamController::class, 'update'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('exams.update');
+
+        Route::delete('exams/{exam}', [TeacherExamController::class, 'destroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('exams.destroy');
 
         Route::post('exams/{exam}/exam-codes', [TeacherExamCodeController::class, 'store'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.exam-codes.store');
 
         Route::delete('exams/{exam}/exam-codes/{examCode}', [TeacherExamCodeController::class, 'destroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.exam-codes.destroy');
 
         Route::post('exams/{exam}/groups', [TeacherExamGroupController::class, 'store'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.groups.store');
 
         Route::match(['put', 'patch'], 'exams/{exam}/groups/{examGroup}', [TeacherExamGroupController::class, 'update'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.groups.update');
 
         Route::delete('exams/{exam}/groups/{examGroup}', [TeacherExamGroupController::class, 'destroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.groups.destroy');
 
         Route::post('exam-groups/{examGroup}/publish-results', [TeacherExamGroupResultController::class, 'publish'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('exam-groups.publish-results');
 
         Route::post('exam-groups/{examGroup}/unpublish-results', [TeacherExamGroupResultController::class, 'unpublish'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('exam-groups.unpublish-results');
 
         Route::post('exam-groups/{examGroup}/send-result-notifications', [TeacherExamGroupResultController::class, 'sendNotifications'])
+            ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('exam-groups.send-result-notifications');
 
         Route::get('exam-codes/{examCode}/answer-keys/edit', [TeacherAnswerKeyController::class, 'edit'])
             ->name('exam-codes.answer-keys.edit');
 
         Route::put('exam-codes/{examCode}/answer-keys', [TeacherAnswerKeyController::class, 'update'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exam-codes.answer-keys.update');
 
         Route::post('exam-codes/{examCode}/answer-keys/scan-ai', [TeacherAnswerKeyController::class, 'scanAi'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exam-codes.answer-keys.scan-ai');
 
         Route::get('grading', [TeacherSubmissionController::class, 'index'])
             ->name('grading.index');
 
         Route::post('grading', [TeacherSubmissionController::class, 'store'])
+            ->middleware(['throttle:grading-upload', 'no.repeat'])
             ->name('grading.store');
 
         Route::put('grading/{submission}/review', [TeacherSubmissionController::class, 'review'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('grading.review');
 
         Route::get('grading/{submission}', [TeacherSubmissionController::class, 'show'])
@@ -193,21 +242,26 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
         Route::get('assistant/progress/{requestId}', [AssistantController::class, 'progress'])
             ->name('assistant.progress');
         Route::patch('assistant/{conversation}/rename', [AssistantController::class, 'rename'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('assistant.rename');
 
         Route::get('/assistant/{conversation}', [AssistantController::class, 'index'])
             ->name('assistant.show');
 
         Route::post('/assistant/conversations', [AssistantController::class, 'createConversation'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('assistant.conversations.create');
 
         Route::delete('/assistant/{conversation}', [AssistantController::class, 'destroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('assistant.destroy');
 
         Route::patch('/assistant/{conversation}/pin', [AssistantController::class, 'togglePin'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('assistant.pin');
 
         Route::post('/assistant/chat', [AssistantController::class, 'chat'])
+            ->middleware('throttle:ai-chat')
             ->name('assistant.chat');
     });
 
@@ -235,6 +289,7 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:student'])
             ->name('profile');
 
         Route::put('/profile/password', [StudentProfileController::class, 'updatePassword'])
+            ->middleware(['throttle:password-update', 'no.repeat'])
             ->name('profile.password');
     });
 
@@ -249,9 +304,11 @@ Route::middleware(['auth', 'force.password'])->group(function () {
         ->name('profile.edit');
 
     Route::patch('/profile', [ProfileController::class, 'update'])
+        ->middleware(['throttle:write-actions', 'no.repeat'])
         ->name('profile.update');
 
     Route::delete('/profile', [ProfileController::class, 'destroy'])
+        ->middleware(['throttle:sensitive-actions', 'no.repeat'])
         ->name('profile.destroy');
 });
 

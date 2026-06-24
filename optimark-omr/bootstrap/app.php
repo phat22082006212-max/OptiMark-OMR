@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'permission' => \App\Http\Middleware\PermissionMiddleware::class,
             'force.password' => \App\Http\Middleware\EnsurePasswordIsChanged::class,
+            'no.repeat' => \App\Http\Middleware\PreventRepeatedRequests::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

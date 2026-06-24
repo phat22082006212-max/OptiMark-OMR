@@ -93,6 +93,23 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    document.querySelectorAll('form').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const method = (form.getAttribute('method') || 'GET').toUpperCase();
+
+            if (method === 'GET' || form.dataset.disableRepeatSubmit === '0') {
+                return;
+            }
+
+            window.setTimeout(() => {
+                form.querySelectorAll('button[type="submit"]').forEach((button) => {
+                    button.disabled = true;
+                    button.classList.add('pointer-events-none', 'opacity-60');
+                    button.setAttribute('aria-disabled', 'true');
+                });
+            }, 0);
+        });
+    });
     window.addEventListener('resize', () => {
         if (window.innerWidth >= 768) {
             if (sidebar) sidebar.classList.remove('mobile-open');

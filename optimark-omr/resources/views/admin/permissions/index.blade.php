@@ -146,7 +146,8 @@
             @csrf
             @method('PUT')
 
-            <div class="permission-table-wrap overflow-x-auto overflow-y-visible">
+            {{-- Desktop: bảng ma trận --}}
+            <div class="permission-table-wrap hidden overflow-x-auto overflow-y-visible md:block">
                 <table class="permission-table w-full min-w-[920px] border-collapse text-[12px]">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
@@ -198,7 +199,7 @@
                                     );
                                 @endphp
 
-                                <tr class="permission-row border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900/80"
+                                <tr class="permission-row permission-search-item border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900/80"
                                     data-search="{{ $searchText }}">
                                     <td class="sticky left-0 z-10 bg-white px-3 py-2.5 align-middle dark:bg-slate-950">
                                         <div class="flex items-start justify-between gap-3">
@@ -237,7 +238,9 @@
 
                                         <td class="px-3 py-2.5 text-center align-middle">
                                             <label class="permission-toggle inline-flex items-center justify-center">
-                                                <input type="checkbox" name="permissions[{{ $role->id }}][]"
+                                                <input type="checkbox" class="permission-control"
+                                                    data-control-view="desktop" data-locked="{{ $disabled ? '1' : '0' }}"
+                                                    name="permissions[{{ $role->id }}][]"
                                                     value="{{ $permission->id }}" @checked($checked || $isAdminRole)
                                                     @disabled($disabled)>
                                                 <span class="track">
@@ -246,13 +249,9 @@
                                             </label>
 
                                             @if ($isAdminRole)
-                                                <div class="mt-1 text-[10px] font-semibold text-slate-400">
-                                                    Mặc định
-                                                </div>
+                                                <div class="mt-1 text-[10px] font-semibold text-slate-400">Mặc định</div>
                                             @elseif($isAdminOnly)
-                                                <div class="mt-1 text-[10px] font-semibold text-slate-400">
-                                                    Chỉ Admin
-                                                </div>
+                                                <div class="mt-1 text-[10px] font-semibold text-slate-400">Chỉ Admin</div>
                                             @endif
                                         </td>
                                     @endforeach
@@ -268,6 +267,118 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile: card quyền, không scroll ngang --}}
+            <div class="permission-mobile-wrap space-y-2 p-2 md:hidden">
+                @forelse($permissionGroups as $groupName => $permissions)
+                    <section
+                        class="permission-mobile-group overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+                        <div
+                            class="border-b border-blue-100 bg-blue-50 px-3 py-2 dark:border-blue-900/60 dark:bg-blue-950/30">
+                            <div
+                                class="flex items-center gap-2 text-[12px] font-extrabold text-blue-800 dark:text-blue-200">
+                                <span class="material-symbols-outlined text-[16px]">folder_managed</span>
+                                <span class="min-w-0 flex-1 truncate">{{ $groupName }}</span>
+                                <span
+                                    class="rounded-[2px] bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-900/50 dark:text-blue-200">
+                                    {{ $permissions->count() }} quyền
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                            @foreach ($permissions as $permission)
+                                @php
+                                    $permissionCode = $permission->name;
+                                    $permissionName = $permission->display_name ?: $permission->name;
+                                    $permissionDescription = $permission->description ?? '';
+                                    $isAdminOnly = $adminOnlyPermissionIds->contains((int) $permission->id);
+                                    $searchText = mb_strtolower(
+                                        $groupName .
+                                            ' ' .
+                                            $permissionCode .
+                                            ' ' .
+                                            $permissionName .
+                                            ' ' .
+                                            $permissionDescription,
+                                    );
+                                @endphp
+
+                                <div class="permission-mobile-card permission-search-item px-3 py-3"
+                                    data-search="{{ $searchText }}">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="text-[12px] font-extrabold text-slate-800 dark:text-slate-100">
+                                                {{ $permissionName }}
+                                            </div>
+                                            <div
+                                                class="mt-0.5 break-all font-mono text-[10px] font-semibold text-slate-400">
+                                                {{ $permissionCode }}
+                                            </div>
+                                        </div>
+
+                                        @if ($isAdminOnly)
+                                            <span
+                                                class="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                                                <span class="material-symbols-outlined text-[13px]">lock</span>
+                                                Quản trị
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    @if ($permissionDescription)
+                                        <div class="mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                                            {{ $permissionDescription }}
+                                        </div>
+                                    @endif
+
+                                    <div class="mt-3 grid grid-cols-3 gap-2">
+                                        @foreach ($roles as $role)
+                                            @php
+                                                $roleAssignedIds = collect($assignedPermissionIds[$role->id] ?? []);
+                                                $checked = $roleAssignedIds->contains((int) $permission->id);
+                                                $isAdminRole = $adminRoleIds->contains((int) $role->id);
+                                                $disabled = $isAdminRole || (!$isAdminRole && $isAdminOnly);
+                                            @endphp
+
+                                            <div
+                                                class="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-1.5 py-2 dark:border-slate-800 dark:bg-slate-900">
+                                                <div
+                                                    class="max-w-full truncate text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                                    {{ $role->display_name ?: $role->name }}
+                                                </div>
+
+                                                <label class="permission-toggle inline-flex items-center justify-center">
+                                                    <input type="checkbox" class="permission-control"
+                                                        data-control-view="mobile"
+                                                        data-locked="{{ $disabled ? '1' : '0' }}"
+                                                        name="permissions[{{ $role->id }}][]"
+                                                        value="{{ $permission->id }}" @checked($checked || $isAdminRole)
+                                                        @disabled($disabled)>
+                                                    <span class="track">
+                                                        <span class="dot"></span>
+                                                    </span>
+                                                </label>
+
+                                                @if ($isAdminRole)
+                                                    <div class="text-[9px] font-semibold text-slate-400">Mặc định</div>
+                                                @elseif($isAdminOnly)
+                                                    <div class="text-[9px] font-semibold text-slate-400">Chỉ Admin</div>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
+                @empty
+                    <div
+                        class="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                        Chưa có quyền nào trong hệ thống.
+                    </div>
+                @endforelse
             </div>
 
             <div
@@ -349,29 +460,70 @@
             background: #f8fafc;
         }
 
-        .permission-row.is-hidden,
-        .permission-group-row.is-empty {
+        .permission-search-item.is-hidden,
+        .permission-group-row.is-empty,
+        .permission-mobile-group.is-empty {
             display: none;
+        }
+
+        @media (max-width: 767px) {
+            .admin-permissions-page {
+                padding-left: 0.5rem;
+                padding-right: 0.5rem;
+                overflow-x: hidden;
+            }
+
+            .permission-toggle .track {
+                width: 34px;
+                height: 20px;
+            }
+
+            .permission-toggle .dot {
+                width: 16px;
+                height: 16px;
+            }
+
+            .permission-toggle input:checked+.track .dot {
+                transform: translateX(14px);
+            }
         }
     </style>
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const input = document.getElementById('permissionSearch');
-            const rows = Array.from(document.querySelectorAll('.permission-row'));
-            const groupRows = Array.from(document.querySelectorAll('.permission-group-row'));
+            const searchItems = Array.from(document.querySelectorAll('.permission-search-item'));
+            const desktopGroups = Array.from(document.querySelectorAll('.permission-group-row'));
+            const mobileGroups = Array.from(document.querySelectorAll('.permission-mobile-group'));
+            const controls = Array.from(document.querySelectorAll('.permission-control'));
 
-            if (!input) {
-                return;
+            function isMobileView() {
+                return window.matchMedia('(max-width: 767px)').matches;
+            }
+
+            function syncControlState() {
+                const currentView = isMobileView() ? 'mobile' : 'desktop';
+
+                controls.forEach(function(control) {
+                    const locked = control.dataset.locked === '1';
+                    const view = control.dataset.controlView;
+
+                    if (locked) {
+                        control.disabled = true;
+                        return;
+                    }
+
+                    control.disabled = view !== currentView;
+                });
             }
 
             function updateGroupVisibility() {
-                groupRows.forEach(function(groupRow) {
+                desktopGroups.forEach(function(groupRow) {
                     let hasVisiblePermission = false;
                     let next = groupRow.nextElementSibling;
 
                     while (next && !next.classList.contains('permission-group-row')) {
-                        if (next.classList.contains('permission-row') && !next.classList.contains(
+                        if (next.classList.contains('permission-search-item') && !next.classList.contains(
                                 'is-hidden')) {
                             hasVisiblePermission = true;
                             break;
@@ -382,18 +534,32 @@
 
                     groupRow.classList.toggle('is-empty', !hasVisiblePermission);
                 });
+
+                mobileGroups.forEach(function(group) {
+                    const visibleCards = group.querySelectorAll('.permission-search-item:not(.is-hidden)');
+                    group.classList.toggle('is-empty', visibleCards.length === 0);
+                });
             }
 
-            input.addEventListener('input', function() {
-                const keyword = input.value.trim().toLowerCase();
+            function applySearch() {
+                const keyword = input ? input.value.trim().toLowerCase() : '';
 
-                rows.forEach(function(row) {
-                    const content = row.dataset.search || '';
-                    row.classList.toggle('is-hidden', keyword !== '' && !content.includes(keyword));
+                searchItems.forEach(function(item) {
+                    const content = item.dataset.search || '';
+                    item.classList.toggle('is-hidden', keyword !== '' && !content.includes(keyword));
                 });
 
                 updateGroupVisibility();
-            });
+            }
+
+            syncControlState();
+            applySearch();
+
+            if (input) {
+                input.addEventListener('input', applySearch);
+            }
+
+            window.addEventListener('resize', syncControlState);
         });
     </script>
 @endsection

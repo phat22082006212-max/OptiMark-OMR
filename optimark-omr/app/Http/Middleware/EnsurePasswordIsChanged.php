@@ -23,19 +23,28 @@ class EnsurePasswordIsChanged
             return $next($request);
         }
 
-        if ($request->routeIs('password.force-change.*', 'password.update', 'logout')) {
+        if ($request->routeIs('password.force-change.*', 'password.update', 'teacher.profile.password.*', 'logout')) {
             return $next($request);
         }
 
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => 'Bạn cần đổi mật khẩu tạm thời trước khi tiếp tục.',
-                'redirect' => route('password.force-change.edit'),
+                'redirect' => route($this->passwordChangeRouteFor($user)),
             ], 423);
         }
 
-        return redirect()->route('password.force-change.edit')
+        return redirect()->route($this->passwordChangeRouteFor($user))
             ->with('warning', 'Vui lòng đổi mật khẩu tạm thời trước khi tiếp tục.');
+    }
+
+    private function passwordChangeRouteFor($user): string
+    {
+        if ($user?->isTeacher()) {
+            return 'teacher.profile.password.edit';
+        }
+
+        return 'password.force-change.edit';
     }
 
     private function forcePasswordChangeEnabled(): bool
@@ -45,7 +54,6 @@ class EnsurePasswordIsChanged
                 return SystemSetting::boolValue('security_force_change_password', true);
             }
         } catch (Throwable) {
-            // Default to the existing strict behavior if settings are unavailable.
         }
 
         return true;
