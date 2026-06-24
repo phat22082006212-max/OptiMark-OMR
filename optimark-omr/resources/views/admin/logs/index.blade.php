@@ -13,6 +13,10 @@
             'grading' => 'Chấm bài',
             'result' => 'Kết quả',
             'system' => 'Hệ thống',
+            'setting' => 'Cấu hình',
+            'permission' => 'Phân quyền',
+            'answer_key' => 'Đáp án',
+            'submission' => 'Bài chấm',
         ];
 
         $groupClasses = [
@@ -32,6 +36,14 @@
                 'border-cyan-200 bg-cyan-50 text-cyan-700 dark:border-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-300',
             'system' =>
                 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
+            'setting' =>
+                'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
+            'permission' =>
+                'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700 dark:border-fuchsia-900 dark:bg-fuchsia-950/40 dark:text-fuchsia-300',
+            'answer_key' =>
+                'border-lime-200 bg-lime-50 text-lime-700 dark:border-lime-900 dark:bg-lime-950/40 dark:text-lime-300',
+            'submission' =>
+                'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300',
         ];
 
         $hasFilter =
@@ -193,14 +205,15 @@
             <div class="app-card-body overflow-hidden">
                 @if ($logs->count() > 0)
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-[980px] table-fixed text-left text-[10px]">
+                        <table class="w-full min-w-[960px] table-fixed text-left text-[10px]">
                             <colgroup>
-                                <col class="w-[13%]">
-                                <col class="w-[16%]">
-                                <col class="w-[14%]">
+                                <col class="w-[12%]">
                                 <col class="w-[15%]">
-                                <col class="w-[28%]">
-                                <col class="w-[14%]">
+                                <col class="w-[12%]">
+                                <col class="w-[15%]">
+                                <col class="w-[27%]">
+                                <col class="w-[10%]">
+                                <col class="w-[9%]">
                             </colgroup>
 
                             <thead
@@ -212,6 +225,7 @@
                                     <th class="px-2 py-2">Hành động</th>
                                     <th class="px-2 py-2">Mô tả</th>
                                     <th class="px-2 py-2">IP</th>
+                                    <th class="px-2 py-2 text-right">Chi tiết</th>
                                 </tr>
                             </thead>
 
@@ -219,6 +233,7 @@
                                 @foreach ($logs as $log)
                                     @php
                                         $groupClass = $groupClasses[$log->action_group] ?? $groupClasses['system'];
+                                        $detailId = 'log-detail-' . $log->id;
                                     @endphp
 
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-950">
@@ -276,6 +291,87 @@
                                                 {{ $log->method ?: '--' }}
                                             </div>
                                         </td>
+
+                                        <td class="px-2 py-2 text-right align-top">
+                                            <button type="button" data-log-toggle="{{ $detailId }}"
+                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[9px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                                <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                                Xem
+                                            </button>
+                                        </td>
+                                    </tr>
+
+                                    <tr id="{{ $detailId }}" class="hidden bg-slate-50/80 dark:bg-slate-950/80">
+                                        <td colspan="7" class="px-3 py-3">
+                                            <div class="grid gap-3 lg:grid-cols-2">
+                                                <div
+                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    <div class="mb-2 flex items-center justify-between">
+                                                        <div
+                                                            class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                                            Dữ liệu cũ
+                                                        </div>
+                                                        <span
+                                                            class="rounded-[2px] bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                                            old_values
+                                                        </span>
+                                                    </div>
+
+                                                    <pre class="max-h-[260px] overflow-auto rounded-[2px] bg-slate-950 p-3 text-[10px] leading-5 text-slate-100">{{ $log->oldValuesForDisplay() }}</pre>
+                                                </div>
+
+                                                <div
+                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    <div class="mb-2 flex items-center justify-between">
+                                                        <div
+                                                            class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                                            Dữ liệu mới
+                                                        </div>
+                                                        <span
+                                                            class="rounded-[2px] bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                                            new_values
+                                                        </span>
+                                                    </div>
+
+                                                    <pre class="max-h-[260px] overflow-auto rounded-[2px] bg-slate-950 p-3 text-[10px] leading-5 text-slate-100">{{ $log->newValuesForDisplay() }}</pre>
+                                                </div>
+                                            </div>
+
+                                            <div class="mt-3 grid gap-3 lg:grid-cols-3">
+                                                <div
+                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    <div
+                                                        class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
+                                                        URL</div>
+                                                    <div
+                                                        class="mt-1 break-all font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                                                        {{ $log->urlForDisplay() }}
+                                                    </div>
+                                                </div>
+
+                                                <div
+                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    <div
+                                                        class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
+                                                        User Agent</div>
+                                                    <div class="mt-1 line-clamp-3 text-[10px] text-slate-600 dark:text-slate-300"
+                                                        title="{{ $log->userAgentForDisplay() }}">
+                                                        {{ $log->userAgentForDisplay() }}
+                                                    </div>
+                                                </div>
+
+                                                <div
+                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    <div
+                                                        class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
+                                                        Đối tượng</div>
+                                                    <div
+                                                        class="mt-1 font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                                                        {{ $log->entity_type ?: '--' }} #{{ $log->entity_id ?: '--' }}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -305,4 +401,25 @@
             </div>
         </section>
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('[data-log-toggle]').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    const targetId = button.getAttribute('data-log-toggle');
+                    const row = document.getElementById(targetId);
+
+                    if (!row) {
+                        return;
+                    }
+
+                    row.classList.toggle('hidden');
+
+                    const isOpen = !row.classList.contains('hidden');
+                    button.classList.toggle('bg-blue-50', isOpen);
+                    button.classList.toggle('text-blue-700', isOpen);
+                    button.classList.toggle('border-blue-300', isOpen);
+                });
+            });
+        });
+    </script>
 @endsection
