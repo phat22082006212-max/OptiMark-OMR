@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SystemSetting;
+use App\Support\SystemLogWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -60,12 +61,29 @@ class SystemSettingController extends Controller
             ->filter(fn(array $definition) => ($definition['group'] ?? 'general') === $activeTab);
 
         $tabKeys = $tabDefinitions->keys()->values();
+        $storedSettings = DB::table('system_settings')
+            ->whereIn('key', $tabKeys)
+            ->pluck('value', 'key')
+            ->map(fn($value) => (string) ($value ?? ''))
+            ->toArray();
+        $changedKeys = [];
 
         foreach ($tabDefinitions as $key => $definition) {
             $type = $definition['type'] ?? 'string';
 
             if ($type === 'boolean') {
                 $value = array_key_exists($key, $inputSettings) ? '1' : '0';
+            } elseif ($type === 'secret') {
+                $submittedValue = array_key_exists($key, $inputSettings)
+                    ? trim((string) ($inputSettings[$key] ?? ''))
+                    : '';
+
+                $oldValueForSecret = array_key_exists($key, $storedSettings)
+                    ? $storedSettings[$key]
+                    : (string) ($definition['default'] ?? '');
+
+                // Secret để trống thì giữ giá trị cũ, không ghi đè mất key.
+                $value = $submittedValue !== '' ? $submittedValue : $oldValueForSecret;
             } else {
                 $value = array_key_exists($key, $inputSettings)
                     ? (string) ($inputSettings[$key] ?? '')
@@ -74,6 +92,14 @@ class SystemSettingController extends Controller
 
             if ($type === 'number') {
                 $value = is_numeric($value) ? (string) $value : (string) ($definition['default'] ?? 0);
+            }
+
+            $oldValue = array_key_exists($key, $storedSettings)
+                ? $storedSettings[$key]
+                : (string) ($definition['default'] ?? '');
+
+            if ($oldValue !== $value) {
+                $changedKeys[] = $key;
             }
 
             $exists = DB::table('system_settings')
@@ -107,6 +133,26 @@ class SystemSettingController extends Controller
 
         SystemSetting::clearSettingCache();
 
+        if ($changedKeys !== []) {
+            SystemLogWriter::write(
+                'setting',
+                'system_setting_update',
+                'Cap nhat cau hinh he thong.',
+                null,
+                [
+                    'tab' => $activeTab,
+                    'changed_keys' => $changedKeys,
+                    'changed_count' => count($changedKeys),
+                ],
+                [
+                    'tab' => $activeTab,
+                    'changed_keys' => $changedKeys,
+                    'changed_count' => count($changedKeys),
+                    'saved_at' => now()->format('Y-m-d H:i:s'),
+                ]
+            );
+        }
+
         return redirect()
             ->route('admin.settings.index', ['tab' => $activeTab, 'saved' => now()->timestamp])
             ->with('success', 'Đã lưu cấu hình hệ thống.');
@@ -120,8 +166,20 @@ class SystemSettingController extends Controller
             'assistant_final_rules_prompt' => $this->defaultFinalRulesPrompt(),
         ];
 
+        $oldPromptMeta = [];
+        $newPromptMeta = [];
+
         foreach ($defaults as $key => $value) {
             $definition = $this->settingDefinitions()[$key];
+            $oldValue = (string) SystemSetting::getValue($key, '');
+
+            $oldPromptMeta[$key] = [
+                'length' => mb_strlen($oldValue),
+            ];
+            $newPromptMeta[$key] = [
+                'length' => mb_strlen($value),
+                'reset_to_default' => true,
+            ];
 
             SystemSetting::setValue(
                 key: $key,
@@ -134,6 +192,20 @@ class SystemSettingController extends Controller
         }
 
         SystemSetting::clearSettingCache();
+
+        SystemLogWriter::write(
+            'setting',
+            'assistant_prompt_reset',
+            'Khoi phuc prompt tro ly AI ve mac dinh.',
+            null,
+            [
+                'prompts' => $oldPromptMeta,
+            ],
+            [
+                'prompts' => $newPromptMeta,
+                'reset_to_default' => true,
+            ]
+        );
 
         return back()->with('success', 'Đã khôi phục prompt mặc định.');
     }
@@ -233,6 +305,13 @@ class SystemSettingController extends Controller
                 'type' => 'string',
                 'default' => 'https://1gw.gwai.cloud',
                 'description' => 'Base URL/proxy dùng để gọi Claude.',
+            ],
+            'assistant_api_key' => [
+                'group' => 'ai',
+                'label' => 'Claude API key',
+                'type' => 'secret',
+                'default' => '',
+                'description' => 'Khóa API dùng để gọi Claude. Để trống nếu không muốn thay đổi key hiện tại.',
             ],
             'assistant_model' => [
                 'group' => 'ai',

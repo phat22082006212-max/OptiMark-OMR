@@ -122,6 +122,10 @@
                         <div class="mt-1 truncate text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
                             {{ $settings['assistant_model'] ?? '--' }}
                         </div>
+                        <div
+                            class="mt-1 text-[10px] font-semibold {{ !empty($settings['assistant_api_key'] ?? '') ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
+                            {{ !empty($settings['assistant_api_key'] ?? '') ? 'API key đã cấu hình' : 'Chưa có API key' }}
+                        </div>
                     </div>
 
                     <div class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
@@ -255,7 +259,7 @@
                                             @if ($type === 'boolean')
                                                 <label
                                                     class="inline-flex cursor-pointer items-center gap-2 rounded-[2px] border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-                                                    <input type="checkbox" name="settings[{{ $key }}]"
+                                                    <input type="checkbox" name="settings[{{ $key }}"
                                                         value="1"
                                                         class="h-4 w-4 rounded-[2px] border-slate-300 text-blue-700 focus:ring-blue-500"
                                                         @checked((string) $value === '1')>
@@ -268,6 +272,20 @@
                                                     rows="{{ $activeTab === 'prompt' ? 24 : 4 }}"
                                                     class="w-full rounded-[2px] border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] leading-5 text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-950"
                                                     style="{{ $activeTab === 'prompt' ? 'min-height:350px;' : '' }}">{{ $value }}</textarea>
+                                            @elseif ($type === 'secret')
+                                                <input id="setting-{{ $key }}"
+                                                    name="settings[{{ $key }}]" type="password" value=""
+                                                    autocomplete="new-password"
+                                                    placeholder="{{ $value !== '' ? 'Để trống nếu không đổi API key' : 'Nhập API key' }}"
+                                                    class="h-9 w-full rounded-[2px] border border-slate-200 bg-slate-50 px-3 text-[12px] font-semibold text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-950">
+
+                                                <div
+                                                    class="mt-1 flex items-center gap-1 text-[10px] font-semibold {{ $value !== '' ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
+                                                    <span class="material-symbols-outlined text-[13px]">
+                                                        {{ $value !== '' ? 'verified_user' : 'key_off' }}
+                                                    </span>
+                                                    {{ $value !== '' ? 'Đã cấu hình. Để trống nếu không muốn đổi key.' : 'Chưa cấu hình API key.' }}
+                                                </div>
                                             @else
                                                 <input id="setting-{{ $key }}"
                                                     name="settings[{{ $key }}]"

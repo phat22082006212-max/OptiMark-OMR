@@ -210,12 +210,12 @@ class AssistantController extends Controller
             );
         }
 
-        $apiKey = (string) config('services.anthropic.key');
+        $apiKey = $this->assistantApiKey();
 
         if ($apiKey === '') {
             return $this->storeAssistantReplyAndRespond(
                 conversation: $conversation,
-                reply: 'Chưa cấu hình ANTHROPIC_API_KEY trong file .env.',
+                reply: 'Chưa cấu hình Claude API key trong Cấu hình hệ thống hoặc file .env.',
                 model: 'local-error',
                 inputTokens: 0,
                 outputTokens: 0,
@@ -589,6 +589,20 @@ BẮT BUỘC:
             'assistant_base_url',
             config('services.anthropic.base_url', 'https://1gw.gwai.cloud')
         ), '/');
+    }
+    private function assistantApiKey(): string
+    {
+        $dbKey = trim((string) $this->settingValue('assistant_api_key', ''));
+
+        if ($dbKey !== '') {
+            return $dbKey;
+        }
+
+        return trim((string) (
+            config('services.anthropic.key')
+            ?: env('ANTHROPIC_API_KEY')
+            ?: env('CLAUDE_API_KEY')
+        ));
     }
 
     private function assistantMaxTokens(): int
@@ -1500,7 +1514,8 @@ PROMPT;
             }
         }
 
-        if (!in_array('submissions', $used, true)
+        if (
+            !in_array('submissions', $used, true)
             && !in_array('exams', $used, true)
             && !in_array('submission_batches', $used, true)
         ) {
