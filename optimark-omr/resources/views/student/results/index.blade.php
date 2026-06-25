@@ -224,10 +224,11 @@
                         @if ($hasActiveFilters)
                             @if ($canViewStudentScore)
                                 <a href="{{ route('student.results.index') }}"
-                                class="inline-flex h-8 w-fit items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                <span class="material-symbols-outlined text-[15px]">close</span>
-                                Xóa lọc
-                            </a>
+                                    class="inline-flex h-8 w-fit items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                    <span class="material-symbols-outlined text-[15px]">close</span>
+                                    Xóa lọc
+                                </a>
+                            @endif
                         @endif
                     </div>
                 </div>
@@ -422,11 +423,13 @@
 
                                             <td class="px-2 py-2 text-right align-top">
                                                 @if ($canViewStudentScore)
-                                                        <a href="{{ route('student.results.show', $submission) }}"
-                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
-                                                    title="Xem chi tiết">
-                                                    <span class="material-symbols-outlined text-[14px]">visibility</span>
-                                                </a>
+                                                    <a href="{{ route('student.results.show', $submission) }}"
+                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+                                                        title="Xem chi tiết">
+                                                        <span
+                                                            class="material-symbols-outlined text-[14px]">visibility</span>
+                                                    </a>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -457,11 +460,12 @@
 
                             @if ($hasActiveFilters)
                                 @if ($canViewStudentScore)
-                                <a href="{{ route('student.results.index') }}"
-                                    class="mt-3 inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                    <span class="material-symbols-outlined text-[15px]">close</span>
-                                    Xóa bộ lọc
-                                </a>
+                                    <a href="{{ route('student.results.index') }}"
+                                        class="mt-3 inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                        <span class="material-symbols-outlined text-[15px]">close</span>
+                                        Xóa bộ lọc
+                                    </a>
+                                @endif
                             @endif
                         </div>
                     @endif

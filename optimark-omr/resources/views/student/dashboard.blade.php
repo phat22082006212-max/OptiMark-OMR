@@ -101,10 +101,10 @@
 
                     <div class="flex shrink-0 flex-wrap gap-2">
                         @if ($canViewStudentScore)
-                                <a href="{{ route('student.results.index') }}" class="app-btn-primary">
-                            <span class="material-symbols-outlined text-[15px]">analytics</span>
-                            Xem kết quả
-                        </a>
+                            <a href="{{ route('student.results.index') }}" class="app-btn-primary">
+                                <span class="material-symbols-outlined text-[15px]">analytics</span>
+                                Xem kết quả
+                            </a>
                         @endif
                     </div>
                 </div>
@@ -288,11 +288,12 @@
                                 </div>
 
                                 @if ($canViewStudentScore)
-                                <a href="{{ route('student.results.index') }}"
-                                    class="inline-flex h-8 w-fit items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                                    Xem tất cả
-                                    <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
-                                </a>
+                                    <a href="{{ route('student.results.index') }}"
+                                        class="inline-flex h-8 w-fit items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                        Xem tất cả
+                                        <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+                                    </a>
+                                @endif
                             </div>
                         </div>
 
@@ -392,12 +393,13 @@
 
                                                     <td class="px-2 py-2 text-right align-top">
                                                         @if ($canViewStudentScore)
-                                                        <a href="{{ route('student.results.show', $submission) }}"
-                                                            class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
-                                                            title="Xem chi tiết">
-                                                            <span
-                                                                class="material-symbols-outlined text-[14px]">visibility</span>
-                                                        </a>
+                                                            <a href="{{ route('student.results.show', $submission) }}"
+                                                                class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+                                                                title="Xem chi tiết">
+                                                                <span
+                                                                    class="material-symbols-outlined text-[14px]">visibility</span>
+                                                            </a>
+                                                        @endif
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -506,11 +508,12 @@
                                 </div>
 
                                 @if ($canViewStudentScore)
-                                <a href="{{ route('student.results.show', $latestSubmission) }}"
-                                    class="mt-3 inline-flex h-8 w-full items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white hover:bg-blue-800">
-                                    <span class="material-symbols-outlined text-[15px]">visibility</span>
-                                    Xem chi tiết
-                                </a>
+                                    <a href="{{ route('student.results.show', $latestSubmission) }}"
+                                        class="mt-3 inline-flex h-8 w-full items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white hover:bg-blue-800">
+                                        <span class="material-symbols-outlined text-[15px]">visibility</span>
+                                        Xem chi tiết
+                                    </a>
+                                @endif
                             </div>
                         @else
                             <div

@@ -29,9 +29,14 @@ use App\Http\Controllers\Student\ResultController as StudentResultController;
 use App\Http\Controllers\Student\ProfileController as StudentProfileController;
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 
 Route::get('/', function () {
-    return view('welcome');
+    if (Auth::check()) {
+        return redirect()->route('dashboard');
+    }
+
+    return redirect()->route('login');
 });
 
 Route::get('/dashboard', [MainDashboardController::class, 'redirectByRole'])
