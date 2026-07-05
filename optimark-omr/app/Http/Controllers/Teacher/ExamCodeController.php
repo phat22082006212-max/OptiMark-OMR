@@ -125,7 +125,7 @@ class ExamCodeController extends Controller
             []
         );
 
-        $examCode->delete();
+        $examCode->forceDelete();
 
         ExamStatusUpdater::update($exam);
 

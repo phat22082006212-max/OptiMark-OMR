@@ -49,17 +49,17 @@
                     <div class="min-w-0">
                         <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span
-                                class="inline-flex items-center rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                 {{ $exam->subject_code }}
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                 Mã đề {{ $examCode->code }}
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                                class="inline-flex items-center rounded-lg bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
                                 {{ $questionCount }} câu
                             </span>
                         </div>
@@ -75,14 +75,20 @@
 
                     <div class="flex shrink-0 flex-wrap items-center gap-2">
                         <a href="{{ route('teacher.exams.show', $exam) }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                            <span class="material-symbols-outlined text-[15px]">arrow_back</span>
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <x-icon name="arrow_back" class="text-[15px]" />
                             Quay lại
                         </a>
 
+                        <button type="button" id="btn-open-excel-import"
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900">
+                            <x-icon name="table" class="text-[15px]" />
+                            Nhập Excel
+                        </button>
+
                         <button type="button" id="btn-open-ai-scan"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-blue-50 px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300 dark:hover:bg-blue-900">
-                            <span class="material-symbols-outlined text-[15px]">document_scanner</span>
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-3 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300 dark:hover:bg-sky-900">
+                            <x-icon name="document_scanner" class="text-[15px]" />
                             Quét AI
                         </button>
                     </div>
@@ -100,9 +106,7 @@
                     <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div>
                             <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                                <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                    fact_check
-                                </span>
+                                <x-icon name="fact_check" class="text-[17px] text-sky-700 dark:text-sky-300" />
                                 Bảng đáp án mã đề {{ $examCode->code }}
                             </h2>
                             <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -112,13 +116,13 @@
 
                         <div class="flex flex-wrap gap-2">
                             <button type="button" id="btn-clear-answers"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                                <span class="material-symbols-outlined text-[15px]">backspace</span>
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                <x-icon name="backspace" class="text-[15px]" />
                                 Xóa chọn
                             </button>
 
                             <button type="submit" class="app-btn-primary ui-hover-lift">
-                                <span class="material-symbols-outlined text-[15px]">save</span>
+                                <x-icon name="save" class="text-[15px]" />
                                 Lưu đáp án
                             </button>
                         </div>
@@ -128,9 +132,9 @@
                 <div class="app-card-body space-y-4 ui-reveal">
                     @if ($errors->any())
                         <div
-                            class="rounded-[2px] border border-red-200 bg-red-50 p-3 text-[11px] text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                            class="rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
                             <div class="mb-1 flex items-center gap-2 font-bold">
-                                <span class="material-symbols-outlined text-[15px]">error</span>
+                                <x-icon name="error" class="text-[15px]" />
                                 Dữ liệu chưa hợp lệ
                             </div>
                             <p>Vui lòng kiểm tra lại các câu chưa chọn hoặc đáp án không hợp lệ.</p>
@@ -140,20 +144,20 @@
                     <div>
                         <div class="mb-1 flex items-center justify-between text-[11px] font-semibold">
                             <span class="text-slate-500 dark:text-slate-400">Tiến độ nhập đáp án</span>
-                            <span id="answer-progress-text" class="text-blue-700 dark:text-blue-300">
+                            <span id="answer-progress-text" class="text-sky-700 dark:text-sky-300">
                                 {{ $answeredCount }}/{{ $questionCount }}
                             </span>
                         </div>
 
                         <div class="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                            <div id="answer-progress-bar" class="h-full rounded-full bg-blue-700 dark:bg-blue-400"
+                            <div id="answer-progress-bar" class="h-full rounded-full bg-sky-600 dark:bg-sky-400"
                                 style="width: {{ $percent }}%">
                             </div>
                         </div>
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-950">
                         <div class="answer-sheet-grid grid gap-2"
                             style="grid-template-columns: repeat({{ $answerColumnCount }}, minmax(0, 1fr));">
 
@@ -163,7 +167,7 @@
                                     $endQuestion = min(($column + 1) * $questionsPerColumn, $questionCount);
                                 @endphp
 
-                                <div class="ui-reveal-up min-w-0 overflow-hidden rounded-[2px] border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900"
+                                <div class="ui-reveal-up min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900"
                                     style="transition-delay: {{ min($column * 70, 350) }}ms;">
                                     <div
                                         class="grid grid-cols-[26px_repeat(4,minmax(22px,1fr))] items-center border-b border-slate-300 bg-slate-100 px-1.5 py-1.5 text-center text-[10px] font-extrabold uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
@@ -180,7 +184,7 @@
                                                 $oldValue = old("answers.$i", $existingAnswers[$i] ?? '');
                                             @endphp
 
-                                            <div class="answer-row ui-row-reveal grid grid-cols-[26px_repeat(4,minmax(22px,1fr))] items-center px-1.5 py-[5px] hover:bg-blue-50/60 dark:hover:bg-blue-950/30"
+                                            <div class="answer-row ui-row-reveal grid grid-cols-[26px_repeat(4,minmax(22px,1fr))] items-center px-1.5 py-[5px] hover:bg-sky-50/60 dark:hover:bg-sky-950/30"
                                                 data-question="{{ $i }}"
                                                 style="transition-delay: {{ min(($i - $startQuestion) * 18, 300) }}ms;">
                                                 <div
@@ -225,7 +229,7 @@
                         </a>
 
                         <button type="submit" class="app-btn-primary ui-hover-lift">
-                            <span class="material-symbols-outlined text-[15px]">save</span>
+                            <x-icon name="save" class="text-[15px]" />
                             Lưu đáp án
                         </button>
                     </div>
@@ -236,15 +240,16 @@
                 <div id="ai-warning-card"
                     class="app-card hidden border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40 ui-reveal">
                     <div class="app-card-header ui-reveal">
-                        <h2 class="flex items-center gap-2 text-[14px] font-bold text-amber-800 dark:text-amber-200">
-                            <span class="material-symbols-outlined text-[17px]">report</span>
+                        <h2 id="ai-warning-title"
+                            class="flex items-center gap-2 text-[14px] font-bold text-amber-800 dark:text-amber-200">
+                            <x-icon name="report" class="text-[17px]" />
                             Cảnh báo sau khi quét AI
                         </h2>
                     </div>
 
                     <div class="app-card-body ui-reveal">
                         <div id="ai-warning-summary"
-                            class="mb-2 rounded-[2px] border border-amber-300 bg-white/80 p-2 text-[11px] font-bold text-amber-800 dark:border-amber-800 dark:bg-slate-950/30 dark:text-amber-200">
+                            class="mb-2 rounded-lg border border-amber-300 bg-white/80 p-2 text-[11px] font-bold text-amber-800 dark:border-amber-800 dark:bg-slate-950/30 dark:text-amber-200">
                         </div>
 
                         <div id="ai-warning-list"
@@ -256,9 +261,7 @@
                 <div class="app-card ui-reveal">
                     <div class="app-card-header ui-reveal">
                         <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-amber-600 dark:text-amber-300">
-                                lightbulb
-                            </span>
+                            <x-icon name="lightbulb" class="text-[17px] text-amber-600 dark:text-amber-300" />
                             Hướng dẫn
                         </h2>
                     </div>
@@ -274,10 +277,16 @@
                             Giảng viên vẫn cần kiểm tra lại trước khi lưu.
                         </p>
 
+                        <p>
+                            Nút <strong>Nhập Excel</strong> nhận 2 kiểu file (tự nhận diện): kiểu 2 cột
+                            (số câu | đáp án) hoặc kiểu tự do chỉ 1 cột đáp án theo thứ tự hàng (hàng 1 là câu 1).
+                            Bấm <strong>Tải file mẫu</strong> trong hộp thoại để có sẵn đúng định dạng.
+                        </p>
+
                         <div
-                            class="rounded-[2px] border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                            class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                             <div class="mb-1 flex items-center gap-2 font-bold">
-                                <span class="material-symbols-outlined text-[15px]">warning</span>
+                                <x-icon name="warning" class="text-[15px]" />
                                 Lưu ý
                             </div>
                             <p>
@@ -293,7 +302,7 @@
 
     <div id="ai-scan-modal" class="fixed inset-0 z-[9997] hidden items-center justify-center bg-slate-900/50 px-4">
         <div
-            class="w-full max-w-[460px] rounded-[2px] border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            class="w-full max-w-[460px] rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div class="flex items-start justify-between border-b border-slate-200 p-4 dark:border-slate-800">
                 <div>
                     <h3 class="text-[14px] font-bold text-slate-900 dark:text-slate-100">
@@ -305,8 +314,8 @@
                 </div>
 
                 <button type="button" id="btn-close-ai-scan"
-                    class="flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
-                    <span class="material-symbols-outlined text-[17px]">close</span>
+                    class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                    <x-icon name="close" class="text-[17px]" />
                 </button>
             </div>
 
@@ -322,7 +331,7 @@
                 </div>
 
                 <div
-                    class="mt-3 rounded-[2px] border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                     AI chỉ hỗ trợ tự fill các câu hợp lệ lên form. Các câu tô đôi hoặc bỏ trống sẽ được cảnh báo để kiểm
                     tra thủ công.
                 </div>
@@ -333,8 +342,65 @@
                     </button>
 
                     <button type="submit" id="btn-submit-ai-scan" class="app-btn-primary ui-hover-lift">
-                        <span class="material-symbols-outlined text-[15px]">auto_awesome</span>
+                        <x-icon name="auto_awesome" class="text-[15px]" />
                         Quét và điền
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="excel-import-modal" class="fixed inset-0 z-[9997] hidden items-center justify-center bg-slate-900/50 px-4">
+        <div
+            class="w-full max-w-[460px] rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex items-start justify-between border-b border-slate-200 p-4 dark:border-slate-800">
+                <div>
+                    <h3 class="text-[14px] font-bold text-slate-900 dark:text-slate-100">
+                        Nhập đáp án từ Excel
+                    </h3>
+                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        Upload file Excel/CSV đáp án cho mã đề {{ $examCode->code }} để tự điền lên form.
+                    </p>
+                </div>
+
+                <button type="button" id="btn-close-excel-import"
+                    class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                    <x-icon name="close" class="text-[17px]" />
+                </button>
+            </div>
+
+            <form id="excel-import-form" class="p-4">
+                <div>
+                    <label
+                        class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        Tệp Excel / CSV
+                    </label>
+
+                    <input id="excel-import-file" name="file" type="file"
+                        accept=".xlsx,.xls,.csv" class="app-input">
+                </div>
+
+                <div
+                    class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[11px] leading-5 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                    Hỗ trợ 2 kiểu, hệ thống tự nhận diện:
+                    <div class="mt-1">• Kiểu 2 cột: cột 1 là số câu, cột 2 là đáp án (A/B/C/D).</div>
+                    <div>• Kiểu tự do: chỉ 1 cột đáp án, thứ tự hàng = số câu (hàng 1 là câu 1).</div>
+                    <div class="mt-1">Dòng tiêu đề và câu bỏ trống sẽ tự bỏ qua.</div>
+                    <a href="{{ route('teacher.exam-codes.answer-keys.excel-template', $examCode) }}"
+                        class="mt-2 inline-flex items-center gap-1 font-bold text-emerald-700 underline underline-offset-2 dark:text-emerald-300">
+                        <x-icon name="download" class="text-[14px]" />
+                        Tải file mẫu
+                    </a>
+                </div>
+
+                <div class="mt-4 flex justify-end gap-2">
+                    <button type="button" id="btn-cancel-excel-import" class="app-btn-secondary ui-hover-lift">
+                        Hủy
+                    </button>
+
+                    <button type="submit" id="btn-submit-excel-import" class="app-btn-primary ui-hover-lift">
+                        <x-icon name="upload_file" class="text-[15px]" />
+                        Nhập và điền
                     </button>
                 </div>
             </form>
@@ -443,7 +509,17 @@
                 });
             }
 
-            function renderAiWarnings(warnings) {
+            const warningLabelMap = {
+                multiple: 'Tô đôi',
+                blank: 'Bỏ trống',
+                invalid: 'Sai định dạng',
+                duplicate: 'Trùng câu',
+                range: 'Ngoài phạm vi',
+            };
+
+            const warningTitleEl = document.getElementById('ai-warning-title');
+
+            function renderAiWarnings(warnings, title = 'Cảnh báo sau khi quét AI') {
                 if (!aiWarningCard || !aiWarningSummary || !aiWarningList) return;
 
                 clearAiWarnings();
@@ -452,8 +528,9 @@
                     return;
                 }
 
-                const multipleItems = warnings.filter((item) => item.type === 'multiple');
-                const blankItems = warnings.filter((item) => item.type === 'blank');
+                if (warningTitleEl) {
+                    warningTitleEl.textContent = title;
+                }
 
                 aiWarningCard.classList.remove('hidden');
                 aiWarningCard.classList.add('ai-warning-blink');
@@ -466,33 +543,42 @@
                     });
                 }, 150);
 
+                const tally = {};
+                warnings.forEach((item) => {
+                    const label = warningLabelMap[item.type] || 'Khác';
+                    tally[label] = (tally[label] || 0) + 1;
+                });
+                const tallyText = Object.entries(tally).map(([k, v]) => `${k}: ${v}`).join(' · ');
+
                 aiWarningSummary.innerHTML = `
                     <div class="flex items-center justify-between gap-2">
                         <span>Tổng cảnh báo: ${warnings.length}</span>
-                        <span class="rounded-[2px] bg-amber-100 px-2 py-0.5 text-[10px] dark:bg-amber-900/50">
-                            Tô đôi: ${multipleItems.length} · Bỏ trống: ${blankItems.length}
+                        <span class="rounded-lg bg-amber-100 px-2 py-0.5 text-[10px] dark:bg-amber-900/50">
+                            ${tallyText}
                         </span>
                     </div>
                 `;
 
                 aiWarningList.innerHTML = warnings.map((item) => {
-                    const typeLabel = item.type === 'multiple' ? 'Tô đôi' : 'Bỏ trống';
-                    const typeClass = item.type === 'multiple' ?
+                    const typeLabel = warningLabelMap[item.type] || 'Cần kiểm tra';
+                    const typeClass = (item.type === 'multiple' || item.type === 'invalid') ?
                         'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200' :
                         'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200';
 
                     return `
                         <button type="button"
-                            class="ai-warning-jump block w-full rounded-[2px] border p-2 text-left ${typeClass}"
+                            class="ai-warning-jump block w-full rounded-lg border p-2 text-left ${typeClass}"
                             data-question="${item.question}">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-bold">Câu ${item.question} · ${typeLabel}</span>
-                                <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+                                <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
                             </div>
                             <div class="mt-1">${item.message || 'Cần kiểm tra lại câu này.'}</div>
                         </button>
                     `;
                 }).join('');
+
+                window.renderIcons?.();
 
                 warnings.forEach((item) => {
                     const row = document.querySelector(`.answer-row[data-question="${item.question}"]`);
@@ -583,8 +669,16 @@
                     btnSubmitAiScan.disabled = true;
                     btnSubmitAiScan.classList.add('opacity-60', 'cursor-not-allowed');
 
+                    closeAiScanModal();
+                    window.aiProgress?.start({
+                        title: 'Đang quét đáp án',
+                        subtitle: 'AI đang nhận diện phiếu đáp án mẫu của mã đề {{ $examCode->code }}.',
+                        status: 'Đang gửi ảnh sang AI Server...',
+                        icon: 'document_scanner',
+                    });
+
                     try {
-                        const response = await fetch(@json(route('teacher.exam-codes.answer-keys.scan-ai', $examCode)), {
+                        const response = await fetch(window.sameOriginUrl(@json(route('teacher.exam-codes.answer-keys.scan-ai', $examCode))), {
                             method: 'POST',
                             headers: {
                                 'X-CSRF-TOKEN': @json(csrf_token()),
@@ -593,15 +687,18 @@
                             body: formData,
                         });
 
-                        const result = await response.json();
+                        const result = await window.readJsonResponse(response);
 
                         if (!response.ok || result.status !== 'success') {
+                            window.aiProgress?.fail(result.message || 'Không thể quét ảnh.');
                             showToast('Quét AI thất bại', result.message || 'Không thể quét ảnh.',
                                 'error');
                             return;
                         }
 
                         const warnings = result.warnings || [];
+
+                        window.aiProgress?.finish('Đã quét xong đáp án!');
 
                         fillAnswersFromAi(result.answers || {}, warnings);
                         renderAiWarnings(warnings);
@@ -627,10 +724,105 @@
                             );
                         }
                     } catch (error) {
-                        showToast('Lỗi kết nối', 'Không thể kết nối AI Server.', 'error');
+                        const detail = error?.message || 'Không thể kết nối tới máy chủ.';
+                        window.aiProgress?.fail(detail);
+                        showToast('Quét AI thất bại', detail, 'error', 8000);
                     } finally {
                         btnSubmitAiScan.disabled = false;
                         btnSubmitAiScan.classList.remove('opacity-60', 'cursor-not-allowed');
+                    }
+                });
+            }
+
+            const excelModal = document.getElementById('excel-import-modal');
+            const btnOpenExcelImport = document.getElementById('btn-open-excel-import');
+            const btnCloseExcelImport = document.getElementById('btn-close-excel-import');
+            const btnCancelExcelImport = document.getElementById('btn-cancel-excel-import');
+            const excelImportForm = document.getElementById('excel-import-form');
+            const excelImportFile = document.getElementById('excel-import-file');
+            const btnSubmitExcelImport = document.getElementById('btn-submit-excel-import');
+
+            function openExcelModal() {
+                if (!excelModal) return;
+                excelModal.classList.remove('hidden');
+                excelModal.classList.add('flex');
+            }
+
+            function closeExcelModal() {
+                if (!excelModal) return;
+                excelModal.classList.add('hidden');
+                excelModal.classList.remove('flex');
+                if (excelImportForm) excelImportForm.reset();
+            }
+
+            if (btnOpenExcelImport) btnOpenExcelImport.addEventListener('click', openExcelModal);
+            if (btnCloseExcelImport) btnCloseExcelImport.addEventListener('click', closeExcelModal);
+            if (btnCancelExcelImport) btnCancelExcelImport.addEventListener('click', closeExcelModal);
+
+            if (excelModal) {
+                excelModal.addEventListener('click', (event) => {
+                    if (event.target === excelModal) closeExcelModal();
+                });
+            }
+
+            if (excelImportForm) {
+                excelImportForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+
+                    if (!excelImportFile || !excelImportFile.files || excelImportFile.files.length === 0) {
+                        showToast('Thiếu file', 'Vui lòng chọn file Excel/CSV để nhập.', 'warning');
+                        return;
+                    }
+
+                    const formData = new FormData();
+                    formData.append('file', excelImportFile.files[0]);
+
+                    btnSubmitExcelImport.disabled = true;
+                    btnSubmitExcelImport.classList.add('opacity-60', 'cursor-not-allowed');
+
+                    try {
+                        const response = await fetch(
+                            window.sameOriginUrl(@json(route('teacher.exam-codes.answer-keys.import-excel', $examCode))), {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRF-TOKEN': @json(csrf_token()),
+                                    'Accept': 'application/json',
+                                },
+                                body: formData,
+                            });
+
+                        const result = await response.json();
+
+                        if (!response.ok || result.status !== 'success') {
+                            showToast('Nhập Excel thất bại', result.message || 'Không đọc được file.',
+                                'error');
+                            return;
+                        }
+
+                        const warnings = result.warnings || [];
+                        const importedCount = result.imported_count || 0;
+
+                        fillAnswersFromAi(result.answers || {}, []);
+                        renderAiWarnings(warnings, 'Cảnh báo khi nhập Excel');
+                        closeExcelModal();
+
+                        if (importedCount === 0) {
+                            showToast('Không có đáp án',
+                                result.message || 'Không đọc được đáp án nào từ file.', 'warning',
+                                8000);
+                        } else if (warnings.length > 0) {
+                            showToast('Đã nhập, cần kiểm tra', result.message, 'warning', 8000);
+                        } else {
+                            showToast('Đã nhập đáp án',
+                                result.message ||
+                                'Đã điền đáp án từ Excel. Vui lòng kiểm tra lại trước khi lưu.',
+                                'success');
+                        }
+                    } catch (error) {
+                        showToast('Lỗi kết nối', 'Không gửi được file. Vui lòng thử lại.', 'error');
+                    } finally {
+                        btnSubmitExcelImport.disabled = false;
+                        btnSubmitExcelImport.classList.remove('opacity-60', 'cursor-not-allowed');
                     }
                 });
             }
@@ -646,22 +838,22 @@
                         const dot = label.querySelector('.answer-bubble-dot');
 
                         label.classList.remove(
-                            'border-blue-700',
-                            'bg-blue-50',
-                            'dark:border-blue-400',
-                            'dark:bg-blue-950'
+                            'border-sky-700',
+                            'bg-sky-50',
+                            'dark:border-sky-400',
+                            'dark:bg-sky-950'
                         );
 
                         label.classList.add(
                             'border-slate-500',
                             'bg-white',
-                            'hover:border-blue-500',
+                            'hover:border-sky-500',
                             'dark:border-slate-500',
                             'dark:bg-slate-900'
                         );
 
                         if (dot) {
-                            dot.classList.remove('bg-blue-700', 'dark:bg-blue-300', 'opacity-100');
+                            dot.classList.remove('bg-sky-600', 'dark:bg-sky-300', 'opacity-100');
                             dot.classList.add('opacity-0');
                         }
                     });
@@ -669,7 +861,7 @@
                     if (checked) {
                         selectedCount++;
 
-                        row.classList.add('bg-blue-50', 'dark:bg-blue-950/40');
+                        row.classList.add('bg-sky-50', 'dark:bg-sky-950/40');
 
                         const selectedLabel = checked.closest('.answer-option');
                         const dot = selectedLabel.querySelector('.answer-bubble-dot');
@@ -677,28 +869,28 @@
                         selectedLabel.classList.remove(
                             'border-slate-500',
                             'bg-white',
-                            'hover:border-blue-500',
+                            'hover:border-sky-500',
                             'dark:border-slate-500',
                             'dark:bg-slate-900'
                         );
 
                         selectedLabel.classList.add(
-                            'border-blue-700',
-                            'bg-blue-50',
-                            'dark:border-blue-400',
-                            'dark:bg-blue-950'
+                            'border-sky-700',
+                            'bg-sky-50',
+                            'dark:border-sky-400',
+                            'dark:bg-sky-950'
                         );
 
                         if (dot) {
                             dot.classList.remove('opacity-0');
-                            dot.classList.add('bg-blue-700', 'dark:bg-blue-300', 'opacity-100');
+                            dot.classList.add('bg-sky-600', 'dark:bg-sky-300', 'opacity-100');
                         }
 
                         if (status) {
                             status.textContent = 'Đã chọn';
                         }
                     } else {
-                        row.classList.remove('bg-blue-50', 'dark:bg-blue-950/40');
+                        row.classList.remove('bg-sky-50', 'dark:bg-sky-950/40');
 
                         if (status) {
                             status.textContent = 'Chưa chọn';

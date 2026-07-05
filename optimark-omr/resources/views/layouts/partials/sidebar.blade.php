@@ -59,6 +59,12 @@
                         'active' => request()->routeIs('admin.logs.*'),
                         'permission' => 'system.log.view',
                     ],
+                    [
+                        'label' => 'Thùng rác',
+                        'icon' => 'delete',
+                        'url' => route('admin.trash.index'),
+                        'active' => request()->routeIs('admin.trash.*'),
+                    ],
                 ],
             ],
         ];
@@ -84,6 +90,13 @@
                         'url' => route('teacher.exams.index'),
                         'active' => request()->routeIs('teacher.exams.*') || request()->routeIs('teacher.exam-codes.*'),
                         'permission' => 'exam.view',
+                    ],
+                    [
+                        'label' => 'Thùng rác',
+                        'icon' => 'delete',
+                        'url' => route('teacher.trash.index'),
+                        'active' => request()->routeIs('teacher.trash.*'),
+                        'permission' => 'exam.delete',
                     ],
                 ],
             ],
@@ -251,6 +264,14 @@
                     'active' => request()->routeIs('admin.settings.*'),
                 ]
                 : null,
+            Route::has('admin.trash.index')
+                ? [
+                    'label' => 'Thùng rác',
+                    'icon' => 'delete',
+                    'url' => route('admin.trash.index'),
+                    'active' => request()->routeIs('admin.trash.*'),
+                ]
+                : null,
             $profileUrl
                 ? [
                     'label' => 'Hồ sơ',
@@ -305,6 +326,15 @@
                 'url' => route('teacher.assistant.index'),
                 'active' => request()->routeIs('teacher.assistant.*'),
             ],
+            Route::has('teacher.trash.index')
+                ? [
+                    'label' => 'Thùng rác',
+                    'icon' => 'delete',
+                    'url' => route('teacher.trash.index'),
+                    'active' => request()->routeIs('teacher.trash.*'),
+                    'permission' => 'exam.delete',
+                ]
+                : null,
             $teacherPasswordUrl
                 ? [
                     'label' => 'Đổi mật khẩu',
@@ -369,15 +399,16 @@
     <div class="flex items-center justify-between gap-3">
         <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2">
             <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-white shadow-sm">
-                <span class="material-symbols-outlined text-[20px]">{{ $brandIcon }}</span>
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-sm">
+                <img src="{{ asset('images/logo.png') }}" alt="{{ $brandTitle }}" class="h-5 w-5 object-contain"
+                    style="filter: brightness(0) invert(1);" />
             </div>
 
             <div class="min-w-0">
-                <div class="truncate text-[13px] font-extrabold leading-4 text-slate-900 dark:text-slate-100">
+                <div class="truncate text-[12px] font-extrabold leading-4 text-slate-900 dark:text-slate-100">
                     {{ $brandTitle }}
                 </div>
-                <div class="truncate text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <div class="truncate text-[9px] font-semibold text-slate-500 dark:text-slate-400">
                     {{ $brandSubtitle }}
                 </div>
             </div>
@@ -385,76 +416,77 @@
 
         <div class="relative">
             <button id="btn-mobile-account-menu" type="button"
-                class="flex min-w-0 items-center gap-2 rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1.5 text-left transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800">
+                class="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800">
                 <div
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-[11px] font-extrabold text-white">
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-sky-600 text-[10px] font-extrabold text-white">
                     {{ strtoupper(mb_substr($user->name ?? 'U', 0, 1)) }}
                 </div>
 
                 <div class="hidden min-w-0 sm:block">
-                    <div class="max-w-[130px] truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                    <div class="max-w-[130px] truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">
                         {{ $user->name ?? 'Người dùng' }}
                     </div>
-                    <div class="max-w-[130px] truncate text-[9px] text-slate-500 dark:text-slate-400">
+                    <div class="max-w-[130px] truncate text-[8px] text-slate-500 dark:text-slate-400">
                         {{ $roleLabel }}
                     </div>
                 </div>
 
-                <span id="mobile-account-chevron" class="material-symbols-outlined text-[15px] text-slate-400">
-                    expand_more
+                <span id="mobile-account-chevron" class="inline-flex text-slate-400">
+                    <i data-lucide="chevron-down" class="h-3.5 w-3.5"></i>
                 </span>
             </button>
 
             <div id="mobile-account-menu"
-                class="absolute right-0 top-[calc(100%+0.5rem)] z-[80] hidden w-[230px] rounded-[2px] border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                class="absolute right-0 top-[calc(100%+0.5rem)] z-[80] hidden w-[220px] rounded-lg border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 <div class="border-b border-slate-100 px-2 py-2 dark:border-slate-800">
-                    <div class="truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                    <div class="truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">
                         {{ $user->name ?? 'Người dùng' }}
                     </div>
-                    <div class="truncate text-[9px] text-slate-500 dark:text-slate-400">
+                    <div class="truncate text-[8px] text-slate-500 dark:text-slate-400">
                         {{ $roleLabel }}
                     </div>
                 </div>
 
                 @if (!$isTeacher && $profileUrl)
                     <a href="{{ $profileUrl }}"
-                        class="mt-1 flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium transition
+                        class="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium transition
                 {{ $profileActive
-                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+                    ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
                     : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
-                        <span class="material-symbols-outlined text-[15px]">person</span>
+                        <x-icon name="person" class="text-[14px]" />
                         Hồ sơ cá nhân
                     </a>
                 @endif
 
                 @if ($teacherPasswordUrl)
                     <a href="{{ $teacherPasswordUrl }}"
-                        class="mt-1 flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium transition
+                        class="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium transition
                 {{ $teacherPasswordActive
-                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+                    ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
                     : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
-                        <span class="material-symbols-outlined text-[15px]">lock_reset</span>
+                        <x-icon name="lock_reset" class="text-[14px]" />
                         Đổi mật khẩu
                     </a>
                 @endif
 
                 <button id="btn-mobile-theme-toggle" type="button"
-                    class="flex w-full items-center gap-2 rounded-[2px] px-2 py-1.5 text-left text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                    <span id="mobile-theme-icon" class="material-symbols-outlined text-[15px]">dark_mode</span>
+                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[10px] font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                    <span id="mobile-theme-icon" class="inline-flex"><i data-lucide="moon"
+                            class="h-3.5 w-3.5"></i></span>
                     <span id="mobile-theme-label">Giao diện tối</span>
                 </button>
 
                 <a href="{{ route('dashboard') }}"
-                    class="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                    <span class="material-symbols-outlined text-[15px]">dashboard</span>
+                    class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                    <x-icon name="dashboard" class="text-[14px]" />
                     Về dashboard
                 </a>
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit"
-                        class="flex w-full items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">
-                        <span class="material-symbols-outlined text-[15px]">logout</span>
+                        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">
+                        <x-icon name="logout" class="text-[14px]" />
                         Đăng xuất
                     </button>
                 </form>
@@ -464,136 +496,120 @@
 </header>
 
 <aside id="app-sidebar"
-    class="fixed inset-y-0 left-0 z-40 hidden w-[16rem] flex-col border-r border-slate-200 bg-white text-slate-800 transition-all duration-200 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 xl:flex">
+    class="fixed inset-y-0 left-0 z-40 hidden w-[210px] flex-col rounded-r-[40px] bg-gradient-to-b from-[#0298e0] via-[#0285c7] to-[#075985] text-white transition-all duration-300 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 xl:flex border-none">
 
     <button id="btn-sidebar-collapse" type="button"
-        class="absolute -right-3 top-5 z-50 hidden h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-500 dark:hover:text-blue-200 xl:inline-flex"
-        title="Thu gọn / mở rộng menu">
-        <span class="material-symbols-outlined text-[16px] transition-transform">keyboard_double_arrow_left</span>
+        class="sidebar-toggle-tab z-50 hidden items-center justify-center xl:flex" title="Thu gọn / mở rộng menu">
+        <x-icon name="chevron_left" class="text-[11px] transition-transform duration-300" />
     </button>
 
-    <div class="flex h-14 items-center border-b border-slate-200 px-3 dark:border-slate-800">
-        <a href="{{ route('dashboard') }}" class="sidebar-brand flex min-w-0 items-center gap-2 overflow-hidden">
-            <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-white">
-                <span class="material-symbols-outlined text-[16px]">{{ $brandIcon }}</span>
-            </div>
-
-            <div class="sidebar-label min-w-0">
-                <div class="truncate text-[12px] font-extrabold leading-4 text-blue-800 dark:text-blue-200">
-                    {{ $brandTitle }}
-                </div>
-                <div class="truncate text-[9px] font-medium text-slate-500 dark:text-slate-400">
-                    {{ $brandSubtitle }}
-                </div>
-            </div>
+    <div class="sidebar-header px-5 py-6 flex flex-col gap-0.5 transition-all duration-300">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 justify-center xl:justify-start">
+            <img src="{{ asset('images/logo.png') }}" alt="{{ $brandTitle }}"
+                class="h-10 w-10 shrink-0 object-contain" style="filter: brightness(0) invert(1);" />
+            <span class="sidebar-label flex min-w-0 flex-col">
+                <span
+                    class="font-extrabold text-white text-[14px] leading-tight tracking-tight whitespace-nowrap">{{ $brandTitle }}</span>
+                <span
+                    class="text-[8px] font-semibold tracking-[0.18em] text-indigo-100/80 dark:text-slate-400 whitespace-nowrap">{{ $brandSubtitle }}</span>
+            </span>
         </a>
     </div>
 
-    <nav class="flex-1 overflow-y-auto px-2 py-3">
-        <div class="space-y-4">
-            @foreach ($sidebarGroups as $group)
-                <div class="sidebar-group">
-                    <div
-                        class="sidebar-label mb-1 px-3 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
-                        {{ $group['title'] }}
-                    </div>
+    <nav class="flex-1 flex flex-col py-2 overflow-y-auto w-full items-center xl:items-stretch overflow-x-hidden">
+        @foreach ($sidebarGroups as $group)
+            <div
+                class="sidebar-label px-6 mb-1 mt-3 text-[9px] font-bold uppercase tracking-widest text-indigo-100/70 dark:text-slate-500 whitespace-nowrap">
+                {{ $group['title'] }}
+            </div>
+            @foreach ($group['items'] as $item)
+                <a href="{{ $item['url'] }}"
+                    class="sidebar-item group relative flex items-center ml-4 pl-4 pr-3 py-2.5 rounded-l-full transition-all duration-200
+                          {{ $item['active']
+                              ? 'is-active bg-[#f2f6fa] text-indigo-700 font-bold dark:bg-slate-950 dark:text-sky-400'
+                              : 'text-indigo-100/80 hover:text-white dark:text-slate-300 dark:hover:text-white hover:bg-white/10 dark:hover:bg-slate-800/50' }}">
 
-                    <div class="space-y-1">
-                        @foreach ($group['items'] as $item)
-                            <a href="{{ $item['url'] }}"
-                                class="sidebar-item flex items-center gap-3 rounded-[2px] px-3 py-2 text-[11px] font-semibold transition
-                                {{ $item['active']
-                                    ? 'bg-blue-700 text-white shadow-sm dark:bg-blue-600 dark:text-white'
-                                    : 'text-slate-600 hover:bg-slate-100 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white' }}">
-                                <span class="material-symbols-outlined shrink-0 text-[17px]">
-                                    {{ $item['icon'] }}
-                                </span>
-
-                                <span class="sidebar-label min-w-0 flex-1 truncate">
-                                    {{ $item['label'] }}
-                                </span>
-                            </a>
-                        @endforeach
-                    </div>
-                </div>
+                    <x-icon :name="$item['icon']" class="shrink-0 text-[18px] {{ $item['active'] ? 'fill-icon' : '' }}" />
+                    <span
+                        class="sidebar-label ml-3 text-[12px] tracking-wide z-10 whitespace-nowrap">{{ $item['label'] }}</span>
+                </a>
             @endforeach
-        </div>
+        @endforeach
     </nav>
 
-    <div class="relative border-t border-slate-200 p-2 dark:border-slate-800">
+    @php
+        $isSettingsActive =
+            request()->routeIs('admin.settings.*') ||
+            request()->routeIs('profile.*') ||
+            request()->routeIs('teacher.profile.*') ||
+            request()->routeIs('student.profile');
+    @endphp
+
+    <div
+        class="sidebar-footer group relative flex w-full flex-col items-center gap-1 pt-3 pb-6 transition-all duration-300 xl:items-stretch">
         <button id="btn-account-menu" type="button"
-            class="sidebar-user flex w-full items-center gap-2 rounded-[2px] border border-slate-200 bg-slate-50 p-2 text-left transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800">
-            <div
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-[11px] font-bold text-white">
-                {{ strtoupper(mb_substr($user->name ?? 'U', 0, 1)) }}
-            </div>
-
-            <div class="sidebar-label min-w-0 flex-1">
-                <div class="truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
-                    {{ $user->name ?? 'Người dùng' }}
-                </div>
-                <div class="truncate text-[9px] text-slate-500 dark:text-slate-400">
-                    {{ $user->email ?? '' }}
-                </div>
-            </div>
-
-            <span class="material-symbols-outlined sidebar-label text-[15px] text-slate-400">
-                expand_more
-            </span>
+            class="sidebar-item relative flex items-center ml-4 pl-4 pr-3 py-2.5 rounded-l-full transition-all duration-200 {{ $isSettingsActive ?? false ? 'is-active bg-[#f2f6fa] text-indigo-700 font-bold dark:bg-slate-950 dark:text-sky-400' : 'text-indigo-100/80 hover:text-white dark:text-slate-300 dark:hover:text-white hover:bg-white/10 dark:hover:bg-slate-800/50' }}">
+            <x-icon name="settings" class="shrink-0 text-[18px] {{ $isSettingsActive ?? false ? 'fill-icon' : '' }}" />
+            <span class="sidebar-label ml-3 text-[12px] tracking-wide z-10 whitespace-nowrap">Cài đặt</span>
         </button>
 
         <div id="account-menu"
-            class="absolute bottom-[4.2rem] left-2 right-2 z-50 hidden rounded-[2px] border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+            class="absolute bottom-[calc(100%-1rem)] left-2 right-2 z-50 rounded-lg border border-slate-200 bg-white p-1 shadow-xl transition-all duration-200 dark:border-slate-700 dark:bg-slate-900 invisible opacity-0 translate-y-2 pointer-events-none group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto">
+
+            <div class="absolute -bottom-4 left-0 right-0 h-4 bg-transparent"></div>
+
             <div class="border-b border-slate-100 px-2 py-2 dark:border-slate-800">
-                <div class="truncate text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                <div class="truncate text-[10px] font-bold text-slate-800 dark:text-slate-100">
                     {{ $user->name ?? 'Người dùng' }}
                 </div>
-                <div class="truncate text-[9px] text-slate-500 dark:text-slate-400">
-                    {{ $roleLabel }}
+                <div class="truncate text-[8px] text-slate-500 dark:text-slate-400">
+                    {{ $roleLabel ?? 'Quản trị viên' }}
                 </div>
             </div>
 
-            @if (!$isTeacher && $profileUrl)
+            @if (!($isTeacher ?? false) && ($profileUrl ?? false))
                 <a href="{{ $profileUrl }}"
-                    class="mt-1 flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                    <span class="material-symbols-outlined text-[15px]">person</span>
+                    class="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                    <x-icon name="person" class="text-[14px]" />
                     Hồ sơ cá nhân
                 </a>
             @endif
 
-            @if ($teacherPasswordUrl)
+            @if ($teacherPasswordUrl ?? false)
                 <a href="{{ $teacherPasswordUrl }}"
-                    class="mt-1 flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium transition
-                    {{ $teacherPasswordActive
-                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
-                    <span class="material-symbols-outlined text-[15px]">lock_reset</span>
+                    class="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium transition {{ $teacherPasswordActive ?? false ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
+                    <x-icon name="lock_reset" class="text-[14px]" />
                     Đổi mật khẩu
                 </a>
             @endif
 
             <a href="{{ route('dashboard') }}"
-                class="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
-                <span class="material-symbols-outlined text-[15px]">dashboard</span>
+                class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">
+                <x-icon name="dashboard" class="text-[14px]" />
                 Về dashboard
             </a>
 
-            @if ($isAdmin && Route::has('admin.settings.index'))
+            @if (($isAdmin ?? false) && Route::has('admin.settings.index'))
                 <a href="{{ route('admin.settings.index') }}"
-                    class="flex items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium transition
-                    {{ request()->routeIs('admin.settings.*')
-                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
-                    <span class="material-symbols-outlined text-[15px]">settings</span>
+                    class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium transition {{ request()->routeIs('admin.settings.*') ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' }}">
+                    <x-icon name="settings" class="text-[14px]" />
                     Cấu hình hệ thống
                 </a>
             @endif
 
+            <button id="btn-theme-toggle" type="button"
+                class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition">
+                <span id="theme-icon" class="inline-flex"><i data-lucide="moon" class="h-3.5 w-3.5"></i></span>
+                <span class="whitespace-nowrap">Đổi giao diện</span>
+            </button>
+
+            <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
+
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit"
-                    class="flex w-full items-center gap-2 rounded-[2px] px-2 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">
-                    <span class="material-symbols-outlined text-[15px]">logout</span>
+                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[10px] font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40 transition">
+                    <x-icon name="logout" class="text-[14px]" />
                     Đăng xuất
                 </button>
             </form>
@@ -611,14 +627,12 @@
             <div class="flex w-max max-w-full items-center justify-center gap-1.5 overflow-x-auto">
                 @foreach ($mobileMoreItems as $item)
                     <a href="{{ $item['url'] }}"
-                        class="flex min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-[18px] px-2.5 py-2 text-center transition
+                        class="flex min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-[18px] px-2.5 py-2 text-center transition
                 {{ $item['active']
-                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+                    ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300'
                     : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white' }}">
-                        <span class="material-symbols-outlined text-[18px]">
-                            {{ $item['icon'] }}
-                        </span>
-                        <span class="max-w-[72px] truncate text-[9px] font-bold uppercase tracking-wide">
+                        <x-icon :name="$item['icon']" class="text-[17px]" />
+                        <span class="max-w-[68px] truncate text-[8px] font-bold uppercase tracking-wide">
                             {{ $item['label'] }}
                         </span>
                     </a>
@@ -628,7 +642,7 @@
     @endif
 
     <div
-        class="pointer-events-auto mx-auto mb-3 flex h-[64px] max-w-[390px] items-center justify-around rounded-[32px] border border-white/10 bg-slate-950/96 px-1 shadow-[0_16px_45px_rgba(15,23,42,0.22)] backdrop-blur-2xl dark:border-slate-800/80 dark:bg-slate-950/95">
+        class="pointer-events-auto mx-auto mb-3 flex h-[62px] max-w-[390px] items-center justify-around rounded-[32px] border border-white/10 bg-slate-950/96 px-1 shadow-[0_16px_45px_rgba(15,23,42,0.22)] backdrop-blur-2xl dark:border-slate-800/80 dark:bg-slate-950/95">
 
         @foreach ($mobileHasMore ? array_slice($mobilePrimaryItems, 0, 2) : $mobilePrimaryItems as $item)
             <a href="{{ $item['url'] }}"
@@ -636,25 +650,21 @@
 
                 @if ($item['active'])
                     <span
-                        class="absolute -top-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_12px_24px_rgba(79,70,229,0.42)] ring-[5px] ring-slate-100 dark:ring-slate-950">
-                        <span class="material-symbols-outlined text-[22px]">
-                            {{ $item['icon'] }}
-                        </span>
+                        class="absolute -top-4 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-[0_12px_24px_rgba(2,132,199,0.42)] ring-[5px] ring-slate-100 dark:ring-slate-950">
+                        <x-icon :name="$item['icon']" class="text-[20px]" />
                     </span>
 
                     <span
-                        class="mt-7 max-w-[60px] truncate text-[9px] font-extrabold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                        class="mt-7 max-w-[58px] truncate text-[8px] font-extrabold uppercase tracking-wide text-sky-700 dark:text-sky-300">
                         {{ $item['label'] }}
                     </span>
                 @else
                     <span
-                        class="mobile-dock-icon flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
-                        <span class="material-symbols-outlined text-[20px]">
-                            {{ $item['icon'] }}
-                        </span>
+                        class="mobile-dock-icon flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
+                        <x-icon :name="$item['icon']" class="text-[19px]" />
                     </span>
 
-                    <span class="max-w-[60px] truncate text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                    <span class="max-w-[58px] truncate text-[7px] font-bold uppercase tracking-wide text-slate-400">
                         {{ $item['label'] }}
                     </span>
                 @endif
@@ -665,14 +675,14 @@
             <button id="mobile-more-toggle" type="button" aria-expanded="false"
                 class="relative flex h-full flex-1 flex-col items-center justify-end gap-0.5 pb-2 text-center">
                 <span id="mobile-more-circle"
-                    class="mobile-dock-icon flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
-                    <span id="mobile-more-icon" class="material-symbols-outlined text-[22px]">
-                        apps
+                    class="mobile-dock-icon flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
+                    <span id="mobile-more-icon" class="inline-flex">
+                        <i data-lucide="layout-grid" class="h-5 w-5"></i>
                     </span>
                 </span>
 
                 <span id="mobile-more-label"
-                    class="max-w-[60px] truncate text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                    class="max-w-[58px] truncate text-[7px] font-bold uppercase tracking-wide text-slate-400">
                     Menu
                 </span>
             </button>
@@ -685,26 +695,22 @@
 
                     @if ($item['active'])
                         <span
-                            class="absolute -top-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_12px_24px_rgba(79,70,229,0.42)] ring-[5px] ring-slate-100 dark:ring-slate-950">
-                            <span class="material-symbols-outlined text-[22px]">
-                                {{ $item['icon'] }}
-                            </span>
+                            class="absolute -top-4 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-[0_12px_24px_rgba(2,132,199,0.42)] ring-[5px] ring-slate-100 dark:ring-slate-950">
+                            <x-icon :name="$item['icon']" class="text-[20px]" />
                         </span>
 
                         <span
-                            class="mt-7 max-w-[60px] truncate text-[9px] font-extrabold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                            class="mt-7 max-w-[58px] truncate text-[8px] font-extrabold uppercase tracking-wide text-sky-700 dark:text-sky-300">
                             {{ $item['label'] }}
                         </span>
                     @else
                         <span
-                            class="mobile-dock-icon flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
-                            <span class="material-symbols-outlined text-[20px]">
-                                {{ $item['icon'] }}
-                            </span>
+                            class="mobile-dock-icon flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100">
+                            <x-icon :name="$item['icon']" class="text-[19px]" />
                         </span>
 
                         <span
-                            class="max-w-[60px] truncate text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                            class="max-w-[58px] truncate text-[7px] font-bold uppercase tracking-wide text-slate-400">
                             {{ $item['label'] }}
                         </span>
                     @endif
@@ -728,20 +734,23 @@
             }
 
             const closedCircleClass =
-                'mobile-dock-icon flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100';
+                'mobile-dock-icon flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100';
             const openCircleClass =
-                'absolute -top-4 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_12px_24px_rgba(79,70,229,0.42)] ring-[5px] ring-slate-100 transition dark:ring-slate-950';
+                'absolute -top-4 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-[0_12px_24px_rgba(2,132,199,0.42)] ring-[5px] ring-slate-100 transition dark:ring-slate-950';
 
             const closedLabelClass =
-                'max-w-[60px] truncate text-[8px] font-bold uppercase tracking-wide text-slate-400';
+                'max-w-[58px] truncate text-[7px] font-bold uppercase tracking-wide text-slate-400';
             const openLabelClass =
-                'mt-7 max-w-[60px] truncate text-[9px] font-extrabold uppercase tracking-wide text-indigo-700 dark:text-indigo-300';
+                'mt-7 max-w-[58px] truncate text-[8px] font-extrabold uppercase tracking-wide text-sky-700 dark:text-sky-300';
 
             const setOpen = function(isOpen) {
                 panel.classList.toggle('hidden', !isOpen);
                 circle.className = isOpen ? openCircleClass : closedCircleClass;
                 label.className = isOpen ? openLabelClass : closedLabelClass;
-                icon.textContent = isOpen ? 'close' : 'apps';
+                icon.innerHTML = isOpen ?
+                    '<i data-lucide="x" class="h-5 w-5"></i>' :
+                    '<i data-lucide="layout-grid" class="h-5 w-5"></i>';
+                if (window.renderIcons) window.renderIcons();
                 toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             };
 
@@ -782,7 +791,10 @@
             const isDark = document.documentElement.classList.contains('dark');
 
             if (mobileThemeIcon) {
-                mobileThemeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+                mobileThemeIcon.innerHTML = isDark ?
+                    '<i data-lucide="sun" class="h-3.5 w-3.5"></i>' :
+                    '<i data-lucide="moon" class="h-3.5 w-3.5"></i>';
+                if (window.renderIcons) window.renderIcons();
             }
 
             if (mobileThemeLabel) {
@@ -799,9 +811,10 @@
                 mobileAccountMenu.classList.toggle('hidden');
 
                 if (mobileAccountChevron) {
-                    mobileAccountChevron.textContent = mobileAccountMenu.classList.contains('hidden') ?
-                        'expand_more' :
-                        'expand_less';
+                    mobileAccountChevron.innerHTML = mobileAccountMenu.classList.contains('hidden') ?
+                        '<i data-lucide="chevron-down" class="h-3.5 w-3.5"></i>' :
+                        '<i data-lucide="chevron-up" class="h-3.5 w-3.5"></i>';
+                    if (window.renderIcons) window.renderIcons();
                 }
             });
 
@@ -814,7 +827,9 @@
                     mobileAccountMenu.classList.add('hidden');
 
                     if (mobileAccountChevron) {
-                        mobileAccountChevron.textContent = 'expand_more';
+                        mobileAccountChevron.innerHTML =
+                            '<i data-lucide="chevron-down" class="h-3.5 w-3.5"></i>';
+                        if (window.renderIcons) window.renderIcons();
                     }
                 }
             });
@@ -829,7 +844,9 @@
                 const desktopThemeIcon = document.getElementById('theme-icon');
 
                 if (desktopThemeIcon) {
-                    desktopThemeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+                    desktopThemeIcon.innerHTML = isDark ?
+                        '<i data-lucide="sun" class="h-3.5 w-3.5"></i>' :
+                        '<i data-lucide="moon" class="h-3.5 w-3.5"></i>';
                 }
 
                 updateMobileThemeText();

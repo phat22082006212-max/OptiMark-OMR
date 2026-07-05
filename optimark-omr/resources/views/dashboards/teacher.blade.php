@@ -58,7 +58,7 @@
         <div class="mt-4 flex flex-wrap gap-2">
             <button type="button" class="app-btn-primary"
                 onclick="showToast('Thành công', 'Toast dùng chung đã hoạt động.', 'success')">
-                <span class="material-symbols-outlined text-[15px]">check_circle</span>
+                <x-icon name="check_circle" class="text-[15px]" />
                 Test Toast
             </button>
 
@@ -71,7 +71,7 @@
             type: 'warning',
             onConfirm: () => showToast('Đã xác nhận', 'Bạn vừa bấm đồng ý.', 'warning')
         })">
-                <span class="material-symbols-outlined text-[15px]">help</span>
+                <x-icon name="help" class="text-[15px]" />
                 Test Confirm
             </button>
 
@@ -84,7 +84,7 @@
             type: 'danger',
             onConfirm: () => showToast('Đã xóa', 'Thao tác xóa giả lập thành công.', 'error')
         })">
-                <span class="material-symbols-outlined text-[15px]">delete</span>
+                <x-icon name="delete" class="text-[15px]" />
                 Test Xóa
             </button>
         </div>

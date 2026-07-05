@@ -14,6 +14,7 @@ use App\Models\Submission;
 use App\Models\SubmissionArtifact;
 use App\Models\SubmissionBatch;
 use App\Models\SubmissionReviewLog;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ class SubmissionController extends Controller
             ->where('teacher_id', $request->user()->id)
             ->with(['exam', 'examCode', 'examGroup'])
             ->latest()
-            ->limit(10)
+            ->limit(3)
             ->get();
 
         $submissionsQuery = Submission::query()
@@ -95,51 +96,57 @@ class SubmissionController extends Controller
             });
         }
 
+        $statusCounts = (clone $submissionsQuery)->getQuery()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $graded = (int) ($statusCounts['graded'] ?? 0);
+        $warning = (int) ($statusCounts['warning'] ?? 0);
+        $manualReview = (int) ($statusCounts['manual_review'] ?? 0);
+        $reviewed = (int) ($statusCounts['reviewed'] ?? 0);
+        $errorCount = (int) ($statusCounts['error'] ?? 0);
+        $totalGraded = (int) $statusCounts->sum();
+
+        // Ảnh lỗi không phải bài chấm thật -> loại khỏi điểm trung bình & tỉ lệ đạt.
+        $scorableTotal = max(0, $totalGraded - $errorCount);
+
+        $avgScore = (clone $submissionsQuery)->getQuery()
+            ->where('status', '!=', 'error')
+            ->avg('score');
+        $todayCount = (clone $submissionsQuery)->getQuery()
+            ->whereDate('created_at', now()->toDateString())
+            ->count();
+
+        $stats = [
+            'total' => $totalGraded,
+            'graded' => $graded,
+            'needs_review' => $warning + $manualReview,
+            'error' => $errorCount,
+            'reviewed' => $reviewed,
+            'avg_score' => $avgScore !== null ? round((float) $avgScore, 2) : null,
+            'today' => $todayCount,
+            'pass_rate' => $scorableTotal > 0 ? round(($graded + $reviewed) / $scorableTotal * 100) : 0,
+        ];
+
         $submissions = $submissionsQuery
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('teacher.grading.index', compact('exams', 'submissions', 'batches'));
+        return view('teacher.grading.index', compact('exams', 'submissions', 'batches', 'stats'));
     }
 
     public function store(GradeSubmissionRequest $request): JsonResponse
     {
-        $examGroup = null;
+        $context = $this->resolveGradingContext($request);
 
-        if ($request->filled('exam_group_id')) {
-            $examGroup = ExamGroup::query()
-                ->with(['exam', 'examCode.answerKeys'])
-                ->findOrFail($request->validated('exam_group_id'));
-
-            if ((int) $examGroup->exam->teacher_id !== (int) $request->user()->id) {
-                abort(403, 'Bạn không có quyền chấm bài cho nhóm thi này.');
-            }
-
-            if (!$examGroup->examCode) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Nhóm thi này chưa gắn mã đề nên chưa thể chấm bài.',
-                ], 422);
-            }
-
-            $examCode = $examGroup->examCode;
-        } else {
-            $examCode = ExamCode::query()
-                ->with(['exam', 'answerKeys'])
-                ->findOrFail($request->validated('exam_code_id'));
-
-            $this->ensureOwner($request, $examCode);
+        if ($context instanceof JsonResponse) {
+            return $context;
         }
 
-        if ((int) $examCode->exam_id !== (int) $examGroup?->exam_id && $examGroup !== null) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Mã đề không thuộc kỳ thi của nhóm thi.',
-            ], 422);
-        }
+        [$exam, $examCode, $examGroup, $answerKeys, $aiUrl] = $context;
 
-        $exam = $examCode->exam;
         $uploadedImages = $this->getUploadedImages($request);
 
         $maxUploadMb = max(1, (int) SystemSetting::getValue('omr_max_upload_mb', 10));
@@ -147,7 +154,6 @@ class SubmissionController extends Controller
         $storeAnnotatedImage = SystemSetting::boolValue('omr_store_annotated_image', true);
 
         if (count($uploadedImages) === 0) {
-
             $invalidSizeFiles = collect($uploadedImages)
                 ->filter(fn($file) => $file->getSize() > ($maxUploadMb * 1024 * 1024))
                 ->map(fn($file) => $file->getClientOriginalName())
@@ -160,6 +166,7 @@ class SubmissionController extends Controller
                     'message' => 'Có file vượt quá dung lượng tối đa ' . $maxUploadMb . 'MB: ' . implode(', ', $invalidSizeFiles),
                 ], 422);
             }
+
             SystemLogWriter::write(
                 'grading',
                 'batch_failed',
@@ -179,6 +186,440 @@ class SubmissionController extends Controller
                 'message' => 'Vui lòng chọn ít nhất một ảnh phiếu trả lời.',
             ], 422);
         }
+
+        $batch = $this->createBatch($request->user(), $request, $exam, $examCode, $examGroup, count($uploadedImages));
+
+        $createdSubmissions = [];
+        $errors = [];
+
+        foreach ($uploadedImages as $index => $file) {
+            $result = $this->gradeSingleImage(
+                $request->user(),
+                $batch,
+                $exam,
+                $examCode,
+                $examGroup,
+                $answerKeys,
+                $file,
+                $index,
+                $aiUrl,
+                $storeOriginalImage,
+                $storeAnnotatedImage
+            );
+
+            if ($result['submission'] !== null) {
+                $createdSubmissions[] = $result['submission'];
+            }
+
+            if ($result['error'] !== null) {
+                $errors[] = $result['error'];
+            }
+        }
+
+        $batchSummary = $this->finalizeBatch($batch, $exam, $examCode, $examGroup, $errors);
+
+        return response()->json([
+            'status' => count($createdSubmissions) > 0 ? 'success' : 'error',
+            'message' => count($createdSubmissions) > 0
+                ? 'Đã xử lý đợt chấm bài.'
+                : 'Không có bài nào được chấm thành công.',
+            'batch' => $batchSummary,
+            'submissions' => $createdSubmissions,
+            'errors' => $errors,
+        ], count($createdSubmissions) > 0 ? 200 : 422);
+    }
+
+    /**
+     * Bước 1 của luồng chấm tuần tự: tạo đợt chấm (batch) rỗng, trả về batch id
+     * để client gửi từng ảnh và cập nhật % thật.
+     */
+    public function batchStart(Request $request): JsonResponse
+    {
+        $this->ensureGradePermission($request);
+
+        $request->validate([
+            'exam_code_id' => ['nullable', 'required_without:exam_group_id', 'integer', 'exists:exam_codes,id'],
+            'exam_group_id' => ['nullable', 'integer', 'exists:exam_groups,id'],
+            'batch_title' => ['nullable', 'string', 'max:180'],
+            'note' => ['nullable', 'string', 'max:1000'],
+            'total_files' => ['required', 'integer', 'min:1', 'max:50'],
+        ], [], [
+            'total_files' => 'số lượng ảnh',
+        ]);
+
+        $context = $this->resolveGradingContext($request);
+
+        if ($context instanceof JsonResponse) {
+            return $context;
+        }
+
+        [$exam, $examCode, $examGroup] = $context;
+
+        $batch = $this->createBatch(
+            $request->user(),
+            $request,
+            $exam,
+            $examCode,
+            $examGroup,
+            (int) $request->integer('total_files')
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'batch' => [
+                'id' => $batch->id,
+                'exam_code_id' => $examCode->id,
+                'exam_group_id' => $examGroup?->id,
+                'total_files' => $batch->total_files,
+            ],
+        ]);
+    }
+
+    /**
+     * Bước 2: chấm đúng 1 ảnh vào batch đã tạo. Client gọi tuần tự cho từng ảnh.
+     */
+    public function batchGradeOne(Request $request, SubmissionBatch $batch): JsonResponse
+    {
+        $this->ensureGradePermission($request);
+
+        if ((int) $batch->teacher_id !== (int) $request->user()->id) {
+            abort(403, 'Bạn không có quyền chấm bài cho đợt chấm này.');
+        }
+
+        if (!in_array($batch->status, ['processing'], true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Đợt chấm này đã kết thúc, không thể thêm ảnh.',
+            ], 422);
+        }
+
+        $maxUploadKb = max(1, (int) SystemSetting::getValue('omr_max_upload_mb', 10)) * 1024;
+
+        $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:' . $maxUploadKb],
+            'index' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $batch->load(['exam', 'examCode.answerKeys', 'examGroup']);
+
+        $exam = $batch->exam;
+        $examCode = $batch->examCode;
+        $examGroup = $batch->examGroup;
+
+        if (!$exam || !$examCode) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Đợt chấm thiếu thông tin kỳ thi hoặc mã đề.',
+            ], 422);
+        }
+
+        $answerKeys = $examCode->answerKeys()
+            ->orderBy('question_number')
+            ->pluck('correct_option', 'question_number')
+            ->toArray();
+
+        if (count($answerKeys) !== (int) $exam->question_count) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Mã đề này chưa nhập đủ đáp án đúng nên chưa thể chấm bài.',
+            ], 422);
+        }
+
+        $aiUrl = rtrim((string) config('services.omr_ai.url'), '/');
+
+        if (!$aiUrl) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Chưa cấu hình địa chỉ AI Server.',
+            ], 500);
+        }
+
+        $storeOriginalImage = SystemSetting::boolValue('omr_store_original_image', true);
+        $storeAnnotatedImage = SystemSetting::boolValue('omr_store_annotated_image', true);
+
+        $result = $this->gradeSingleImage(
+            $request->user(),
+            $batch,
+            $exam,
+            $examCode,
+            $examGroup,
+            $answerKeys,
+            $request->file('image'),
+            (int) $request->integer('index'),
+            $aiUrl,
+            $storeOriginalImage,
+            $storeAnnotatedImage
+        );
+
+        $batch->refresh();
+
+        return response()->json([
+            'status' => $result['submission'] !== null ? 'success' : 'error',
+            'submission' => $result['submission'],
+            'error' => $result['error'],
+            'batch' => [
+                'id' => $batch->id,
+                'total_files' => $batch->total_files,
+                'processed_files' => $batch->processed_files,
+                'success_files' => $batch->success_files,
+                'warning_files' => $batch->warning_files,
+                'error_files' => $batch->error_files,
+                'status' => $batch->status,
+            ],
+        ], $result['submission'] !== null ? 200 : 200);
+    }
+
+    /**
+     * Bước 3: kết thúc batch, chốt trạng thái + ghi log + cập nhật trạng thái kỳ thi.
+     */
+    public function batchFinish(Request $request, SubmissionBatch $batch): JsonResponse
+    {
+        $this->ensureGradePermission($request);
+
+        if ((int) $batch->teacher_id !== (int) $request->user()->id) {
+            abort(403, 'Bạn không có quyền kết thúc đợt chấm này.');
+        }
+
+        $batch->load(['exam', 'examCode', 'examGroup']);
+
+        $batchSummary = $this->finalizeBatch(
+            $batch,
+            $batch->exam,
+            $batch->examCode,
+            $batch->examGroup,
+            []
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Đã kết thúc đợt chấm.',
+            'batch' => $batchSummary,
+        ]);
+    }
+
+    /**
+     * Chấm lại một ảnh lỗi bằng ảnh mới: xoá bản ghi lỗi cũ, chấm lại như ảnh mới
+     * vào đúng đợt chấm, cập nhật lại bộ đếm & trạng thái batch.
+     */
+    public function regrade(Request $request, Submission $submission): JsonResponse
+    {
+        $this->ensureGradePermission($request);
+
+        $submission->loadMissing(['exam', 'batch', 'examCode.answerKeys', 'examGroup', 'artifacts']);
+
+        if (!$submission->exam || (int) $submission->exam->teacher_id !== (int) $request->user()->id) {
+            abort(403, 'Bạn không có quyền chấm lại bài này.');
+        }
+
+        if ($submission->status !== 'error') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Chỉ có thể chấm lại các ảnh đang ở trạng thái lỗi.',
+            ], 422);
+        }
+
+        $batch = $submission->batch;
+
+        if (!$batch) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Không tìm thấy đợt chấm của ảnh này.',
+            ], 422);
+        }
+
+        $maxUploadKb = max(1, (int) SystemSetting::getValue('omr_max_upload_mb', 10)) * 1024;
+
+        $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:' . $maxUploadKb],
+        ]);
+
+        $exam = $submission->exam;
+        $examCode = $submission->examCode;
+        $examGroup = $submission->examGroup;
+
+        if (!$examCode) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Ảnh lỗi này thiếu thông tin mã đề.',
+            ], 422);
+        }
+
+        $answerKeys = $examCode->answerKeys()
+            ->orderBy('question_number')
+            ->pluck('correct_option', 'question_number')
+            ->toArray();
+
+        if (count($answerKeys) !== (int) $exam->question_count) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Mã đề này chưa nhập đủ đáp án đúng nên chưa thể chấm lại.',
+            ], 422);
+        }
+
+        $aiUrl = rtrim((string) config('services.omr_ai.url'), '/');
+
+        if (!$aiUrl) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Chưa cấu hình địa chỉ AI Server.',
+            ], 500);
+        }
+
+        $storeOriginalImage = SystemSetting::boolValue('omr_store_original_image', true);
+        $storeAnnotatedImage = SystemSetting::boolValue('omr_store_annotated_image', true);
+
+        // Gỡ đóng góp của bản ghi lỗi cũ ra khỏi batch, xoá file + bản ghi cũ.
+        $this->decrementBatchForStatus($batch, 'error');
+        $this->deleteSubmissionFiles($submission);
+        $submission->artifacts()->delete();
+        $oldId = $submission->id;
+        $submission->delete();
+
+        // Chấm lại như một ảnh mới trong đúng đợt chấm.
+        $result = $this->gradeSingleImage(
+            $request->user(),
+            $batch,
+            $exam,
+            $examCode,
+            $examGroup,
+            $answerKeys,
+            $request->file('image'),
+            0,
+            $aiUrl,
+            $storeOriginalImage,
+            $storeAnnotatedImage
+        );
+
+        $this->recomputeBatchStatus($batch, $exam);
+        $batch->refresh();
+
+        $succeeded = $result['submission'] !== null;
+
+        SystemLogWriter::write(
+            'grading',
+            'submission_regrade',
+            $succeeded
+                ? "Chấm lại ảnh lỗi thành công trong đợt {$batch->title}."
+                : "Chấm lại ảnh lỗi vẫn thất bại trong đợt {$batch->title}.",
+            $batch,
+            ['old_submission_id' => $oldId, 'status' => 'error'],
+            [
+                'batch_id' => $batch->id,
+                'new_submission_id' => $result['submission']['id'] ?? ($result['error']['submission_id'] ?? null),
+                'succeeded' => $succeeded,
+            ]
+        );
+
+        return response()->json([
+            'status' => $succeeded ? 'success' : 'error',
+            'message' => $succeeded
+                ? 'Đã chấm lại ảnh thành công.'
+                : ($result['error']['message'] ?? 'Vẫn không chấm được ảnh này.'),
+            'submission' => $result['submission'],
+            'error' => $result['error'],
+            'batch' => [
+                'id' => $batch->id,
+                'total_files' => $batch->total_files,
+                'processed_files' => $batch->processed_files,
+                'success_files' => $batch->success_files,
+                'warning_files' => $batch->warning_files,
+                'error_files' => $batch->error_files,
+                'status' => $batch->status,
+            ],
+        ]);
+    }
+
+    private function batchBucket(string $status): string
+    {
+        return match ($status) {
+            'graded' => 'success_files',
+            'warning', 'manual_review' => 'warning_files',
+            default => 'error_files',
+        };
+    }
+
+    private function decrementBatchForStatus(SubmissionBatch $batch, string $status): void
+    {
+        $bucket = $this->batchBucket($status);
+        $batch->refresh();
+
+        $batch->update([
+            'processed_files' => max(0, (int) $batch->processed_files - 1),
+            $bucket => max(0, (int) $batch->{$bucket} - 1),
+        ]);
+    }
+
+    private function deleteSubmissionFiles(Submission $submission): void
+    {
+        $paths = [
+            $submission->original_image_path,
+            $submission->annotated_image_path,
+            $submission->aligned_image_path,
+        ];
+
+        foreach ($paths as $path) {
+            if ($path) {
+                try {
+                    Storage::disk('public')->delete($path);
+                } catch (\Throwable $e) {
+                    // bỏ qua nếu file không tồn tại
+                }
+            }
+        }
+    }
+
+    private function recomputeBatchStatus(SubmissionBatch $batch, Exam $exam): void
+    {
+        $batch->refresh();
+
+        $finalStatus = match (true) {
+            (int) $batch->error_files > 0 && (int) $batch->success_files === 0 && (int) $batch->warning_files === 0 => 'failed',
+            (int) $batch->warning_files > 0 || (int) $batch->error_files > 0 => 'completed_with_warning',
+            default => 'completed',
+        };
+
+        $batch->update([
+            'status' => $finalStatus,
+            'finished_at' => now(),
+        ]);
+
+        ExamStatusUpdater::update($exam);
+    }
+
+    /**
+     * Giải quyết mã đề / nhóm thi để chấm và kiểm tra điều kiện tiền đề.
+     * Trả về [$exam, $examCode, $examGroup, $answerKeys, $aiUrl] hoặc JsonResponse lỗi.
+     */
+    private function resolveGradingContext(Request $request): array|JsonResponse
+    {
+        $examGroup = null;
+
+        if ($request->filled('exam_group_id')) {
+            $examGroup = ExamGroup::query()
+                ->with(['exam', 'examCode.answerKeys'])
+                ->findOrFail($request->integer('exam_group_id'));
+
+            if ((int) $examGroup->exam->teacher_id !== (int) $request->user()->id) {
+                abort(403, 'Bạn không có quyền chấm bài cho nhóm thi này.');
+            }
+
+            if (!$examGroup->examCode) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Nhóm thi này chưa gắn mã đề nên chưa thể chấm bài.',
+                ], 422);
+            }
+
+            $examCode = $examGroup->examCode;
+        } else {
+            $examCode = ExamCode::query()
+                ->with(['exam', 'answerKeys'])
+                ->findOrFail($request->integer('exam_code_id'));
+
+            $this->ensureOwner($request, $examCode);
+        }
+
+        $exam = $examCode->exam;
 
         $answerKeys = $examCode->answerKeys()
             ->orderBy('question_number')
@@ -208,7 +649,7 @@ class SubmissionController extends Controller
             ], 422);
         }
 
-        $aiUrl = rtrim(config('services.omr_ai.url'), '/');
+        $aiUrl = rtrim((string) config('services.omr_ai.url'), '/');
 
         if (!$aiUrl) {
             SystemLogWriter::write(
@@ -231,20 +672,31 @@ class SubmissionController extends Controller
             ], 500);
         }
 
+        return [$exam, $examCode, $examGroup, $answerKeys, $aiUrl];
+    }
+
+    private function createBatch(
+        User $user,
+        Request $request,
+        Exam $exam,
+        ExamCode $examCode,
+        ?ExamGroup $examGroup,
+        int $totalFiles
+    ): SubmissionBatch {
         $batchTitle = trim((string) $request->input('batch_title', ''));
 
         if ($batchTitle === '') {
             $batchTitle = 'Đợt chấm ' . now()->format('d/m/Y H:i');
         }
 
-        $batch = SubmissionBatch::create([
+        return SubmissionBatch::create([
             'exam_id' => $exam->id,
             'exam_code_id' => $examCode->id,
             'exam_group_id' => $examGroup?->id,
-            'teacher_id' => $request->user()->id,
+            'teacher_id' => $user->id,
             'title' => $batchTitle,
             'note' => $request->input('note'),
-            'total_files' => count($uploadedImages),
+            'total_files' => $totalFiles,
             'processed_files' => 0,
             'success_files' => 0,
             'warning_files' => 0,
@@ -252,253 +704,284 @@ class SubmissionController extends Controller
             'status' => 'processing',
             'started_at' => now(),
         ]);
+    }
 
-        $createdSubmissions = [];
-        $errors = [];
+    /**
+     * Chấm 1 ảnh: gửi AI, tính điểm, lưu submission + artifacts, tăng bộ đếm batch.
+     * Trả về ['submission' => array|null, 'error' => array|null].
+     */
+    private function gradeSingleImage(
+        User $user,
+        SubmissionBatch $batch,
+        Exam $exam,
+        ExamCode $examCode,
+        ?ExamGroup $examGroup,
+        array $answerKeys,
+        $file,
+        int $index,
+        string $aiUrl,
+        bool $storeOriginalImage,
+        bool $storeAnnotatedImage
+    ): array {
+        $originalImagePath = null;
+        $annotatedImagePath = null;
 
-        foreach ($uploadedImages as $index => $file) {
-            $originalImagePath = null;
-            $annotatedImagePath = null;
+        try {
+            $originalImagePath = $storeOriginalImage
+                ? $this->storeOriginalImage($file, $batch, $index)
+                : null;
 
-            try {
-                $originalImagePath = $storeOriginalImage
-                    ? $this->storeOriginalImage($file, $batch, $index)
-                    : null;
+            $response = Http::timeout(120)
+                ->attach(
+                    'image',
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                )
+                ->post($aiUrl . '/api/grade-omr', [
+                    'exam_id' => $exam->id,
+                    'exam_code' => $examCode->code,
+                    'question_count' => $exam->question_count,
+                    'answer_key' => json_encode($answerKeys, JSON_UNESCAPED_UNICODE),
+                ]);
 
-                $response = Http::timeout(120)
-                    ->attach(
-                        'image',
-                        file_get_contents($file->getRealPath()),
-                        $file->getClientOriginalName()
-                    )
-                    ->post($aiUrl . '/api/grade-omr', [
-                        'exam_id' => $exam->id,
-                        'exam_code' => $examCode->code,
-                        'question_count' => $exam->question_count,
-                        'answer_key' => json_encode($answerKeys, JSON_UNESCAPED_UNICODE),
-                    ]);
+            if (!$response->successful()) {
+                $errorPayload = $response->json();
 
-                if (!$response->successful()) {
-                    $errorPayload = $response->json();
+                $message = $errorPayload['message']
+                    ?? $errorPayload['detail']
+                    ?? 'AI Server xử lý thất bại.';
 
-                    $errors[] = [
-                        'filename' => $file->getClientOriginalName(),
-                        'message' => $errorPayload['message']
-                            ?? $errorPayload['detail']
-                            ?? 'AI Server xử lý thất bại.',
-                        'status_code' => $response->status(),
-                    ];
-
-                    $batch->increment('processed_files');
-                    $batch->increment('error_files');
-
-                    continue;
-                }
-
-                $payload = $response->json();
-
-                if (($payload['status'] ?? 'error') !== 'success') {
-                    $errors[] = [
-                        'filename' => $file->getClientOriginalName(),
-                        'message' => $payload['message'] ?? 'AI không thể chấm phiếu này.',
-                    ];
-
-                    $batch->increment('processed_files');
-                    $batch->increment('error_files');
-
-                    continue;
-                }
-
-                $annotatedImagePath = $storeAnnotatedImage
-                    ? $this->storeBase64Image(
-                        $payload['artifacts']['annotated_image_base64'] ?? null,
-                        $batch,
-                        $index,
-                        'annotated'
-                    )
-                    : null;
-
-                $studentCode = trim((string) ($payload['student_code'] ?? ''));
-                $answers = $payload['answers'] ?? [];
-                $warnings = $payload['warnings'] ?? [];
-                $detectedExamCode = trim((string) ($payload['detected_exam_code'] ?? $payload['exam_code'] ?? ''));
-                $sheetNumber = trim((string) ($payload['sheet_number'] ?? ''));
-
-                if (!is_array($answers)) {
-                    $answers = [];
-                }
-
-                if (!is_array($warnings)) {
-                    $warnings = [];
-                }
-
-                if ($studentCode === '') {
-                    $studentCode = 'UNKNOWN_' . now()->format('YmdHis') . '_' . ($index + 1);
-
-                    $alreadyHasMissingStudentCodeWarning = collect($warnings)
-                        ->contains(fn($warning) => ($warning['type'] ?? '') === 'missing_student_code');
-
-                    if (!$alreadyHasMissingStudentCodeWarning) {
-                        $warnings[] = [
-                            'type' => 'missing_student_code',
-                            'message' => 'AI chưa đọc được mã sinh viên. Hệ thống tạm lưu mã UNKNOWN.',
-                        ];
-                    }
-                }
-
-                if ($detectedExamCode !== '' && $detectedExamCode !== (string) $examCode->code) {
-                    $alreadyHasMismatchWarning = collect($warnings)
-                        ->contains(fn($warning) => ($warning['type'] ?? '') === 'exam_code_mismatch');
-
-                    if (!$alreadyHasMismatchWarning) {
-                        $warnings[] = [
-                            'type' => 'exam_code_mismatch',
-                            'selected_exam_code' => (string) $examCode->code,
-                            'detected_exam_code' => $detectedExamCode,
-                            'message' => "Mã đề AI đọc được là {$detectedExamCode}, khác mã đề đang chọn là {$examCode->code}. Bài vẫn được chấm theo mã đề đã chọn, cần kiểm tra lại.",
-                        ];
-                    }
-                }
-
-                $studentCodeKey = $studentCode !== ''
-                    ? StudentCodeHelper::matchKey($studentCode)
-                    : '';
-
-                $matchedStudent = null;
-
-                if ($studentCodeKey !== '' && !str_starts_with($studentCode, 'UNKNOWN_')) {
-                    $matchedStudent = SchoolStudent::query()
-                        ->where('student_code_key', $studentCodeKey)
-                        ->first();
-                }
-
-                $studentNameFromAi = trim((string) ($payload['student_name'] ?? ''));
-                $studentNameFromSchool = trim((string) ($matchedStudent?->full_name ?? ''));
-
-                $studentName = $studentNameFromSchool !== ''
-                    ? $studentNameFromSchool
-                    : ($studentNameFromAi !== '' ? $studentNameFromAi : null);
-
-                $multipleQuestionNumbers = collect($warnings)
-                    ->filter(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'multiple')
-                    ->pluck('question')
-                    ->filter()
-                    ->map(fn($question) => (int) $question)
-                    ->unique()
-                    ->values()
-                    ->toArray();
-
-                $gradeResult = $this->calculateScore(
-                    answerKeys: $answerKeys,
-                    studentAnswers: $answers,
-                    questionCount: (int) $exam->question_count,
-                    multipleQuestionNumbers: $multipleQuestionNumbers,
-                    scoreScale: (float) ($exam->score_scale ?: SystemSetting::getValue('omr_default_score_scale', 10))
-                );
-
-                $multipleCount = count($multipleQuestionNumbers);
-
-                $hasExamCodeMismatch = collect($warnings)
-                    ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'exam_code_mismatch');
-
-                $hasMissingStudentCode = collect($warnings)
-                    ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'missing_student_code');
-
-                $status = match (true) {
-                    $hasExamCodeMismatch || $hasMissingStudentCode => 'manual_review',
-                    count($warnings) > 0 || $multipleCount > 0 => 'warning',
-                    default => 'graded',
-                };
-
-                $submission = DB::transaction(function () use (
-                    $request,
+                return $this->failWithErrorSubmission(
+                    $user,
                     $batch,
                     $exam,
                     $examCode,
                     $examGroup,
-                    $studentCode,
-                    $studentCodeKey,
-                    $studentName,
-                    $answers,
-                    $warnings,
-                    $gradeResult,
-                    $payload,
                     $file,
                     $originalImagePath,
-                    $annotatedImagePath,
-                    $multipleCount,
-                    $status,
-                    $detectedExamCode,
-                    $sheetNumber,
-                ) {
-                    $submission = Submission::create([
-                        'submission_batch_id' => $batch->id,
-                        'exam_id' => $exam->id,
-                        'exam_code_id' => $examCode->id,
-                        'exam_group_id' => $examGroup?->id,
-                        'teacher_id' => $request->user()->id,
+                    $message,
+                    $index,
+                    $response->status()
+                );
+            }
 
-                        'student_code' => $studentCode,
-                        'student_code_key' => $studentCodeKey !== '' ? $studentCodeKey : null,
-                        'student_name' => $studentName,
-                        'sheet_number' => $sheetNumber !== '' ? $sheetNumber : null,
-                        'detected_exam_code' => $detectedExamCode !== '' ? $detectedExamCode : null,
+            $payload = $response->json();
 
-                        'original_filename' => $file->getClientOriginalName(),
-                        'original_image_path' => $originalImagePath,
-                        'aligned_image_path' => null,
-                        'annotated_image_path' => $annotatedImagePath,
+            if (($payload['status'] ?? 'error') !== 'success') {
+                return $this->failWithErrorSubmission(
+                    $user,
+                    $batch,
+                    $exam,
+                    $examCode,
+                    $examGroup,
+                    $file,
+                    $originalImagePath,
+                    $payload['message'] ?? 'AI không thể chấm phiếu này.',
+                    $index
+                );
+            }
 
-                        'total_questions' => $gradeResult['total_questions'],
-                        'correct_count' => $gradeResult['correct_count'],
-                        'wrong_count' => $gradeResult['wrong_count'],
-                        'blank_count' => $gradeResult['blank_count'],
-                        'multiple_count' => $multipleCount,
+            $annotatedImagePath = $storeAnnotatedImage
+                ? $this->storeBase64Image(
+                    $payload['artifacts']['annotated_image_base64'] ?? null,
+                    $batch,
+                    $index,
+                    'annotated'
+                )
+                : null;
 
-                        'score' => $gradeResult['score'],
-                        'status' => $status,
+            $studentCode = trim((string) ($payload['student_code'] ?? ''));
+            $answers = $payload['answers'] ?? [];
+            $warnings = $payload['warnings'] ?? [];
+            $detectedExamCode = trim((string) ($payload['detected_exam_code'] ?? $payload['exam_code'] ?? ''));
+            $sheetNumber = trim((string) ($payload['sheet_number'] ?? ''));
 
-                        'answers' => $answers,
-                        'final_answers' => null,
-                        'manual_overrides' => null,
-                        'result_details' => $gradeResult['details'],
-                        'warnings' => $warnings,
+            if (!is_array($answers)) {
+                $answers = [];
+            }
 
-                        'graded_by' => $request->user()->id,
-                        'graded_at' => now(),
+            if (!is_array($warnings)) {
+                $warnings = [];
+            }
+
+            if ($studentCode === '') {
+                $studentCode = 'UNKNOWN_' . now()->format('YmdHis') . '_' . ($index + 1);
+
+                $alreadyHasMissingStudentCodeWarning = collect($warnings)
+                    ->contains(fn($warning) => ($warning['type'] ?? '') === 'missing_student_code');
+
+                if (!$alreadyHasMissingStudentCodeWarning) {
+                    $warnings[] = [
+                        'type' => 'missing_student_code',
+                        'message' => 'AI chưa đọc được mã sinh viên. Hệ thống tạm lưu mã UNKNOWN.',
+                    ];
+                }
+            }
+
+            if ($detectedExamCode !== '' && $detectedExamCode !== (string) $examCode->code) {
+                $alreadyHasMismatchWarning = collect($warnings)
+                    ->contains(fn($warning) => ($warning['type'] ?? '') === 'exam_code_mismatch');
+
+                if (!$alreadyHasMismatchWarning) {
+                    $warnings[] = [
+                        'type' => 'exam_code_mismatch',
+                        'selected_exam_code' => (string) $examCode->code,
+                        'detected_exam_code' => $detectedExamCode,
+                        'message' => "Mã đề AI đọc được là {$detectedExamCode}, khác mã đề đang chọn là {$examCode->code}. Bài vẫn được chấm theo mã đề đã chọn, cần kiểm tra lại.",
+                    ];
+                }
+            }
+
+            $studentCodeKey = $studentCode !== ''
+                ? StudentCodeHelper::matchKey($studentCode)
+                : '';
+
+            $matchedStudent = null;
+
+            if ($studentCodeKey !== '' && !str_starts_with($studentCode, 'UNKNOWN_')) {
+                $matchedStudent = SchoolStudent::query()
+                    ->where('student_code_key', $studentCodeKey)
+                    ->first();
+            }
+
+            $studentNameFromAi = trim((string) ($payload['student_name'] ?? ''));
+            $studentNameFromSchool = trim((string) ($matchedStudent?->full_name ?? ''));
+
+            $studentName = $studentNameFromSchool !== ''
+                ? $studentNameFromSchool
+                : ($studentNameFromAi !== '' ? $studentNameFromAi : null);
+
+            $multipleQuestionNumbers = collect($warnings)
+                ->filter(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'multiple')
+                ->pluck('question')
+                ->filter()
+                ->map(fn($question) => (int) $question)
+                ->unique()
+                ->values()
+                ->toArray();
+
+            $gradeResult = $this->calculateScore(
+                answerKeys: $answerKeys,
+                studentAnswers: $answers,
+                questionCount: (int) $exam->question_count,
+                multipleQuestionNumbers: $multipleQuestionNumbers,
+                scoreScale: (float) ($exam->score_scale ?: SystemSetting::getValue('omr_default_score_scale', 10))
+            );
+
+            $multipleCount = count($multipleQuestionNumbers);
+
+            $hasExamCodeMismatch = collect($warnings)
+                ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'exam_code_mismatch');
+
+            $hasMissingStudentCode = collect($warnings)
+                ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'missing_student_code');
+
+            $status = match (true) {
+                $hasExamCodeMismatch || $hasMissingStudentCode => 'manual_review',
+                count($warnings) > 0 || $multipleCount > 0 => 'warning',
+                default => 'graded',
+            };
+
+            $submission = DB::transaction(function () use (
+                $user,
+                $batch,
+                $exam,
+                $examCode,
+                $examGroup,
+                $studentCode,
+                $studentCodeKey,
+                $studentName,
+                $answers,
+                $warnings,
+                $gradeResult,
+                $payload,
+                $file,
+                $originalImagePath,
+                $annotatedImagePath,
+                $multipleCount,
+                $status,
+                $detectedExamCode,
+                $sheetNumber,
+            ) {
+                $submission = Submission::create([
+                    'submission_batch_id' => $batch->id,
+                    'exam_id' => $exam->id,
+                    'exam_code_id' => $examCode->id,
+                    'exam_group_id' => $examGroup?->id,
+                    'teacher_id' => $user->id,
+
+                    'student_code' => $studentCode,
+                    'student_code_key' => $studentCodeKey !== '' ? $studentCodeKey : null,
+                    'student_name' => $studentName,
+                    'sheet_number' => $sheetNumber !== '' ? $sheetNumber : null,
+                    'detected_exam_code' => $detectedExamCode !== '' ? $detectedExamCode : null,
+
+                    'original_filename' => $file->getClientOriginalName(),
+                    'original_image_path' => $originalImagePath,
+                    'aligned_image_path' => null,
+                    'annotated_image_path' => $annotatedImagePath,
+
+                    'total_questions' => $gradeResult['total_questions'],
+                    'correct_count' => $gradeResult['correct_count'],
+                    'wrong_count' => $gradeResult['wrong_count'],
+                    'blank_count' => $gradeResult['blank_count'],
+                    'multiple_count' => $multipleCount,
+
+                    'score' => $gradeResult['score'],
+                    'status' => $status,
+
+                    'answers' => $answers,
+                    'final_answers' => null,
+                    'manual_overrides' => null,
+                    'result_details' => $gradeResult['details'],
+                    'warnings' => $warnings,
+
+                    'graded_by' => $user->id,
+                    'graded_at' => now(),
+                ]);
+
+                if ($originalImagePath !== null) {
+                    SubmissionArtifact::create([
+                        'submission_id' => $submission->id,
+                        'artifact_type' => 'original',
+                        'file_path' => $originalImagePath,
+                        'sort_order' => 1,
+                        'meta' => [
+                            'original_filename' => $file->getClientOriginalName(),
+                            'mime_type' => $file->getClientMimeType(),
+                            'size' => $file->getSize(),
+                        ],
                     ]);
+                }
 
-                    if ($originalImagePath !== null) {
-                        SubmissionArtifact::create([
-                            'submission_id' => $submission->id,
-                            'artifact_type' => 'original',
-                            'file_path' => $originalImagePath,
-                            'sort_order' => 1,
-                            'meta' => [
-                                'original_filename' => $file->getClientOriginalName(),
-                                'mime_type' => $file->getClientMimeType(),
-                                'size' => $file->getSize(),
-                            ],
-                        ]);
-                    }
+                if ($annotatedImagePath !== null) {
+                    SubmissionArtifact::create([
+                        'submission_id' => $submission->id,
+                        'artifact_type' => 'annotated',
+                        'file_path' => $annotatedImagePath,
+                        'sort_order' => 2,
+                        'meta' => [
+                            'source' => 'ai_server',
+                            'type' => $payload['artifacts']['annotated_type'] ?? 'aligned_full_paper',
+                        ],
+                    ]);
+                }
 
-                    if ($annotatedImagePath !== null) {
-                        SubmissionArtifact::create([
-                            'submission_id' => $submission->id,
-                            'artifact_type' => 'annotated',
-                            'file_path' => $annotatedImagePath,
-                            'sort_order' => 2,
-                            'meta' => [
-                                'source' => 'ai_server',
-                                'type' => $payload['artifacts']['annotated_type'] ?? 'aligned_full_paper',
-                            ],
-                        ]);
-                    }
+                return $submission;
+            });
 
-                    return $submission;
-                });
+            $batch->increment('processed_files');
 
-                $createdSubmissions[] = [
+            if ($status === 'graded') {
+                $batch->increment('success_files');
+            } elseif ($status === 'warning' || $status === 'manual_review') {
+                $batch->increment('warning_files');
+            } else {
+                $batch->increment('error_files');
+            }
+
+            return [
+                'submission' => [
                     'id' => $submission->id,
                     'student_code' => $submission->student_code,
                     'detected_exam_code' => $submission->detected_exam_code,
@@ -516,28 +999,187 @@ class SubmissionController extends Controller
                     'annotated_image_url' => $submission->annotated_image_path
                         ? asset('storage/' . ltrim($submission->annotated_image_path, '/'))
                         : null,
-                ];
+                ],
+                'error' => null,
+            ];
+        } catch (\Throwable $e) {
+            return $this->failWithErrorSubmission(
+                $user,
+                $batch,
+                $exam,
+                $examCode,
+                $examGroup,
+                $file,
+                $originalImagePath,
+                $e->getMessage(),
+                $index
+            );
+        }
+    }
 
-                $batch->increment('processed_files');
+    /**
+     * Tăng bộ đếm lỗi của batch, lưu lại bản ghi "ảnh lỗi" (ảnh gốc + lý do)
+     * để giảng viên thấy được và chấm lại sau. Trả về mảng error cho client.
+     */
+    private function failWithErrorSubmission(
+        User $user,
+        SubmissionBatch $batch,
+        Exam $exam,
+        ExamCode $examCode,
+        ?ExamGroup $examGroup,
+        $file,
+        ?string $originalImagePath,
+        string $message,
+        int $index,
+        ?int $statusCode = null
+    ): array {
+        $batch->increment('processed_files');
+        $batch->increment('error_files');
 
-                if ($status === 'graded') {
-                    $batch->increment('success_files');
-                } elseif ($status === 'warning' || $status === 'manual_review') {
-                    $batch->increment('warning_files');
-                } else {
-                    $batch->increment('error_files');
-                }
+        $errorSubmission = null;
+
+        try {
+            $errorSubmission = $this->createErrorSubmission(
+                $user,
+                $batch,
+                $exam,
+                $examCode,
+                $examGroup,
+                $file,
+                $originalImagePath,
+                $message,
+                $index
+            );
+        } catch (\Throwable $e) {
+            // Không chặn luồng chấm nếu lưu bản ghi lỗi thất bại.
+        }
+
+        $error = [
+            'filename' => $file->getClientOriginalName(),
+            'message' => $message,
+        ];
+
+        if ($statusCode !== null) {
+            $error['status_code'] = $statusCode;
+        }
+
+        if ($errorSubmission !== null) {
+            $error['submission_id'] = $errorSubmission->id;
+            $error['original_image_url'] = $errorSubmission->original_image_path
+                ? asset('storage/' . ltrim($errorSubmission->original_image_path, '/'))
+                : null;
+        }
+
+        return [
+            'submission' => null,
+            'error' => $error,
+        ];
+    }
+
+    /**
+     * Lưu bản ghi Submission status='error' cho ảnh không chấm được.
+     * Luôn cố gắng lưu ảnh gốc để xem lại, kể cả khi cấu hình tắt lưu ảnh.
+     */
+    private function createErrorSubmission(
+        User $user,
+        SubmissionBatch $batch,
+        Exam $exam,
+        ExamCode $examCode,
+        ?ExamGroup $examGroup,
+        $file,
+        ?string $originalImagePath,
+        string $message,
+        int $index
+    ): Submission {
+        if ($originalImagePath === null) {
+            try {
+                $originalImagePath = $this->storeOriginalImage($file, $batch, $index);
             } catch (\Throwable $e) {
-                $errors[] = [
-                    'filename' => $file->getClientOriginalName(),
-                    'message' => $e->getMessage(),
-                ];
-
-                $batch->increment('processed_files');
-                $batch->increment('error_files');
+                $originalImagePath = null;
             }
         }
 
+        return DB::transaction(function () use (
+            $user,
+            $batch,
+            $exam,
+            $examCode,
+            $examGroup,
+            $file,
+            $originalImagePath,
+            $message
+        ) {
+            $submission = Submission::create([
+                'submission_batch_id' => $batch->id,
+                'exam_id' => $exam->id,
+                'exam_code_id' => $examCode->id,
+                'exam_group_id' => $examGroup?->id,
+                'teacher_id' => $user->id,
+
+                'student_code' => '',
+                'student_code_key' => null,
+                'student_name' => null,
+                'sheet_number' => null,
+                'detected_exam_code' => null,
+
+                'original_filename' => $file->getClientOriginalName(),
+                'original_image_path' => $originalImagePath,
+                'aligned_image_path' => null,
+                'annotated_image_path' => null,
+
+                'total_questions' => (int) $exam->question_count,
+                'correct_count' => 0,
+                'wrong_count' => 0,
+                'blank_count' => 0,
+                'multiple_count' => 0,
+
+                'score' => 0,
+                'status' => 'error',
+
+                'answers' => null,
+                'final_answers' => null,
+                'manual_overrides' => null,
+                'result_details' => null,
+                'warnings' => [
+                    [
+                        'type' => 'grading_error',
+                        'message' => $message,
+                    ],
+                ],
+
+                'graded_by' => $user->id,
+                'graded_at' => now(),
+            ]);
+
+            if ($originalImagePath !== null) {
+                SubmissionArtifact::create([
+                    'submission_id' => $submission->id,
+                    'artifact_type' => 'original',
+                    'file_path' => $originalImagePath,
+                    'sort_order' => 1,
+                    'meta' => [
+                        'original_filename' => $file->getClientOriginalName(),
+                        'mime_type' => $file->getClientMimeType(),
+                        'size' => $file->getSize(),
+                    ],
+                ]);
+            }
+
+            return $submission;
+        });
+    }
+
+    /**
+     * Chốt batch: cập nhật trạng thái cuối, ghi log hệ thống, cập nhật trạng thái kỳ thi.
+     * Trả về mảng tóm tắt batch cho client.
+     */
+    private function finalizeBatch(
+        SubmissionBatch $batch,
+        Exam $exam,
+        ExamCode $examCode,
+        ?ExamGroup $examGroup,
+        array $errors = []
+    ): array {
         $batch->refresh();
 
         $finalStatus = match (true) {
@@ -550,6 +1192,13 @@ class SubmissionController extends Controller
             'status' => $finalStatus,
             'finished_at' => now(),
         ]);
+
+        $createdSubmissionIds = Submission::query()
+            ->where('submission_batch_id', $batch->id)
+            ->orderBy('id')
+            ->pluck('id')
+            ->values()
+            ->toArray();
 
         SystemLogWriter::write(
             'grading',
@@ -570,36 +1219,28 @@ class SubmissionController extends Controller
                 'warning_files' => $batch->warning_files,
                 'error_files' => $batch->error_files,
                 'status' => $batch->status,
-                'created_submission_ids' => collect($createdSubmissions)->pluck('id')->values()->toArray(),
-                'error_count' => count($errors),
+                'created_submission_ids' => $createdSubmissionIds,
+                'error_count' => count($errors) > 0 ? count($errors) : $batch->error_files,
                 'errors' => array_slice($errors, 0, 10),
             ]
         );
 
         ExamStatusUpdater::update($exam);
 
-        return response()->json([
-            'status' => count($createdSubmissions) > 0 ? 'success' : 'error',
-            'message' => count($createdSubmissions) > 0
-                ? 'Đã xử lý đợt chấm bài.'
-                : 'Không có bài nào được chấm thành công.',
-            'batch' => [
-                'id' => $batch->id,
-                'title' => $batch->title,
-                'exam_group_id' => $batch->exam_group_id,
-                'total_files' => $batch->total_files,
-                'processed_files' => $batch->processed_files,
-                'success_files' => $batch->success_files,
-                'warning_files' => $batch->warning_files,
-                'error_files' => $batch->error_files,
-                'status' => $batch->status,
-            ],
-            'submissions' => $createdSubmissions,
-            'errors' => $errors,
-        ], count($createdSubmissions) > 0 ? 200 : 422);
+        return [
+            'id' => $batch->id,
+            'title' => $batch->title,
+            'exam_group_id' => $batch->exam_group_id,
+            'total_files' => $batch->total_files,
+            'processed_files' => $batch->processed_files,
+            'success_files' => $batch->success_files,
+            'warning_files' => $batch->warning_files,
+            'error_files' => $batch->error_files,
+            'status' => $batch->status,
+        ];
     }
 
-    public function show(Request $request, Submission $submission): View
+    public function show(Request $request, Submission $submission): View|\Illuminate\Http\RedirectResponse
     {
         $this->ensurePermission($request, 'result.view');
 
@@ -616,10 +1257,18 @@ class SubmissionController extends Controller
             abort(403, 'Bạn không có quyền xem bài chấm này.');
         }
 
+        // Bản ghi ảnh lỗi không có dữ liệu chấm để hiển thị chi tiết -> quay về danh sách.
+        if ($submission->status === 'error') {
+            return redirect()
+                ->route('teacher.grading.index', $request->query())
+                ->with('warning', 'Ảnh này chưa chấm được. Hãy mở "Ảnh lỗi" để xem ảnh gốc và chấm lại.');
+        }
+
         $navQuery = Submission::query()
             ->whereHas('exam', function ($query) use ($request) {
                 $query->where('teacher_id', $request->user()->id);
-            });
+            })
+            ->where('status', '!=', 'error');
 
         if ($request->filled('batch_id')) {
             $navQuery->where('submission_batch_id', $request->integer('batch_id'));
@@ -1156,6 +1805,17 @@ class SubmissionController extends Controller
     private function ensurePermission(Request $request, string $permission): void
     {
         abort_unless($request->user()?->hasPermission($permission), 403);
+    }
+
+    private function ensureGradePermission(Request $request): void
+    {
+        $user = $request->user();
+
+        abort_unless(
+            ($user?->hasPermission('submission.upload') ?? false)
+                && ($user?->hasPermission('submission.grade') ?? false),
+            403
+        );
     }
 
     private function ensureOwner(Request $request, ExamCode $examCode): void

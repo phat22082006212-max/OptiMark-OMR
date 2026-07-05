@@ -1,5 +1,5 @@
 @if (!empty($items))
-    <nav aria-label="Breadcrumb" class="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+    <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-[12px] text-slate-500 dark:text-slate-400">
         @foreach ($items as $index => $item)
             @php
                 $isLast = $index === count($items) - 1;
@@ -9,24 +9,22 @@
             @endphp
 
             @if ($index > 0)
-                <span class="material-symbols-outlined text-[14px] text-slate-400 dark:text-slate-500">
-                    chevron_right
-                </span>
+                <x-icon name="chevron_right" class="text-[15px] text-slate-300 dark:text-slate-600" />
             @endif
 
             @if (!$isLast && $url)
                 <a href="{{ $url }}"
-                    class="inline-flex items-center gap-1 font-medium transition hover:text-blue-700 dark:hover:text-blue-300">
+                    class="inline-flex items-center gap-1.5 font-medium transition hover:text-sky-600 dark:hover:text-sky-400">
                     @if ($icon)
-                        <span class="material-symbols-outlined text-[14px]">{{ $icon }}</span>
+                        <x-icon :name="$icon" class="text-[15px]" />
                     @endif
 
                     <span>{{ $label }}</span>
                 </a>
             @else
-                <span class="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                     @if ($icon)
-                        <span class="material-symbols-outlined text-[14px]">{{ $icon }}</span>
+                        <x-icon :name="$icon" class="text-[15px]" />
                     @endif
 
                     <span>{{ $label }}</span>

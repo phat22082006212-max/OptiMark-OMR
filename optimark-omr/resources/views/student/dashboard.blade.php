@@ -65,25 +65,25 @@
 
         <section class="app-card overflow-hidden ui-reveal">
             <div class="relative px-4 py-4">
-                <div class="absolute right-0 top-0 h-24 w-24 bg-blue-100 opacity-70 blur-2xl dark:bg-blue-900/40"></div>
+                <div class="absolute right-0 top-0 h-24 w-24 bg-sky-100 opacity-70 blur-2xl dark:bg-sky-900/40"></div>
 
                 <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="flex min-w-0 items-start gap-3">
                         <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                            <span class="material-symbols-outlined text-[26px]">school</span>
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                            <x-icon name="school" class="text-[26px]" />
                         </div>
 
                         <div class="min-w-0">
                             <div class="mb-2 flex flex-wrap items-center gap-2">
                                 <span
-                                    class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                                    <span class="material-symbols-outlined text-[14px]">verified</span>
+                                    class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                    <x-icon name="verified" class="text-[14px]" />
                                     OptiMark OMR
                                 </span>
 
                                 <span
-                                    class="inline-flex items-center rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                    class="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                     Kết quả đã công bố
                                 </span>
                             </div>
@@ -102,7 +102,7 @@
                     <div class="flex shrink-0 flex-wrap gap-2">
                         @if ($canViewStudentScore)
                             <a href="{{ route('student.results.index') }}" class="app-btn-primary">
-                                <span class="material-symbols-outlined text-[15px]">analytics</span>
+                                <x-icon name="analytics" class="text-[15px]" />
                                 Xem kết quả
                             </a>
                         @endif
@@ -113,9 +113,9 @@
 
         @if (!$schoolStudent)
             <section
-                class="rounded-[2px] border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                 <div class="flex items-start gap-2">
-                    <span class="material-symbols-outlined mt-0.5 text-[18px]">warning</span>
+                    <x-icon name="warning" class="mt-0.5 text-[18px]" />
 
                     <div>
                         <div class="font-bold">Tài khoản chưa liên kết hồ sơ sinh viên</div>
@@ -126,8 +126,8 @@
                 </div>
             </section>
         @else
-            <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
-                <div class="app-card p-3 ui-reveal xl:col-span-1">
+            <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="app-card p-3 ui-reveal">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -141,8 +141,8 @@
                         </div>
 
                         <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-                            <span class="material-symbols-outlined text-[20px]">badge</span>
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                            <x-icon name="badge" class="text-[20px]" />
                         </div>
                     </div>
 
@@ -151,21 +151,21 @@
                     </div>
                 </div>
 
-                <div class="app-card p-3 ui-reveal xl:col-span-1">
+                <div class="app-card p-3 ui-reveal">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Bài đã công bố
                             </div>
 
-                            <div class="mt-1 text-[24px] font-extrabold text-blue-700 dark:text-blue-300">
+                            <div class="mt-1 text-[24px] font-extrabold text-sky-700 dark:text-sky-300">
                                 {{ number_format($publishedCount) }}
                             </div>
                         </div>
 
                         <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
-                            <span class="material-symbols-outlined text-[20px]">fact_check</span>
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                            <x-icon name="fact_check" class="text-[20px]" />
                         </div>
                     </div>
 
@@ -174,7 +174,7 @@
                     </div>
                 </div>
 
-                <div class="app-card p-3 ui-reveal xl:col-span-1">
+                <div class="app-card p-3 ui-reveal">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -187,8 +187,8 @@
                         </div>
 
                         <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            <span class="material-symbols-outlined text-[20px]">monitoring</span>
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            <x-icon name="monitoring" class="text-[20px]" />
                         </div>
                     </div>
 
@@ -197,7 +197,7 @@
                     </div>
                 </div>
 
-                <div class="app-card p-3 ui-reveal xl:col-span-1">
+                <div class="app-card p-3 ui-reveal">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -210,8 +210,8 @@
                         </div>
 
                         <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                            <span class="material-symbols-outlined text-[20px]">military_tech</span>
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                            <x-icon name="military_tech" class="text-[20px]" />
                         </div>
                     </div>
 
@@ -220,7 +220,7 @@
                     </div>
                 </div>
 
-                <div class="app-card p-3 ui-reveal xl:col-span-1">
+                <div class="app-card p-3 ui-reveal">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -233,8 +233,8 @@
                         </div>
 
                         <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                            <span class="material-symbols-outlined text-[20px]">trending_down</span>
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                            <x-icon name="trending_down" class="text-[20px]" />
                         </div>
                     </div>
 
@@ -243,7 +243,7 @@
                     </div>
                 </div>
 
-                <div class="app-card p-3 ui-reveal xl:col-span-1">
+                <div class="app-card p-3 ui-reveal">
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -256,8 +256,8 @@
                         </div>
 
                         <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
-                            <span class="material-symbols-outlined text-[20px]">warning</span>
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
+                            <x-icon name="warning" class="text-[20px]" />
                         </div>
                     </div>
 
@@ -275,10 +275,7 @@
                                 <div>
                                     <h2
                                         class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                                        <span
-                                            class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                            history
-                                        </span>
+                                        <x-icon name="history" class="text-[17px] text-sky-700 dark:text-sky-300" />
                                         Kết quả gần đây
                                     </h2>
 
@@ -289,9 +286,9 @@
 
                                 @if ($canViewStudentScore)
                                     <a href="{{ route('student.results.index') }}"
-                                        class="inline-flex h-8 w-fit items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                        class="inline-flex h-8 w-fit items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
                                         Xem tất cả
-                                        <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+                                        <x-icon name="arrow_forward" class="text-[14px]" />
                                     </a>
                                 @endif
                             </div>
@@ -299,29 +296,29 @@
 
                         <div class="app-card-body">
                             @if ($publishedSubmissions->count() > 0)
-                                <div class="overflow-x-auto">
+                                <div class="hidden max-h-[60vh] overflow-auto rounded-lg border border-slate-100 md:block dark:border-slate-800">
                                     <table class="w-full min-w-[860px] table-fixed text-left text-[10px]">
                                         <colgroup>
                                             <col class="w-[12%]">
                                             <col class="w-[28%]">
-                                            <col class="w-[11%]">
-                                            <col class="w-[10%]">
-                                            <col class="w-[13%]">
+                                            <col class="w-[11%] hidden md:table-column">
+                                            <col class="w-[10%] hidden md:table-column">
+                                            <col class="w-[13%] hidden md:table-column">
                                             <col class="w-[9%]">
-                                            <col class="w-[10%]">
+                                            <col class="w-[10%] hidden md:table-column">
                                             <col class="w-[7%]">
                                         </colgroup>
 
                                         <thead
-                                            class="bg-slate-50 text-[9px] uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                                            class="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase text-slate-500 shadow-[0_1px_0_rgba(15,23,42,0.06)] dark:bg-slate-950 dark:text-slate-400">
                                             <tr>
                                                 <th class="px-2 py-2">Mã HP</th>
                                                 <th class="px-2 py-2">Học phần</th>
-                                                <th class="px-2 py-2">Nhóm</th>
-                                                <th class="px-2 py-2">Mã đề</th>
-                                                <th class="px-2 py-2">Công bố</th>
+                                                <th class="px-2 py-2 col-secondary">Nhóm</th>
+                                                <th class="px-2 py-2 col-secondary">Mã đề</th>
+                                                <th class="px-2 py-2 col-secondary">Công bố</th>
                                                 <th class="px-2 py-2">Điểm</th>
-                                                <th class="px-2 py-2">Cảnh báo</th>
+                                                <th class="px-2 py-2 col-secondary">Cảnh báo</th>
                                                 <th class="px-2 py-2 text-right">Xem</th>
                                             </tr>
                                         </thead>
@@ -361,7 +358,7 @@
                                                         </div>
                                                     </td>
 
-                                                    <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300">
+                                                    <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300 col-secondary">
                                                         <div class="truncate"
                                                             title="{{ $submission->examGroup?->group_name }}">
                                                             {{ $submission->examGroup?->group_name ?: '--' }}
@@ -369,24 +366,24 @@
                                                     </td>
 
                                                     <td
-                                                        class="px-2 py-2 align-top font-mono font-bold text-blue-700 dark:text-blue-300">
+                                                        class="px-2 py-2 align-top font-mono font-bold text-sky-700 dark:text-sky-300 col-secondary">
                                                         {{ $submission->examCode?->code ?: '--' }}
                                                     </td>
 
-                                                    <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300">
+                                                    <td class="px-2 py-2 align-top text-slate-600 dark:text-slate-300 col-secondary">
                                                         {{ $shortDate($submission->examGroup?->results_published_at) }}
                                                     </td>
 
                                                     <td class="px-2 py-2 align-top">
                                                         <span
-                                                            class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                            class="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                                             {{ $scoreText($submission->score) }}
                                                         </span>
                                                     </td>
 
-                                                    <td class="px-2 py-2 align-top">
+                                                    <td class="px-2 py-2 align-top col-secondary">
                                                         <span
-                                                            class="inline-flex rounded-[2px] border px-2 py-1 text-[9px] font-bold {{ $rowWarningClass }}">
+                                                            class="inline-flex rounded-lg border px-2 py-1 text-[9px] font-bold {{ $rowWarningClass }}">
                                                             {{ $rowWarningLabel }}
                                                         </span>
                                                     </td>
@@ -394,10 +391,9 @@
                                                     <td class="px-2 py-2 text-right align-top">
                                                         @if ($canViewStudentScore)
                                                             <a href="{{ route('student.results.show', $submission) }}"
-                                                                class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+                                                                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-sky-200 bg-white text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300"
                                                                 title="Xem chi tiết">
-                                                                <span
-                                                                    class="material-symbols-outlined text-[14px]">visibility</span>
+                                                                <x-icon name="visibility" class="text-[14px]" />
                                                             </a>
                                                         @endif
                                                     </td>
@@ -406,12 +402,62 @@
                                         </tbody>
                                     </table>
                                 </div>
+
+                                <div class="space-y-2 md:hidden">
+                                    @foreach ($publishedSubmissions as $submission)
+                                        @php
+                                            $rowHasWarning = $hasWarning($submission);
+                                            $rowWarningLabel =
+                                                (int) ($submission->multiple_count ?? 0) > 0
+                                                    ? 'Tô đôi'
+                                                    : ($rowHasWarning ? 'Có cảnh báo' : 'Không cảnh báo');
+                                            $rowWarningClass = $rowHasWarning
+                                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
+                                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300';
+                                        @endphp
+
+                                        <div
+                                            class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                            <div class="flex items-start justify-between gap-3">
+                                                <div class="min-w-0">
+                                                    <div class="text-[13px] font-bold leading-snug text-slate-900 dark:text-slate-100">
+                                                        {{ $submission->exam?->subject_name ?: '--' }}
+                                                    </div>
+                                                    <div class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                                        {{ $submission->exam?->subject_code ?: '--' }}
+                                                        · Mã đề {{ $submission->examCode?->code ?: '--' }}
+                                                    </div>
+                                                </div>
+
+                                                <span
+                                                    class="inline-flex shrink-0 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[14px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                    {{ $scoreText($submission->score) }}
+                                                </span>
+                                            </div>
+
+                                            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                                                <span
+                                                    class="inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-bold {{ $rowWarningClass }}">
+                                                    {{ $rowWarningLabel }}
+                                                </span>
+
+                                                @if ($canViewStudentScore)
+                                                    <a href="{{ route('student.results.show', $submission) }}"
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
+                                                        <x-icon name="visibility" class="text-[14px]" />
+                                                        Xem
+                                                    </a>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
                             @else
                                 <div
-                                    class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
+                                    class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
                                     <div
-                                        class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-                                        <span class="material-symbols-outlined text-[24px]">analytics</span>
+                                        class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                                        <x-icon name="analytics" class="text-[24px]" />
                                     </div>
 
                                     <div class="mt-3 text-[13px] font-bold text-slate-900 dark:text-slate-100">
@@ -430,9 +476,7 @@
                 <aside class="space-y-4">
                     <section class="app-card p-4 ui-reveal">
                         <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
-                                person
-                            </span>
+                            <x-icon name="person" class="text-[17px] text-emerald-700 dark:text-emerald-300" />
                             Hồ sơ sinh viên
                         </h2>
 
@@ -457,7 +501,7 @@
                                 class="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
                                 <span class="text-slate-500 dark:text-slate-400">Tình trạng</span>
                                 <span
-                                    class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                    class="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                     {{ $schoolStudent->student_status ?: 'Đang học' }}
                                 </span>
                             </div>
@@ -472,7 +516,7 @@
 
                             <div class="flex items-center justify-between gap-3">
                                 <span class="text-slate-500 dark:text-slate-400">Kết quả</span>
-                                <span class="font-bold text-blue-700 dark:text-blue-300">
+                                <span class="font-bold text-sky-700 dark:text-sky-300">
                                     {{ number_format($publishedCount) }} bài
                                 </span>
                             </div>
@@ -481,16 +525,14 @@
 
                     <section class="app-card p-4 ui-reveal">
                         <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                event_available
-                            </span>
+                            <x-icon name="event_available" class="text-[17px] text-sky-700 dark:text-sky-300" />
                             Bài thi gần nhất
                         </h2>
 
                         @if ($latestSubmission)
                             <div
-                                class="mt-3 rounded-[2px] border border-blue-200 bg-blue-50 p-3 dark:border-blue-900 dark:bg-blue-950/40">
-                                <div class="font-mono text-[10px] font-bold text-blue-700 dark:text-blue-300">
+                                class="mt-3 rounded-lg border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/40">
+                                <div class="font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
                                     {{ $latestSubmission->exam?->subject_code ?: '--' }}
                                 </div>
 
@@ -502,22 +544,22 @@
                                 <div
                                     class="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-600 dark:text-slate-300">
                                     <span>{{ $shortDate($latestSubmission->examGroup?->results_published_at) }}</span>
-                                    <span class="font-bold text-blue-700 dark:text-blue-300">
+                                    <span class="font-bold text-sky-700 dark:text-sky-300">
                                         {{ $scoreText($latestSubmission->score) }}
                                     </span>
                                 </div>
 
                                 @if ($canViewStudentScore)
                                     <a href="{{ route('student.results.show', $latestSubmission) }}"
-                                        class="mt-3 inline-flex h-8 w-full items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white hover:bg-blue-800">
-                                        <span class="material-symbols-outlined text-[15px]">visibility</span>
+                                        class="mt-3 inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-sky-600 px-3 text-[11px] font-semibold text-white hover:bg-sky-700">
+                                        <x-icon name="visibility" class="text-[15px]" />
                                         Xem chi tiết
                                     </a>
                                 @endif
                             </div>
                         @else
                             <div
-                                class="mt-3 rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+                                class="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
                                 Chưa có bài thi được công bố.
                             </div>
                         @endif
@@ -525,23 +567,21 @@
 
                     <section class="app-card p-4 ui-reveal">
                         <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-amber-700 dark:text-amber-300">
-                                tips_and_updates
-                            </span>
+                            <x-icon name="tips_and_updates" class="text-[17px] text-amber-700 dark:text-amber-300" />
                             Ghi chú
                         </h2>
 
                         <div class="mt-3 space-y-2 text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-                            <div class="rounded-[2px] bg-slate-50 p-3 dark:bg-slate-950">
+                            <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
                                 Điểm chỉ hiển thị sau khi giảng viên công bố.
                             </div>
 
-                            <div class="rounded-[2px] bg-slate-50 p-3 dark:bg-slate-950">
+                            <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
                                 Nếu không thấy kết quả, hãy kiểm tra đúng tài khoản MSSV hoặc liên hệ giảng viên/quản trị
                                 viên.
                             </div>
 
-                            <div class="rounded-[2px] bg-slate-50 p-3 dark:bg-slate-950">
+                            <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
                                 Câu tô đôi được tính là cảnh báo và không cộng điểm cho câu đó.
                             </div>
                         </div>

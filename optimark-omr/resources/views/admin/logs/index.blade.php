@@ -21,7 +21,7 @@
 
         $groupClasses = [
             'user' =>
-                'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300',
+                'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300',
             'auth' =>
                 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
             'security' =>
@@ -73,19 +73,19 @@
                     <div class="min-w-0">
                         <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span
-                                class="inline-flex items-center gap-1 rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
-                                <span class="material-symbols-outlined text-[14px]">history</span>
+                                class="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
+                                <x-icon name="history" class="text-[14px]" />
                                 System Logs
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                 {{ number_format($summary['total_logs'] ?? 0) }} dòng log
                             </span>
 
                             @if ($hasFilter)
                                 <span
-                                    class="inline-flex items-center rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                    class="inline-flex items-center rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
                                     Đang lọc
                                 </span>
                             @endif
@@ -102,8 +102,8 @@
                     </div>
 
                     <a href="{{ route('admin.dashboard') }}"
-                        class="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                        <span class="material-symbols-outlined text-[15px]">dashboard</span>
+                        class="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                        <x-icon name="dashboard" class="text-[15px]" />
                         Dashboard
                     </a>
                 </div>
@@ -121,10 +121,10 @@
             </div>
 
             <div class="app-card p-4 ui-reveal">
-                <div class="text-[10px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                <div class="text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300">
                     Hôm nay
                 </div>
-                <div class="mt-2 text-[26px] font-extrabold text-blue-700 dark:text-blue-300">
+                <div class="mt-2 text-[26px] font-extrabold text-sky-700 dark:text-sky-300">
                     {{ number_format($summary['today_logs'] ?? 0) }}
                 </div>
             </div>
@@ -150,13 +150,12 @@
 
         <section class="app-card ui-reveal">
             <div class="app-card-header">
-                <form method="GET" action="{{ route('admin.logs.index') }}"
+                <form method="GET" action="{{ route('admin.logs.index') }}" data-auto-filter="logs-filter"
+                    data-results-target="#logs-results"
                     class="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
                     <div>
                         <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-violet-700 dark:text-violet-300">
-                                manage_search
-                            </span>
+                            <x-icon name="manage_search" class="text-[17px] text-violet-700 dark:text-violet-300" />
                             Tra cứu nhật ký
                         </h2>
 
@@ -167,7 +166,7 @@
 
                     <div class="grid w-full grid-cols-1 gap-2 md:grid-cols-5 xl:max-w-[920px]">
                         <select name="action_group"
-                            class="h-10 rounded-[2px] border border-slate-300 bg-white px-2 text-[11px] font-semibold leading-normal text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900">
+                            class="h-10 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold leading-normal text-slate-700 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-900">
                             <option value="">Tất cả nhóm</option>
                             @foreach ($actionGroups as $group)
                                 <option value="{{ $group }}" @selected(request('action_group') === $group)>
@@ -177,54 +176,47 @@
                         </select>
 
                         <input type="date" name="date_from" value="{{ request('date_from') }}"
-                            class="h-10 rounded-[2px] border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900">
+                            class="h-10 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-900">
 
                         <input type="date" name="date_to" value="{{ request('date_to') }}"
-                            class="h-10 rounded-[2px] border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900">
+                            class="h-10 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-900">
 
                         <input type="text" name="keyword" value="{{ request('keyword') }}"
                             placeholder="Tên, IP, mô tả..."
-                            class="h-10 rounded-[2px] border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900">
+                            class="h-10 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-900">
 
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="submit"
-                                class="inline-flex h-10 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-2 text-[10px] font-semibold text-white hover:bg-blue-800">
-                                <span class="material-symbols-outlined text-[14px]">search</span>
-                                Lọc
-                            </button>
-
-                            <a href="{{ route('admin.logs.index') }}"
-                                class="inline-flex h-10 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                Xóa
-                            </a>
-                        </div>
+                        <a href="{{ route('admin.logs.index') }}"
+                            class="inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                            <x-icon name="close" class="text-[14px]" />
+                            Xóa lọc
+                        </a>
                     </div>
                 </form>
             </div>
 
-            <div class="app-card-body overflow-hidden">
+            <div id="logs-results" class="app-card-body overflow-hidden">
                 @if ($logs->count() > 0)
-                    <div class="overflow-x-auto">
+                    <div class="hidden max-h-[70vh] overflow-auto rounded-lg border border-slate-100 md:block dark:border-slate-800">
                         <table class="w-full min-w-[960px] table-fixed text-left text-[10px]">
                             <colgroup>
-                                <col class="w-[12%]">
-                                <col class="w-[15%]">
-                                <col class="w-[12%]">
-                                <col class="w-[15%]">
-                                <col class="w-[27%]">
-                                <col class="w-[10%]">
-                                <col class="w-[9%]">
+                                <col class="hidden w-[12%] md:table-column">
+                                <col class="w-[28%] md:w-[15%]">
+                                <col class="hidden w-[12%] md:table-column">
+                                <col class="w-[28%] md:w-[15%]">
+                                <col class="w-[28%] md:w-[27%]">
+                                <col class="hidden w-[10%] md:table-column">
+                                <col class="w-[16%] md:w-[9%]">
                             </colgroup>
 
                             <thead
-                                class="bg-slate-50 text-[9px] uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                                class="sticky top-0 z-10 bg-slate-50 text-[9px] uppercase text-slate-500 shadow-[0_1px_0_rgba(15,23,42,0.06)] dark:bg-slate-950 dark:text-slate-400">
                                 <tr>
-                                    <th class="px-2 py-2">Thời gian</th>
+                                    <th class="col-secondary px-2 py-2">Thời gian</th>
                                     <th class="px-2 py-2">Người thao tác</th>
-                                    <th class="px-2 py-2">Nhóm</th>
+                                    <th class="col-secondary px-2 py-2">Nhóm</th>
                                     <th class="px-2 py-2">Hành động</th>
                                     <th class="px-2 py-2">Mô tả</th>
-                                    <th class="px-2 py-2">IP</th>
+                                    <th class="col-secondary px-2 py-2">IP</th>
                                     <th class="px-2 py-2 text-right">Chi tiết</th>
                                 </tr>
                             </thead>
@@ -237,7 +229,7 @@
                                     @endphp
 
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-950">
-                                        <td class="px-2 py-2 align-top text-slate-500 dark:text-slate-400">
+                                        <td class="col-secondary px-2 py-2 align-top text-slate-500 dark:text-slate-400">
                                             <div class="font-bold text-slate-700 dark:text-slate-200">
                                                 {{ optional($log->created_at)->format('d/m/Y') }}
                                             </div>
@@ -256,9 +248,9 @@
                                             </div>
                                         </td>
 
-                                        <td class="px-2 py-2 align-top">
+                                        <td class="col-secondary px-2 py-2 align-top">
                                             <span
-                                                class="inline-flex rounded-[2px] border px-2 py-1 text-[9px] font-bold {{ $groupClass }}">
+                                                class="inline-flex rounded-lg border px-2 py-1 text-[9px] font-bold {{ $groupClass }}">
                                                 {{ $groupLabels[$log->action_group] ?? $log->action_group }}
                                             </span>
                                         </td>
@@ -281,7 +273,7 @@
                                             </div>
                                         </td>
 
-                                        <td class="px-2 py-2 align-top">
+                                        <td class="col-secondary px-2 py-2 align-top">
                                             <div class="truncate font-mono text-[9px] text-slate-500"
                                                 title="{{ $log->ip_address }}">
                                                 {{ $log->ip_address ?: '--' }}
@@ -294,8 +286,8 @@
 
                                         <td class="px-2 py-2 text-right align-top">
                                             <button type="button" data-log-toggle="{{ $detailId }}"
-                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[9px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                                <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                                class="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-[9px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                                <x-icon name="visibility" class="text-[13px]" />
                                                 Xem
                                             </button>
                                         </td>
@@ -305,41 +297,41 @@
                                         <td colspan="7" class="px-3 py-3">
                                             <div class="grid gap-3 lg:grid-cols-2">
                                                 <div
-                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                                     <div class="mb-2 flex items-center justify-between">
                                                         <div
                                                             class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                                             Dữ liệu cũ
                                                         </div>
                                                         <span
-                                                            class="rounded-[2px] bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                                            class="rounded-lg bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
                                                             old_values
                                                         </span>
                                                     </div>
 
-                                                    <pre class="max-h-[260px] overflow-auto rounded-[2px] bg-slate-950 p-3 text-[10px] leading-5 text-slate-100">{{ $log->oldValuesForDisplay() }}</pre>
+                                                    <pre class="max-h-[260px] overflow-auto rounded-lg bg-slate-950 p-3 text-[10px] leading-5 text-slate-100">{{ $log->oldValuesForDisplay() }}</pre>
                                                 </div>
 
                                                 <div
-                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                                     <div class="mb-2 flex items-center justify-between">
                                                         <div
                                                             class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                                             Dữ liệu mới
                                                         </div>
                                                         <span
-                                                            class="rounded-[2px] bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                                            class="rounded-lg bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
                                                             new_values
                                                         </span>
                                                     </div>
 
-                                                    <pre class="max-h-[260px] overflow-auto rounded-[2px] bg-slate-950 p-3 text-[10px] leading-5 text-slate-100">{{ $log->newValuesForDisplay() }}</pre>
+                                                    <pre class="max-h-[260px] overflow-auto rounded-lg bg-slate-950 p-3 text-[10px] leading-5 text-slate-100">{{ $log->newValuesForDisplay() }}</pre>
                                                 </div>
                                             </div>
 
                                             <div class="mt-3 grid gap-3 lg:grid-cols-3">
                                                 <div
-                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                                     <div
                                                         class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
                                                         URL</div>
@@ -350,7 +342,7 @@
                                                 </div>
 
                                                 <div
-                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                                     <div
                                                         class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
                                                         User Agent</div>
@@ -361,7 +353,7 @@
                                                 </div>
 
                                                 <div
-                                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                                     <div
                                                         class="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
                                                         Đối tượng</div>
@@ -378,15 +370,82 @@
                         </table>
                     </div>
 
+                    <div class="space-y-2 md:hidden">
+                        @foreach ($logs as $log)
+                            @php
+                                $groupClass = $groupClasses[$log->action_group] ?? $groupClasses['system'];
+                                $detailId = 'log-detail-' . $log->id . '-m';
+                            @endphp
+
+                            <div
+                                class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
+                                            {{ $log->username ?: 'Hệ thống' }}
+                                        </div>
+                                        <div class="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                            {{ $log->role_name ?: '--' }} · {{ optional($log->created_at)->format('d/m/Y H:i') }}
+                                        </div>
+                                    </div>
+
+                                    <span
+                                        class="inline-flex shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold {{ $groupClass }}">
+                                        {{ $groupLabels[$log->action_group] ?? $log->action_group }}
+                                    </span>
+                                </div>
+
+                                <div class="mt-2 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                                    {{ $log->action_name }}
+                                </div>
+                                <div class="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-600 dark:text-slate-300">
+                                    {{ $log->description ?: '--' }}
+                                </div>
+
+                                <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                                    <span class="truncate font-mono text-[10px] text-slate-400">
+                                        {{ $log->ip_address ?: '--' }}
+                                    </span>
+
+                                    <button type="button" data-log-toggle="{{ $detailId }}"
+                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-[10px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                                        <x-icon name="visibility" class="text-[14px]" />
+                                        Xem
+                                    </button>
+                                </div>
+
+                                <div id="{{ $detailId }}" class="mt-2.5 hidden space-y-2">
+                                    <div>
+                                        <div class="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
+                                            Dữ liệu cũ
+                                        </div>
+                                        <pre class="max-h-[200px] overflow-auto rounded-lg bg-slate-950 p-2.5 text-[10px] leading-5 text-slate-100">{{ $log->oldValuesForDisplay() }}</pre>
+                                    </div>
+                                    <div>
+                                        <div class="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
+                                            Dữ liệu mới
+                                        </div>
+                                        <pre class="max-h-[200px] overflow-auto rounded-lg bg-slate-950 p-2.5 text-[10px] leading-5 text-slate-100">{{ $log->newValuesForDisplay() }}</pre>
+                                    </div>
+                                    <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[10px] text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                        <div class="break-all"><b class="text-slate-400">URL:</b> {{ $log->urlForDisplay() }}</div>
+                                        <div class="mt-1"><b class="text-slate-400">Đối tượng:</b>
+                                            {{ $log->entity_type ?: '--' }} #{{ $log->entity_id ?: '--' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
                     <div class="mt-3">
                         {{ $logs->links() }}
                     </div>
                 @else
                     <div
-                        class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
+                        class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
                         <div
-                            class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-                            <span class="material-symbols-outlined text-[24px]">history</span>
+                            class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                            <x-icon name="history" class="text-[24px]" />
                         </div>
 
                         <div class="mt-3 text-[13px] font-bold text-slate-900 dark:text-slate-100">
@@ -403,22 +462,26 @@
     </div>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            document.querySelectorAll('[data-log-toggle]').forEach(function(button) {
-                button.addEventListener('click', function() {
-                    const targetId = button.getAttribute('data-log-toggle');
-                    const row = document.getElementById(targetId);
+            document.addEventListener('click', function(event) {
+                const button = event.target.closest('[data-log-toggle]');
 
-                    if (!row) {
-                        return;
-                    }
+                if (!button) {
+                    return;
+                }
 
-                    row.classList.toggle('hidden');
+                const targetId = button.getAttribute('data-log-toggle');
+                const row = document.getElementById(targetId);
 
-                    const isOpen = !row.classList.contains('hidden');
-                    button.classList.toggle('bg-blue-50', isOpen);
-                    button.classList.toggle('text-blue-700', isOpen);
-                    button.classList.toggle('border-blue-300', isOpen);
-                });
+                if (!row) {
+                    return;
+                }
+
+                row.classList.toggle('hidden');
+
+                const isOpen = !row.classList.contains('hidden');
+                button.classList.toggle('bg-sky-50', isOpen);
+                button.classList.toggle('text-sky-700', isOpen);
+                button.classList.toggle('border-sky-300', isOpen);
             });
         });
     </script>

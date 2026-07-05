@@ -17,7 +17,7 @@
 
             <div class="app-card-header">
                 <h1 class="flex items-center gap-2 text-[16px] font-extrabold text-slate-900 dark:text-slate-100">
-                    <span class="material-symbols-outlined text-[18px] text-blue-700 dark:text-blue-300">edit_document</span>
+                    <x-icon name="edit_document" class="text-[18px] text-sky-700 dark:text-sky-300" />
                     Thông tin kỳ thi / học phần
                 </h1>
                 <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -185,7 +185,7 @@
             <div class="flex items-center justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-slate-800">
                 <a href="{{ route('teacher.exams.show', $exam) }}" class="app-btn-secondary">Hủy</a>
                 <button type="submit" class="app-btn-primary">
-                    <span class="material-symbols-outlined text-[15px]">save</span>
+                    <x-icon name="save" class="text-[15px]" />
                     Lưu thay đổi
                 </button>
             </div>

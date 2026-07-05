@@ -232,6 +232,56 @@ class ExamController extends Controller
             ->with('success', 'Đã xóa kỳ thi thành công.');
     }
 
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $this->ensurePermission($request, 'exam.delete');
+
+        $ids = collect($request->input('ids', []))
+            ->filter(fn ($id) => is_numeric($id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return back()->with('warning', 'Chưa chọn kỳ thi nào để xóa.');
+        }
+
+        $exams = Exam::query()
+            ->whereIn('id', $ids)
+            ->where('teacher_id', $request->user()->id)
+            ->get();
+
+        $deleted = 0;
+        $skipped = 0;
+
+        foreach ($exams as $exam) {
+            if ($exam->status !== 'draft') {
+                $skipped++;
+                continue;
+            }
+
+            $exam->delete();
+            $deleted++;
+        }
+
+        SystemLogWriter::write(
+            'exam',
+            'exam_bulk_delete',
+            "Xóa hàng loạt {$deleted} kỳ thi vào thùng rác (bỏ qua {$skipped} không phải nháp).",
+            null,
+            ['ids' => $ids->all(), 'deleted' => $deleted, 'skipped' => $skipped],
+            []
+        );
+
+        $message = "Đã chuyển {$deleted} kỳ thi vào thùng rác.";
+
+        if ($skipped > 0) {
+            $message .= " Bỏ qua {$skipped} kỳ thi không ở trạng thái nháp (chỉ xóa được kỳ thi nháp).";
+        }
+
+        return back()->with($deleted > 0 ? 'success' : 'warning', $message);
+    }
+
     private function ensurePermission(Request $request, string $permission): void
     {
         abort_unless($request->user()?->hasPermission($permission), 403);

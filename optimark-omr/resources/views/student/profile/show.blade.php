@@ -17,25 +17,25 @@
 
         <section class="app-card overflow-hidden ui-reveal">
             <div class="relative px-4 py-4">
-                <div class="absolute right-0 top-0 h-24 w-24 bg-blue-100 opacity-70 blur-2xl dark:bg-blue-900/40"></div>
+                <div class="absolute right-0 top-0 h-24 w-24 bg-sky-100 opacity-70 blur-2xl dark:bg-sky-900/40"></div>
 
                 <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="flex min-w-0 items-start gap-3">
                         <div
-                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[2px] border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                            <span class="material-symbols-outlined text-[26px]">person</span>
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                            <x-icon name="person" class="text-[26px]" />
                         </div>
 
                         <div class="min-w-0">
                             <div class="mb-2 flex flex-wrap items-center gap-2">
                                 <span
-                                    class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                                    <span class="material-symbols-outlined text-[14px]">badge</span>
+                                    class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                    <x-icon name="badge" class="text-[14px]" />
                                     Student Profile
                                 </span>
 
                                 <span
-                                    class="inline-flex items-center rounded-[2px] border px-2 py-1 text-[10px] font-bold
+                                    class="inline-flex items-center rounded-lg border px-2 py-1 text-[10px] font-bold
                                     {{ $user->status === 'active'
                                         ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
                                         : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300' }}">
@@ -55,12 +55,12 @@
 
                     <div class="flex shrink-0 flex-wrap gap-2">
                         <a href="{{ route('student.results.index') }}" class="app-btn-primary">
-                            <span class="material-symbols-outlined text-[15px]">analytics</span>
+                            <x-icon name="analytics" class="text-[15px]" />
                             Kết quả
                         </a>
 
                         <a href="{{ route('student.dashboard') }}" class="app-btn-secondary">
-                            <span class="material-symbols-outlined text-[15px]">dashboard</span>
+                            <x-icon name="dashboard" class="text-[15px]" />
                             Dashboard
                         </a>
                     </div>
@@ -70,16 +70,16 @@
 
         @if (session('success'))
             <div
-                class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                 {{ session('success') }}
             </div>
         @endif
 
         @if (!$schoolStudent)
             <section
-                class="rounded-[2px] border border-amber-200 bg-amber-50 p-4 text-[12px] leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-[12px] leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                 <div class="flex items-start gap-2">
-                    <span class="material-symbols-outlined mt-0.5 text-[18px]">warning</span>
+                    <x-icon name="warning" class="mt-0.5 text-[18px]" />
                     <div>
                         <div class="font-bold">Tài khoản chưa liên kết với Kho sinh viên</div>
                         <div class="mt-0.5 text-[11px]">
@@ -95,9 +95,7 @@
                 <section class="app-card ui-reveal">
                     <div class="app-card-header">
                         <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                account_circle
-                            </span>
+                            <x-icon name="account_circle" class="text-[17px] text-sky-700 dark:text-sky-300" />
                             Thông tin tài khoản
                         </h2>
                     </div>
@@ -105,7 +103,7 @@
                     <div class="app-card-body">
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                             <div
-                                class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                                class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                                 <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                                     Họ tên tài khoản
                                 </div>
@@ -115,7 +113,7 @@
                             </div>
 
                             <div
-                                class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                                class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                                 <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                                     Email
                                 </div>
@@ -125,23 +123,23 @@
                             </div>
 
                             <div
-                                class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                                class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                                 <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                                     Tên đăng nhập / MSSV
                                 </div>
-                                <div class="mt-1 font-mono text-[13px] font-extrabold text-blue-700 dark:text-blue-300">
+                                <div class="mt-1 font-mono text-[13px] font-extrabold text-sky-700 dark:text-sky-300">
                                     {{ $schoolStudent?->student_code ?: $user->username ?? '--' }}
                                 </div>
                             </div>
 
                             <div
-                                class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                                class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                                 <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                                     Trạng thái tài khoản
                                 </div>
                                 <div class="mt-1">
                                     <span
-                                        class="inline-flex rounded-[2px] border px-2 py-1 text-[10px] font-bold
+                                        class="inline-flex rounded-lg border px-2 py-1 text-[10px] font-bold
                                         {{ $user->status === 'active'
                                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
                                             : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300' }}">
@@ -156,9 +154,7 @@
                 <section class="app-card ui-reveal">
                     <div class="app-card-header">
                         <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
-                                school
-                            </span>
+                            <x-icon name="school" class="text-[17px] text-emerald-700 dark:text-emerald-300" />
                             Thông tin sinh viên
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -170,16 +166,16 @@
                         @if ($schoolStudent)
                             <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">MSSV
                                     </div>
-                                    <div class="mt-1 font-mono text-[14px] font-extrabold text-blue-700 dark:text-blue-300">
+                                    <div class="mt-1 font-mono text-[14px] font-extrabold text-sky-700 dark:text-sky-300">
                                         {{ $schoolStudent->student_code ?: '--' }}
                                     </div>
                                 </div>
 
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Họ tên
                                     </div>
                                     <div
@@ -189,7 +185,7 @@
                                 </div>
 
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Lớp
                                     </div>
                                     <div
@@ -199,7 +195,7 @@
                                 </div>
 
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Tên lớp
                                     </div>
                                     <div class="mt-1 line-clamp-2 text-[13px] font-bold text-slate-900 dark:text-slate-100">
@@ -208,19 +204,19 @@
                                 </div>
 
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Trạng
                                         thái sinh viên</div>
                                     <div class="mt-1">
                                         <span
-                                            class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                            class="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                             {{ $schoolStudent->student_status ?: 'Đang học' }}
                                         </span>
                                     </div>
                                 </div>
 
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Ngày
                                         import</div>
                                     <div class="mt-1 text-[13px] font-bold text-slate-900 dark:text-slate-100">
@@ -230,10 +226,10 @@
                             </div>
                         @else
                             <div
-                                class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
+                                class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
                                 <div
-                                    class="mx-auto flex h-11 w-11 items-center justify-center rounded-[2px] border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-                                    <span class="material-symbols-outlined text-[24px]">person_off</span>
+                                    class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                                    <x-icon name="person_off" class="text-[24px]" />
                                 </div>
 
                                 <div class="mt-3 text-[13px] font-bold text-slate-900 dark:text-slate-100">
@@ -253,9 +249,7 @@
                 <section class="app-card ui-reveal">
                     <div class="app-card-header">
                         <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                lock_reset
-                            </span>
+                            <x-icon name="lock_reset" class="text-[17px] text-sky-700 dark:text-sky-300" />
                             Đổi mật khẩu
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -309,7 +303,7 @@
                             </div>
 
                             <button type="submit" class="app-btn-primary w-full">
-                                <span class="material-symbols-outlined text-[15px]">save</span>
+                                <x-icon name="save" class="text-[15px]" />
                                 Đổi mật khẩu
                             </button>
                         </form>
@@ -318,9 +312,7 @@
 
                 <section class="app-card p-4 ui-reveal">
                     <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                        <span class="material-symbols-outlined text-[17px] text-red-700 dark:text-red-300">
-                            logout
-                        </span>
+                        <x-icon name="logout" class="text-[17px] text-red-700 dark:text-red-300" />
                         Phiên đăng nhập
                     </h2>
 
@@ -332,8 +324,8 @@
                         @csrf
 
                         <button type="submit"
-                            class="inline-flex h-9 w-full items-center justify-center gap-1 rounded-[2px] border border-red-300 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/40">
-                            <span class="material-symbols-outlined text-[15px]">logout</span>
+                            class="inline-flex h-9 w-full items-center justify-center gap-1 rounded-lg border border-red-300 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/40">
+                            <x-icon name="logout" class="text-[15px]" />
                             Đăng xuất
                         </button>
                     </form>
@@ -341,22 +333,20 @@
 
                 <section class="app-card p-4 ui-reveal">
                     <h2 class="flex items-center gap-2 text-[14px] font-extrabold text-slate-900 dark:text-slate-100">
-                        <span class="material-symbols-outlined text-[17px] text-amber-700 dark:text-amber-300">
-                            info
-                        </span>
+                        <x-icon name="info" class="text-[17px] text-amber-700 dark:text-amber-300" />
                         Lưu ý
                     </h2>
 
                     <div class="mt-3 space-y-2 text-[11px] leading-5 text-slate-600 dark:text-slate-300">
-                        <div class="rounded-[2px] bg-slate-50 p-3 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
                             Không chia sẻ mật khẩu tài khoản với người khác.
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 p-3 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
                             Nếu thông tin sinh viên bị sai, hãy liên hệ quản trị viên hoặc giảng viên phụ trách.
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 p-3 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
                             Kết quả chỉ hiển thị sau khi giảng viên công bố điểm.
                         </div>
                     </div>

@@ -44,6 +44,14 @@ class PreventRepeatedRequests
             return $next($request);
         }
 
+        // Chỉ kiểm tra một lần cho mỗi request, kể cả khi middleware vừa áp ở web group
+        // vừa áp ở route (tránh tự khoá chính mình do chạy 2 lần).
+        if ($request->attributes->get('no_repeat_handled')) {
+            return $next($request);
+        }
+
+        $request->attributes->set('no_repeat_handled', true);
+
         $key = $this->cacheKey($request);
 
         if (!Cache::add($key, true, now()->addSeconds(self::LOCK_SECONDS))) {

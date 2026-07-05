@@ -13,6 +13,10 @@ class SubjectsImport
 {
     public function import(UploadedFile $file, int $userId): array
     {
+        // Cho phép import khối lượng lớn trong một lần mà không bị timeout / thiếu bộ nhớ.
+        set_time_limit(0);
+        @ini_set('memory_limit', '1024M');
+
         $rows = $this->readFirstSheetRows($file->getRealPath());
 
         if ($rows->isEmpty()) {
@@ -44,87 +48,100 @@ class SubjectsImport
         $kh03Count = 0;
         $errorRows = [];
 
-        DB::transaction(function () use (
-            $rows,
-            $headerIndex,
-            $headerMap,
-            $headerLabels,
-            $userId,
-            &$importedCount,
-            &$updatedCount,
-            &$skippedCount,
-            &$filteredOutCount,
-            &$kh03Count,
-            &$errorRows
-        ) {
-            foreach ($rows->slice($headerIndex + 1)->values() as $index => $row) {
-                $sourceRow = $headerIndex + $index + 2;
-                $rowArray = $row->toArray();
+        // BƯỚC 1: Duyệt file, chuẩn hóa & gom dữ liệu vào mảng (chưa ghi DB).
+        // Gom theo subject_code để tự loại trùng ngay trong cùng file (dòng sau ghi đè dòng trước).
+        $records = [];
+        $now = now();
 
-                $subjectCode = $this->cleanCode($this->valueAt($rowArray, $headerMap['subject_code'] ?? null));
-                $subjectName = $this->cleanString($this->valueAt($rowArray, $headerMap['subject_name'] ?? null));
-                $unitCode = $this->cleanCode($this->valueAt($rowArray, $headerMap['unit_code'] ?? null));
+        foreach ($rows->slice($headerIndex + 1)->values() as $index => $row) {
+            $sourceRow = $headerIndex + $index + 2;
+            $rowArray = $row->toArray();
 
-                if ($subjectCode === '' && $subjectName === '' && $unitCode === '') {
-                    $skippedCount++;
-                    continue;
-                }
+            $subjectCode = $this->cleanCode($this->valueAt($rowArray, $headerMap['subject_code'] ?? null));
+            $subjectName = $this->cleanString($this->valueAt($rowArray, $headerMap['subject_name'] ?? null));
+            $unitCode = $this->cleanCode($this->valueAt($rowArray, $headerMap['unit_code'] ?? null));
 
-                if ($unitCode !== 'KH03') {
-                    $filteredOutCount++;
-                    continue;
-                }
-
-                $kh03Count++;
-
-                if ($subjectCode === '') {
-                    $errorRows[] = "Dòng {$sourceRow}: thiếu Mã học phần.";
-                    $skippedCount++;
-                    continue;
-                }
-
-                if ($subjectName === '') {
-                    $errorRows[] = "Dòng {$sourceRow}: thiếu Tên học phần cho {$subjectCode}.";
-                    $skippedCount++;
-                    continue;
-                }
-
-                $existing = Subject::query()
-                    ->where('subject_code', $subjectCode)
-                    ->first();
-
-                Subject::updateOrCreate(
-                    ['subject_code' => $subjectCode],
-                    [
-                        'subject_name' => $subjectName,
-                        'short_name' => $this->nullableString($this->valueAt($rowArray, $headerMap['short_name'] ?? null)),
-                        'credit_count' => $this->cleanCreditCount($this->valueAt($rowArray, $headerMap['credit_count'] ?? null)),
-                        'department_code' => $this->nullableCode($this->valueAt($rowArray, $headerMap['department_code'] ?? null)),
-                        'department_name' => $this->nullableString($this->valueAt($rowArray, $headerMap['department_name'] ?? null)),
-                        'unit_code' => $unitCode,
-                        'unit_name' => $this->nullableString($this->valueAt($rowArray, $headerMap['unit_name'] ?? null)),
-                        'raw_data' => [
-                            'source_row' => $sourceRow,
-                            'headers' => $headerLabels,
-                            'row' => $this->rowWithHeaders($rowArray, $headerLabels),
-                        ],
-                        'imported_by' => $userId,
-                        'imported_at' => now(),
-                    ]
-                );
-
-                if ($existing) {
-                    $updatedCount++;
-                } else {
-                    $importedCount++;
-                }
+            if ($subjectCode === '' && $subjectName === '' && $unitCode === '') {
+                $skippedCount++;
+                continue;
             }
-        });
+
+            // KHÔNG còn lọc theo Mã đơn vị (khoa): import tất cả các đơn vị.
+            if ($unitCode === 'KH03') {
+                $kh03Count++;
+            }
+
+            if ($subjectCode === '') {
+                $errorRows[] = "Dòng {$sourceRow}: thiếu Mã học phần.";
+                $skippedCount++;
+                continue;
+            }
+
+            if ($subjectName === '') {
+                $errorRows[] = "Dòng {$sourceRow}: thiếu Tên học phần cho {$subjectCode}.";
+                $skippedCount++;
+                continue;
+            }
+
+            $records[$subjectCode] = [
+                'subject_code' => $subjectCode,
+                'subject_name' => $subjectName,
+                'short_name' => $this->nullableString($this->valueAt($rowArray, $headerMap['short_name'] ?? null)),
+                'credit_count' => $this->cleanCreditCount($this->valueAt($rowArray, $headerMap['credit_count'] ?? null)),
+                'department_code' => $this->nullableCode($this->valueAt($rowArray, $headerMap['department_code'] ?? null)),
+                'department_name' => $this->nullableString($this->valueAt($rowArray, $headerMap['department_name'] ?? null)),
+                'unit_code' => $unitCode !== '' ? $unitCode : null,
+                'unit_name' => $this->nullableString($this->valueAt($rowArray, $headerMap['unit_name'] ?? null)),
+                'raw_data' => json_encode([
+                    'source_row' => $sourceRow,
+                    'headers' => $headerLabels,
+                    'row' => $this->rowWithHeaders($rowArray, $headerLabels),
+                ], JSON_UNESCAPED_UNICODE),
+                'imported_by' => $userId,
+                'imported_at' => $now,
+                // Import lại phải phục hồi bản ghi từng bị xóa mềm (giữ tính idempotent).
+                'deleted_at' => null,
+            ];
+        }
+
+        $allCodes = array_keys($records);
+
+        // BƯỚC 2: Đếm số mới / số cập nhật bằng truy vấn theo lô (kể cả bản ghi đã xóa mềm).
+        $existingSet = [];
+        foreach (array_chunk($allCodes, 1000) as $codeChunk) {
+            foreach (
+                Subject::withTrashed()
+                    ->whereIn('subject_code', $codeChunk)
+                    ->pluck('subject_code') as $code
+            ) {
+                $existingSet[$code] = true;
+            }
+        }
+
+        foreach ($allCodes as $code) {
+            if (isset($existingSet[$code])) {
+                $updatedCount++;
+            } else {
+                $importedCount++;
+            }
+        }
+
+        $updateColumns = [
+            'subject_name', 'short_name', 'credit_count', 'department_code', 'department_name',
+            'unit_code', 'unit_name', 'raw_data', 'imported_by', 'imported_at', 'deleted_at',
+        ];
+
+        // BƯỚC 3: Ghi theo LÔ bằng upsert (khóa unique subject_code), mỗi lô bọc trong 1 transaction.
+        foreach (array_chunk(array_values($records), 500) as $chunk) {
+            DB::transaction(function () use ($chunk, $updateColumns) {
+                Subject::upsert($chunk, ['subject_code'], $updateColumns);
+            });
+        }
 
         if (($importedCount + $updatedCount) === 0) {
             return [
                 'ok' => false,
-                'message' => 'Không import được học phần KH03 nào. Hãy kiểm tra cột Mã đơn vị và dữ liệu Mã học phần.',
+                'message' => 'Không import được học phần nào. Hãy kiểm tra cột Mã học phần và Tên học phần trong file.',
                 'errors' => array_slice($errorRows, 0, 20),
                 'stats' => compact('importedCount', 'updatedCount', 'skippedCount', 'filteredOutCount', 'kh03Count'),
             ];
@@ -140,14 +157,14 @@ class SubjectsImport
 
     private function buildSuccessMessage(int $importedCount, int $updatedCount, int $filteredOutCount, int $skippedCount): string
     {
-        $message = "Đã import mới {$importedCount} học phần KH03.";
+        $message = "Đã import mới {$importedCount} học phần.";
 
         if ($updatedCount > 0) {
             $message .= " Cập nhật {$updatedCount} học phần đã tồn tại.";
         }
 
         if ($filteredOutCount > 0) {
-            $message .= " Bỏ qua {$filteredOutCount} dòng không thuộc KH03.";
+            $message .= " Bỏ qua {$filteredOutCount} dòng không hợp lệ.";
         }
 
         if ($skippedCount > 0) {

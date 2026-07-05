@@ -15,10 +15,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Cache;
 use App\Models\SystemSetting;
+use App\Support\AssistantPrompts;
 
 class AssistantController extends Controller
 {
-    private array $lastSqlDebug = [];
     public function index(Request $request, ?TeacherAssistantConversation $conversation = null): View
     {
         $teacher = $request->user();
@@ -195,7 +195,9 @@ class AssistantController extends Controller
             );
         }
 
-        $quickReply = $this->quickAssistantReply($validated['message']);
+        $quickReply = $this->settingBool('assistant_quick_reply_enabled', false)
+            ? $this->quickAssistantReply($validated['message'])
+            : null;
 
         if ($quickReply !== null) {
             return $this->storeAssistantReplyAndRespond(
@@ -287,18 +289,14 @@ class AssistantController extends Controller
             ->values()
             ->all();
 
+        $answerInstruction = (string) $this->settingValue(
+            'assistant_answer_instruction',
+            AssistantPrompts::answerInstruction()
+        );
+
         $historyMessages[] = [
             'role' => 'user',
-            'content' => "Câu hỏi mới của giảng viên: {$validated['message']}
-
-BẮT BUỘC:
-- Trả lời 100% bằng tiếng Việt.
-- Không tự giới thiệu kiểu “I'm Claude” hoặc “I can help you write code”.
-- Không dùng Markdown in đậm, không dùng ký tự ** hoặc __.
-- Chỉ trả lời trong phạm vi hệ thống OptiMark OMR.
-- Nếu context có phần “Kết quả truy vấn SQL tự động từ CSDL thật”, phải ưu tiên dùng phần đó để trả lời.
-- Nếu có link phù hợp trong context, hãy đưa link nội bộ để giảng viên bấm vào.
-- Nếu câu hỏi chỉ là chào hỏi, hãy chào lại ngắn gọn bằng tiếng Việt và gợi ý giảng viên hỏi về kỳ thi, mã đề, nhóm thi, bài chấm, cảnh báo hoặc công bố điểm.",
+            'content' => "Câu hỏi mới của giảng viên: {$validated['message']}\n\n{$answerInstruction}",
         ];
 
         $this->updateAssistantProgress(
@@ -306,8 +304,7 @@ BẮT BUỘC:
             requestId: $requestId,
             stage: 'final_answer',
             title: 'Đang tạo câu trả lời cuối',
-            detail: 'Claude đang nhận kết quả SQL thật và viết câu trả lời tiếng Việt.',
-            sqlDebug: $this->lastSqlDebug
+            detail: 'Đang tổng hợp dữ liệu và viết câu trả lời tiếng Việt cho thầy/cô.'
         );
 
         try {
@@ -364,7 +361,6 @@ BẮT BUỘC:
                 stage: 'done',
                 title: 'Hoàn tất',
                 detail: 'Đã tạo câu trả lời và lưu lịch sử chat.',
-                sqlDebug: $this->lastSqlDebug,
                 done: true
             );
 
@@ -377,7 +373,6 @@ BẮT BUỘC:
                 meta: [
                     'id' => $json['id'] ?? null,
                     'stop_reason' => $json['stop_reason'] ?? null,
-                    'sql_debug' => $this->lastSqlDebug,
                 ]
             );
         } catch (\Throwable $exception) {
@@ -509,10 +504,6 @@ BẮT BUỘC:
             ],
         ];
 
-        if ($this->canShowSqlDebug() && !empty($this->lastSqlDebug)) {
-            $payload['debug_sql'] = $this->lastSqlDebug;
-        }
-
         if ($debug !== null) {
             $payload['debug'] = $debug;
         }
@@ -570,17 +561,19 @@ BẮT BUỘC:
         return in_array((string) $value, ['1', 'true', 'on', 'yes'], true);
     }
 
-    private function canShowSqlDebug(): bool
-    {
-        return (bool) config('app.debug') && $this->settingBool('assistant_show_sql_debug', true);
-    }
-
     private function assistantModel(): string
     {
         return (string) $this->settingValue(
             'assistant_model',
             config('services.anthropic.model', 'claude-sonnet-4-6')
         );
+    }
+
+    private function assistantPlannerModel(): string
+    {
+        $model = trim((string) $this->settingValue('assistant_planner_model', 'claude-haiku-4-5'));
+
+        return $model !== '' ? $model : $this->assistantModel();
     }
 
     private function assistantBaseUrl(): string
@@ -614,52 +607,17 @@ BẮT BUỘC:
 
     private function defaultAssistantSystemPrompt(): string
     {
-        return <<<PROMPT
-Bạn là trợ lý AI tiếng Việt dành riêng cho giảng viên trong hệ thống OptiMark OMR.
-
-Vai trò:
-- Hỗ trợ giảng viên tra cứu nhanh dữ liệu thuộc quyền của chính giảng viên đó.
-- Hướng dẫn thao tác trong hệ thống OptiMark OMR.
-- Khi có route/link phù hợp trong context, hãy đưa link nội bộ để giảng viên bấm vào.
-- Nếu nhắc tới kỳ thi, nhóm thi, mã đề, sinh viên hoặc bài chấm cụ thể, ưu tiên đưa link liên quan nếu context có.
-
-Quy tắc:
-- Luôn trả lời 100% bằng tiếng Việt.
-- Không tự giới thiệu là Claude.
-- Không dùng Markdown in đậm, không dùng ký tự ** hoặc __.
-- Chỉ hỗ trợ nghiệp vụ OptiMark OMR.
-- Chỉ dùng dữ liệu thuộc quyền giảng viên hiện tại.
-- Không bịa số liệu, không bịa link.
-- Không tiết lộ dữ liệu của giảng viên khác.
-- Không hướng dẫn xóa dữ liệu hàng loạt.
-PROMPT;
+        return AssistantPrompts::system();
     }
 
     private function defaultSqlPlannerPromptExtra(): string
     {
-        return <<<PROMPT
-Quy tắc SQL:
-- Chỉ được tạo SELECT.
-- Không được tạo INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, CREATE, REPLACE, GRANT, REVOKE.
-- Không dùng UNION.
-- Không truy vấn password, remember_token, secret, token.
-- Luôn lọc theo teacher_id hiện tại.
-- Nếu hỏi điểm trên X, dùng submissions.score > X và không tự thêm status = graded nếu người dùng không yêu cầu.
-- Các bài có score vẫn được tính dù status là warning, reviewed hoặc manual_review.
-- Nếu hỏi sinh viên theo tên/MSSV, ưu tiên submissions.student_code, submissions.student_name, school_students.full_name nếu có join an toàn.
-PROMPT;
+        return AssistantPrompts::sqlPlannerExtra();
     }
 
     private function defaultFinalRulesPrompt(): string
     {
-        return <<<PROMPT
-Khi trả lời:
-- Ưu tiên dữ liệu SQL tự động nếu context có phần “Kết quả truy vấn SQL tự động từ CSDL thật”.
-- Nếu không tìm thấy dữ liệu, nói rõ không tìm thấy.
-- Nếu có submission_id, đưa link /teacher/grading/{submission_id}.
-- Nếu có exam_id, đưa link /teacher/exams/{exam_id}.
-- Trả lời ngắn, rõ, đúng nghiệp vụ.
-PROMPT;
+        return AssistantPrompts::finalRules();
     }
 
     private function systemPrompt(string $context): string
@@ -1043,8 +1001,6 @@ PROMPT;
 
     private function buildAiSqlLookupContext(int $teacherId, string $message, string $apiKey, ?string $requestId = null): string
     {
-        $this->lastSqlDebug = [];
-
         $message = trim($message);
 
         if ($message === '' || $apiKey === '') {
@@ -1073,7 +1029,7 @@ PROMPT;
             $response = Http::timeout(45)
                 ->withHeaders($this->anthropicHeaders($apiKey))
                 ->post($this->assistantBaseUrl() . '/v1/messages', [
-                    'model' => $this->assistantModel(),
+                    'model' => $this->assistantPlannerModel(),
                     'max_tokens' => min($this->assistantMaxTokens(), 900),
                     'system' => $this->sqlPlannerPrompt($teacherId, $schemaContext),
                     'messages' => [
@@ -1084,31 +1040,21 @@ PROMPT;
                     ],
                 ]);
 
-            $this->lastSqlDebug = [
-                'user_message' => $message,
-                'planner_status' => $response->status(),
-                'planner_ok' => $response->successful(),
-            ];
-
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
                 requestId: $requestId,
                 stage: 'planner_response',
                 title: 'Đã nhận phản hồi Claude lần 1',
-                detail: 'Claude đã trả về kế hoạch SQL thô.',
-                sqlDebug: $this->lastSqlDebug
+                detail: 'Claude đã trả về kế hoạch SQL thô.'
             );
 
             if (!$response->successful()) {
-                $this->lastSqlDebug['planner_error_body'] = mb_substr($response->body(), 0, 1000);
-
                 $this->updateAssistantProgress(
                     teacherId: $teacherId,
                     requestId: $requestId,
                     stage: 'planner_error',
                     title: 'Claude lần 1 lỗi',
-                    detail: 'Không gọi được AI SQL planner.',
-                    sqlDebug: $this->lastSqlDebug
+                    detail: 'Không gọi được AI SQL planner.'
                 );
 
                 return 'Kết quả truy vấn SQL tự động: Không gọi được AI SQL planner.';
@@ -1123,16 +1069,12 @@ PROMPT;
 
             $plan = $this->parseSqlPlan($plannerText);
 
-            $this->lastSqlDebug['planner_raw'] = $plannerText;
-            $this->lastSqlDebug['plan'] = $plan;
-
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
                 requestId: $requestId,
                 stage: 'planner_raw',
                 title: 'Claude lần 1 đã viết xong',
-                detail: 'Đã có JSON/SQL thô từ Claude. Có thể xổ ra xem ngay.',
-                sqlDebug: $this->lastSqlDebug
+                detail: 'Đã lập xong kế hoạch truy vấn.'
             );
 
             if (!($plan['should_query'] ?? false)) {
@@ -1141,8 +1083,7 @@ PROMPT;
                     requestId: $requestId,
                     stage: 'no_sql_needed',
                     title: 'Không cần truy vấn SQL',
-                    detail: (string) ($plan['reason'] ?? 'Câu hỏi không cần query riêng.'),
-                    sqlDebug: $this->lastSqlDebug
+                    detail: (string) ($plan['reason'] ?? 'Câu hỏi không cần query riêng.')
                 );
 
                 return 'Kết quả truy vấn SQL tự động: Câu hỏi này không cần truy vấn SQL riêng.';
@@ -1150,29 +1091,23 @@ PROMPT;
 
             $sql = trim((string) ($plan['sql'] ?? ''));
 
-            $this->lastSqlDebug['generated_sql'] = $sql;
-
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
                 requestId: $requestId,
                 stage: 'generated_sql',
-                title: 'Claude đã tạo SQL',
-                detail: $sql,
-                sqlDebug: $this->lastSqlDebug
+                title: 'Đã tạo truy vấn tra cứu',
+                detail: 'Đang chuẩn bị câu truy vấn dữ liệu thuộc quyền của thầy/cô.'
             );
 
             $validationError = $this->validateAiSql($sql, $teacherId);
 
             if ($validationError !== null) {
-                $this->lastSqlDebug['validation_error'] = $validationError;
-
                 $this->updateAssistantProgress(
                     teacherId: $teacherId,
                     requestId: $requestId,
                     stage: 'sql_blocked',
                     title: 'SQL bị Laravel chặn',
-                    detail: $validationError,
-                    sqlDebug: $this->lastSqlDebug
+                    detail: $validationError
                 );
 
                 return implode("\n", [
@@ -1185,31 +1120,24 @@ PROMPT;
 
             $sql = $this->ensureSqlLimit($sql);
 
-            $this->lastSqlDebug['executed_sql'] = $sql;
-
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
                 requestId: $requestId,
                 stage: 'sql_validated',
-                title: 'SQL hợp lệ, chuẩn bị truy vấn',
-                detail: $sql,
-                sqlDebug: $this->lastSqlDebug
+                title: 'Truy vấn hợp lệ, đang đọc dữ liệu',
+                detail: 'Câu truy vấn đã qua kiểm tra an toàn, đang lấy dữ liệu từ hệ thống.'
             );
 
             $rows = collect(DB::select($sql))
                 ->map(fn($row) => (array) $row)
                 ->values();
 
-            $this->lastSqlDebug['row_count'] = $rows->count();
-            $this->lastSqlDebug['rows_preview'] = $rows->take(5)->values()->all();
-
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
                 requestId: $requestId,
                 stage: 'db_result',
                 title: 'Đã truy vấn CSDL thật',
-                detail: 'Số dòng trả về: ' . $rows->count(),
-                sqlDebug: $this->lastSqlDebug
+                detail: 'Số dòng trả về: ' . $rows->count()
             );
 
             if ($rows->count() === 0) {
@@ -1243,15 +1171,12 @@ PROMPT;
 
             return implode("\n", $lines);
         } catch (\Throwable $exception) {
-            $this->lastSqlDebug['exception'] = $exception->getMessage();
-
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
                 requestId: $requestId,
                 stage: 'sql_exception',
                 title: 'Lỗi khi tạo hoặc chạy SQL',
-                detail: $exception->getMessage(),
-                sqlDebug: $this->lastSqlDebug
+                detail: $exception->getMessage()
             );
 
             return implode("\n", [
@@ -1760,13 +1685,8 @@ PROMPT;
             'title' => 'Đang chờ xử lý',
             'detail' => 'Chưa có tiến độ.',
             'events' => [],
-            'sql_debug' => [],
             'done' => false,
         ]);
-
-        if (!$this->canShowSqlDebug()) {
-            $data['sql_debug'] = [];
-        }
 
         return response()->json($data);
     }
@@ -1782,7 +1702,6 @@ PROMPT;
         string $stage,
         string $title,
         string $detail = '',
-        array $sqlDebug = [],
         bool $done = false
     ): void {
         if (!$requestId) {
@@ -1793,7 +1712,6 @@ PROMPT;
 
         $current = Cache::get($key, [
             'events' => [],
-            'sql_debug' => [],
         ]);
 
         $events = $current['events'] ?? [];
@@ -1807,14 +1725,11 @@ PROMPT;
 
         $events = array_slice($events, -30);
 
-        $mergedSqlDebug = array_merge($current['sql_debug'] ?? [], $sqlDebug);
-
         Cache::put($key, [
             'stage' => $stage,
             'title' => $title,
             'detail' => $detail,
             'events' => $events,
-            'sql_debug' => $mergedSqlDebug,
             'done' => $done,
             'updated_at' => now()->format('H:i:s'),
         ], now()->addMinutes(10));

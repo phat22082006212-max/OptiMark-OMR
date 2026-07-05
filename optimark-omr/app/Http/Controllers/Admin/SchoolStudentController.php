@@ -107,13 +107,15 @@ class SchoolStudentController extends Controller
 
         $file = $request->file('student_file');
 
-        $majorKeyword = trim((string) ($validated['major_keyword'] ?? 'Công nghệ thông tin'));
+        // Cho phép import khối lượng lớn trong một lần mà không bị timeout / thiếu bộ nhớ.
+        set_time_limit(0);
+        @ini_set('memory_limit', '1024M');
 
-        if ($majorKeyword === '') {
-            $majorKeyword = 'Công nghệ thông tin';
-        }
+        // Bộ lọc theo khoa là TÙY CHỌN. Mặc định trống = import toàn bộ mọi khoa.
+        $majorKeyword = trim((string) ($validated['major_keyword'] ?? ''));
 
-        $onlyActive = $request->boolean('only_active', true);
+        // Lọc "Còn học" cũng là tùy chọn, mặc định tắt để lấy hết mọi tình trạng.
+        $onlyActive = $request->boolean('only_active', false);
 
         try {
             $rows = $this->readFirstSheetRows($file->getRealPath());
@@ -207,148 +209,173 @@ class SchoolStudentController extends Controller
         $filteredOutCount = 0;
         $errorRows = [];
 
-        DB::transaction(function () use (
-            $request,
-            $rows,
-            $headerIndex,
-            $headerMap,
-            $majorKeyword,
-            $onlyActive,
-            &$importedCount,
-            &$updatedCount,
-            &$skippedCount,
-            &$filteredOutCount,
-            &$errorRows
-        ) {
-            if ($request->boolean('clear_existing')) {
-                SchoolStudent::query()->delete();
+        // BƯỚC 1: Duyệt file, chuẩn hóa & gom dữ liệu vào mảng (chưa ghi DB).
+        // Gom theo student_code để tự loại trùng ngay trong cùng file (dòng sau ghi đè dòng trước).
+        $records = [];
+        $now = now();
+        $userId = (int) $request->user()->id;
+
+        foreach ($rows->slice($headerIndex + 1)->values() as $index => $row) {
+            $sourceRow = $headerIndex + $index + 2;
+            $rowArray = $row->toArray();
+
+            $studentCode = $this->cleanStudentCode(
+                $this->valueAt($rowArray, $headerMap['student_code'] ?? null)
+            );
+
+            $className = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['class_name'] ?? null)
+            );
+
+            if ($studentCode === '' && $className === '') {
+                $skippedCount++;
+                continue;
             }
 
-            foreach ($rows->slice($headerIndex + 1)->values() as $index => $row) {
-                $sourceRow = $headerIndex + $index + 2;
-                $rowArray = $row->toArray();
+            if ($studentCode === '') {
+                $errorRows[] = "Dòng {$sourceRow}: thiếu mã sinh viên.";
+                $skippedCount++;
+                continue;
+            }
 
-                $studentCode = $this->cleanStudentCode(
-                    $this->valueAt($rowArray, $headerMap['student_code'] ?? null)
+            // Lọc theo khoa chỉ chạy khi người dùng nhập từ khóa; trống = lấy tất cả.
+            if ($majorKeyword !== '' && !$this->containsNormalized($className, $majorKeyword)) {
+                $filteredOutCount++;
+                continue;
+            }
+
+            $studentStatus = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['student_status'] ?? null)
+            );
+
+            if ($onlyActive && $studentStatus !== '' && !$this->containsNormalized($studentStatus, 'Còn học')) {
+                $filteredOutCount++;
+                continue;
+            }
+
+            $studentCodeKey = StudentCodeHelper::matchKey($studentCode);
+
+            if ($studentCodeKey === '') {
+                $errorRows[] = "Dòng {$sourceRow}: mã sinh viên {$studentCode} không hợp lệ.";
+                $skippedCount++;
+                continue;
+            }
+
+            $lastName = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['last_name'] ?? null)
+            );
+
+            $firstName = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['first_name'] ?? null)
+            );
+
+            $fullName = trim($lastName . ' ' . $firstName);
+
+            if ($fullName === '') {
+                $fullName = $this->cleanString(
+                    $this->valueAt($rowArray, $headerMap['full_name'] ?? null)
                 );
+            }
 
-                $className = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['class_name'] ?? null)
-                );
+            $sheetNumber = $this->cleanInteger(
+                $this->valueAt($rowArray, $headerMap['sheet_number'] ?? null)
+            );
 
-                if ($studentCode === '' && $className === '') {
-                    $skippedCount++;
-                    continue;
-                }
+            $dateOfBirth = $this->parseDate(
+                $this->valueAt($rowArray, $headerMap['date_of_birth'] ?? null)
+            );
 
-                if ($studentCode === '') {
-                    $errorRows[] = "Dòng {$sourceRow}: thiếu mã sinh viên.";
-                    $skippedCount++;
-                    continue;
-                }
+            $gender = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['gender'] ?? null)
+            );
 
-                if (!$this->containsNormalized($className, $majorKeyword)) {
-                    $filteredOutCount++;
-                    continue;
-                }
+            $classCode = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['class_code'] ?? null)
+            );
 
-                $studentStatus = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['student_status'] ?? null)
-                );
+            $admissionYear = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['admission_year'] ?? null)
+            );
 
-                if ($onlyActive && $studentStatus !== '' && !$this->containsNormalized($studentStatus, 'Còn học')) {
-                    $filteredOutCount++;
-                    continue;
-                }
+            $cohort = $this->cleanString(
+                $this->valueAt($rowArray, $headerMap['cohort'] ?? null)
+            );
 
-                $studentCodeKey = StudentCodeHelper::matchKey($studentCode);
+            $records[$studentCode] = [
+                'student_code' => $studentCode,
+                'sheet_number' => $sheetNumber,
+                'student_code_key' => $studentCodeKey,
+                'last_name' => $lastName !== '' ? $lastName : null,
+                'first_name' => $firstName !== '' ? $firstName : null,
+                'full_name' => $fullName !== '' ? $fullName : null,
+                'date_of_birth' => $dateOfBirth,
+                'gender' => $gender !== '' ? $gender : null,
+                'class_code' => $classCode !== '' ? $classCode : null,
+                'class_name' => $className !== '' ? $className : null,
+                'admission_year' => $admissionYear !== '' ? $admissionYear : null,
+                'cohort' => $cohort !== '' ? $cohort : null,
+                'student_status' => $studentStatus !== '' ? $studentStatus : null,
+                'raw_data' => json_encode([
+                    'source_row' => $sourceRow,
+                    'row' => $rowArray,
+                ], JSON_UNESCAPED_UNICODE),
+                'imported_by' => $userId,
+                'imported_at' => $now,
+                // Import lại phải phục hồi bản ghi từng bị xóa mềm (giữ tính idempotent).
+                'deleted_at' => null,
+            ];
+        }
 
-                if ($studentCodeKey === '') {
-                    $errorRows[] = "Dòng {$sourceRow}: mã sinh viên {$studentCode} không hợp lệ.";
-                    $skippedCount++;
-                    continue;
-                }
+        $clearExisting = $request->boolean('clear_existing');
+        $allCodes = array_keys($records);
 
-                $lastName = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['last_name'] ?? null)
-                );
-
-                $firstName = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['first_name'] ?? null)
-                );
-
-                $fullName = trim($lastName . ' ' . $firstName);
-
-                if ($fullName === '') {
-                    $fullName = $this->cleanString(
-                        $this->valueAt($rowArray, $headerMap['full_name'] ?? null)
-                    );
-                }
-
-                $sheetNumber = $this->cleanInteger(
-                    $this->valueAt($rowArray, $headerMap['sheet_number'] ?? null)
-                );
-
-                $dateOfBirth = $this->parseDate(
-                    $this->valueAt($rowArray, $headerMap['date_of_birth'] ?? null)
-                );
-
-                $gender = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['gender'] ?? null)
-                );
-
-                $classCode = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['class_code'] ?? null)
-                );
-
-                $admissionYear = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['admission_year'] ?? null)
-                );
-
-                $cohort = $this->cleanString(
-                    $this->valueAt($rowArray, $headerMap['cohort'] ?? null)
-                );
-
-                $existing = SchoolStudent::query()
-                    ->where('student_code', $studentCode)
-                    ->first();
-
-                SchoolStudent::updateOrCreate(
-                    [
-                        'student_code' => $studentCode,
-                    ],
-                    [
-                        'sheet_number' => $sheetNumber,
-                        'student_code_key' => $studentCodeKey,
-                        'last_name' => $lastName !== '' ? $lastName : null,
-                        'first_name' => $firstName !== '' ? $firstName : null,
-                        'full_name' => $fullName !== '' ? $fullName : null,
-                        'date_of_birth' => $dateOfBirth,
-                        'gender' => $gender !== '' ? $gender : null,
-                        'class_code' => $classCode !== '' ? $classCode : null,
-                        'class_name' => $className !== '' ? $className : null,
-                        'admission_year' => $admissionYear !== '' ? $admissionYear : null,
-                        'cohort' => $cohort !== '' ? $cohort : null,
-                        'student_status' => $studentStatus !== '' ? $studentStatus : null,
-                        'raw_data' => [
-                            'source_row' => $sourceRow,
-                            'row' => $rowArray,
-                        ],
-                        'imported_by' => $request->user()->id,
-                        'imported_at' => now(),
-                    ]
-                );
-
-                if ($existing) {
-                    $updatedCount++;
-                } else {
-                    $importedCount++;
+        // BƯỚC 2: Đếm số mới / số cập nhật bằng truy vấn theo lô (kể cả bản ghi đã xóa mềm),
+        // tránh N+1 do gọi ->first() từng dòng như trước.
+        if ($clearExisting) {
+            $existingSet = [];
+        } else {
+            $existingSet = [];
+            foreach (array_chunk($allCodes, 1000) as $codeChunk) {
+                foreach (
+                    SchoolStudent::withTrashed()
+                        ->whereIn('student_code', $codeChunk)
+                        ->pluck('student_code') as $code
+                ) {
+                    $existingSet[$code] = true;
                 }
             }
-        });
+        }
+
+        foreach ($allCodes as $code) {
+            if (isset($existingSet[$code])) {
+                $updatedCount++;
+            } else {
+                $importedCount++;
+            }
+        }
+
+        // Các cột được cập nhật khi student_code đã tồn tại (KHÔNG đụng tới user_id để giữ liên kết tài khoản).
+        $updateColumns = [
+            'sheet_number', 'student_code_key', 'last_name', 'first_name', 'full_name',
+            'date_of_birth', 'gender', 'class_code', 'class_name', 'admission_year',
+            'cohort', 'student_status', 'raw_data', 'imported_by', 'imported_at', 'deleted_at',
+        ];
+
+        if ($clearExisting) {
+            DB::transaction(fn () => SchoolStudent::query()->delete());
+        }
+
+        // BƯỚC 3: Ghi theo LÔ bằng upsert (khóa unique student_code), mỗi lô bọc trong 1 transaction.
+        foreach (array_chunk(array_values($records), 500) as $chunk) {
+            DB::transaction(function () use ($chunk, $updateColumns) {
+                SchoolStudent::upsert($chunk, ['student_code'], $updateColumns);
+            });
+        }
 
         if (($importedCount + $updatedCount) === 0) {
-            $errorMessage = "Không import được sinh viên nào. Có thể bộ lọc '{$majorKeyword}' không khớp cột Ghi chú tên lớp, hoặc tùy chọn 'Chỉ lấy sinh viên Còn học' đang lọc hết dữ liệu.";
+            $errorMessage = $majorKeyword !== ''
+                ? "Không import được sinh viên nào. Có thể bộ lọc '{$majorKeyword}' không khớp cột Ghi chú tên lớp, hoặc tùy chọn 'Chỉ lấy sinh viên Còn học' đang lọc hết dữ liệu."
+                : 'Không import được sinh viên nào. Hãy kiểm tra cột Mã sinh viên có dữ liệu hợp lệ không.';
 
             SystemLogWriter::write(
                 'student',
@@ -387,10 +414,12 @@ class SchoolStudentController extends Controller
             $message .= " Bỏ qua {$skippedCount} dòng rỗng hoặc lỗi.";
         }
 
+        $filterLabel = $majorKeyword !== '' ? "theo bộ lọc {$majorKeyword}" : 'toàn bộ (không lọc khoa)';
+
         SystemLogWriter::write(
             'student',
             'school_student_import',
-            "Import kho sinh viên theo bộ lọc {$majorKeyword}. {$message}",
+            "Import kho sinh viên {$filterLabel}. {$message}",
             null,
             [],
             [
@@ -410,6 +439,123 @@ class SchoolStudentController extends Controller
             ->route('admin.students.index')
             ->with('success', $message)
             ->with('import_errors', array_slice($errorRows, 0, 20));
+    }
+
+    public function addOne(Request $request): RedirectResponse
+    {
+        $this->ensureImportPermission($request);
+
+        $validated = $request->validate([
+            'student_code' => ['required', 'string', 'max:50'],
+            'last_name' => ['nullable', 'string', 'max:255'],
+            'first_name' => ['nullable', 'string', 'max:255'],
+            'full_name' => ['nullable', 'string', 'max:255'],
+            'date_of_birth' => ['nullable', 'date'],
+            'gender' => ['nullable', 'string', 'max:20'],
+            'class_code' => ['nullable', 'string', 'max:50'],
+            'class_name' => ['nullable', 'string', 'max:255'],
+            'admission_year' => ['nullable', 'string', 'max:50'],
+            'cohort' => ['nullable', 'string', 'max:50'],
+            'student_status' => ['nullable', 'string', 'max:50'],
+            'sheet_number' => ['nullable', 'integer', 'min:0'],
+        ], [], [
+            'student_code' => 'Mã sinh viên',
+        ]);
+
+        $studentCode = $this->cleanStudentCode($validated['student_code']);
+        $studentCodeKey = StudentCodeHelper::matchKey($studentCode);
+
+        if ($studentCode === '' || $studentCodeKey === '') {
+            return back()->withInput()->with('error', 'Mã sinh viên không hợp lệ.');
+        }
+
+        if (SchoolStudent::query()->where('student_code', $studentCode)->exists()) {
+            return back()->withInput()->with('error', "Mã sinh viên {$studentCode} đã tồn tại trong kho.");
+        }
+
+        $lastName = trim((string) ($validated['last_name'] ?? ''));
+        $firstName = trim((string) ($validated['first_name'] ?? ''));
+        $fullName = trim((string) ($validated['full_name'] ?? ''));
+
+        if ($fullName === '') {
+            $fullName = trim($lastName . ' ' . $firstName);
+        }
+
+        $clean = fn(?string $value) => trim((string) ($value ?? '')) !== '' ? trim((string) $value) : null;
+
+        $student = SchoolStudent::create([
+            'sheet_number' => $validated['sheet_number'] ?? null,
+            'student_code' => $studentCode,
+            'student_code_key' => $studentCodeKey,
+            'last_name' => $lastName !== '' ? $lastName : null,
+            'first_name' => $firstName !== '' ? $firstName : null,
+            'full_name' => $fullName !== '' ? $fullName : null,
+            'date_of_birth' => $validated['date_of_birth'] ?? null,
+            'gender' => $clean($validated['gender'] ?? null),
+            'class_code' => $clean($validated['class_code'] ?? null),
+            'class_name' => $clean($validated['class_name'] ?? null),
+            'admission_year' => $clean($validated['admission_year'] ?? null),
+            'cohort' => $clean($validated['cohort'] ?? null),
+            'student_status' => $clean($validated['student_status'] ?? null) ?? 'Còn học',
+            'raw_data' => ['source' => 'manual', 'created_by' => $request->user()->id],
+            'imported_by' => $request->user()->id,
+            'imported_at' => now(),
+        ]);
+
+        SystemLogWriter::write(
+            'student',
+            'school_student_manual_add',
+            "Thêm thủ công sinh viên {$student->student_code} vào kho.",
+            $student,
+            [],
+            $student->toArray()
+        );
+
+        $coalesce = $student->sheet_number ?? 999999;
+        $position = SchoolStudent::query()
+            ->where(function ($query) use ($coalesce, $studentCode) {
+                $query->whereRaw('COALESCE(sheet_number, 999999) < ?', [$coalesce])
+                    ->orWhere(function ($inner) use ($coalesce, $studentCode) {
+                        $inner->whereRaw('COALESCE(sheet_number, 999999) = ?', [$coalesce])
+                            ->where('student_code', '<', $studentCode);
+                    });
+            })
+            ->count();
+
+        $page = intdiv($position, 25) + 1;
+
+        return redirect()
+            ->route('admin.students.index', ['page' => $page])
+            ->with('success', "Đã thêm sinh viên {$student->student_code} vào kho.")
+            ->with('highlight_student_id', $student->id);
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $this->ensureImportPermission($request);
+
+        $ids = collect($request->input('ids', []))
+            ->filter(fn ($id) => is_numeric($id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return back()->with('warning', 'Chưa chọn sinh viên nào để xóa.');
+        }
+
+        $count = SchoolStudent::query()->whereIn('id', $ids)->delete();
+
+        SystemLogWriter::write(
+            'student',
+            'school_student_bulk_delete',
+            "Xóa hàng loạt {$count} sinh viên vào thùng rác.",
+            null,
+            ['ids' => $ids->all(), 'count' => $count],
+            []
+        );
+
+        return back()->with('success', "Đã chuyển {$count} sinh viên vào thùng rác.");
     }
 
     public function clear(Request $request): RedirectResponse

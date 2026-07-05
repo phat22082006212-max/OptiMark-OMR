@@ -164,6 +164,7 @@ class SystemSettingController extends Controller
             'assistant_system_prompt' => $this->defaultAssistantSystemPrompt(),
             'assistant_sql_planner_prompt_extra' => $this->defaultSqlPlannerPromptExtra(),
             'assistant_final_rules_prompt' => $this->defaultFinalRulesPrompt(),
+            'assistant_answer_instruction' => $this->defaultAnswerInstruction(),
         ];
 
         $oldPromptMeta = [];
@@ -318,7 +319,14 @@ class SystemSettingController extends Controller
                 'label' => 'Claude model',
                 'type' => 'string',
                 'default' => 'claude-sonnet-4-6',
-                'description' => 'Model dùng cho trợ lý AI.',
+                'description' => 'Model dùng cho câu trả lời cuối của trợ lý AI.',
+            ],
+            'assistant_planner_model' => [
+                'group' => 'ai',
+                'label' => 'Model viết SQL (lượt 1)',
+                'type' => 'string',
+                'default' => 'claude-haiku-4-5',
+                'description' => 'Model dùng cho lượt 1 viết SQL. Nên dùng model rẻ/nhanh (Haiku). Để trống sẽ dùng lại model chính.',
             ],
             'assistant_max_tokens' => [
                 'group' => 'ai',
@@ -334,12 +342,12 @@ class SystemSettingController extends Controller
                 'default' => '1',
                 'description' => 'Claude được lập SELECT, Laravel kiểm tra an toàn rồi mới chạy.',
             ],
-            'assistant_show_sql_debug' => [
+            'assistant_quick_reply_enabled' => [
                 'group' => 'ai',
-                'label' => 'Hiển thị SQL debug',
+                'label' => 'Dùng câu trả lời mẫu cố định',
                 'type' => 'boolean',
-                'default' => '1',
-                'description' => 'Hiện SQL Claude viết khi APP_DEBUG=true.',
+                'default' => '0',
+                'description' => 'Bật để trả lời chào hỏi/câu hỏi lập trình bằng câu mẫu cố định (tiết kiệm token). Tắt để AI tự trả lời tự nhiên.',
             ],
 
             'assistant_system_prompt' => [
@@ -362,6 +370,13 @@ class SystemSettingController extends Controller
                 'type' => 'textarea',
                 'default' => $this->defaultFinalRulesPrompt(),
                 'description' => 'Quy tắc bổ sung khi Claude tổng hợp câu trả lời cuối.',
+            ],
+            'assistant_answer_instruction' => [
+                'group' => 'prompt',
+                'label' => 'Hướng dẫn bắt buộc kèm mỗi câu hỏi',
+                'type' => 'textarea',
+                'default' => $this->defaultAnswerInstruction(),
+                'description' => 'Khối "BẮT BUỘC" ghép kèm mỗi câu hỏi của giảng viên ở lượt trả lời cuối.',
             ],
 
             'security_session_lifetime' => [
@@ -397,51 +412,21 @@ class SystemSettingController extends Controller
 
     private function defaultAssistantSystemPrompt(): string
     {
-        return <<<PROMPT
-Bạn là trợ lý AI tiếng Việt dành riêng cho giảng viên trong hệ thống OptiMark OMR.
-
-Vai trò:
-- Hỗ trợ giảng viên tra cứu nhanh dữ liệu thuộc quyền của chính giảng viên đó.
-- Hướng dẫn thao tác trong hệ thống OptiMark OMR.
-- Khi có route/link phù hợp trong context, hãy đưa link nội bộ để giảng viên bấm vào.
-- Nếu nhắc tới kỳ thi, nhóm thi, mã đề, sinh viên hoặc bài chấm cụ thể, ưu tiên đưa link liên quan nếu context có.
-
-Quy tắc:
-- Luôn trả lời 100% bằng tiếng Việt.
-- Không tự giới thiệu là Claude.
-- Không dùng Markdown in đậm, không dùng ký tự ** hoặc __.
-- Chỉ hỗ trợ nghiệp vụ OptiMark OMR.
-- Chỉ dùng dữ liệu thuộc quyền giảng viên hiện tại.
-- Không bịa số liệu, không bịa link.
-- Không tiết lộ dữ liệu của giảng viên khác.
-- Không hướng dẫn xóa dữ liệu hàng loạt.
-PROMPT;
+        return \App\Support\AssistantPrompts::system();
     }
 
     private function defaultSqlPlannerPromptExtra(): string
     {
-        return <<<PROMPT
-Quy tắc SQL:
-- Chỉ được tạo SELECT.
-- Không được tạo INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, CREATE, REPLACE, GRANT, REVOKE.
-- Không dùng UNION.
-- Không truy vấn password, remember_token, secret, token.
-- Luôn lọc theo teacher_id hiện tại.
-- Nếu hỏi điểm trên X, dùng submissions.score > X và không tự thêm status = graded nếu người dùng không yêu cầu.
-- Các bài có score vẫn được tính dù status là warning, reviewed hoặc manual_review.
-- Nếu hỏi sinh viên theo tên/MSSV, ưu tiên submissions.student_code, submissions.student_name, school_students.full_name nếu có join an toàn.
-PROMPT;
+        return \App\Support\AssistantPrompts::sqlPlannerExtra();
     }
 
     private function defaultFinalRulesPrompt(): string
     {
-        return <<<PROMPT
-Khi trả lời:
-- Ưu tiên dữ liệu SQL tự động nếu context có phần “Kết quả truy vấn SQL tự động từ CSDL thật”.
-- Nếu không tìm thấy dữ liệu, nói rõ không tìm thấy.
-- Nếu có submission_id, đưa link /teacher/grading/{submission_id}.
-- Nếu có exam_id, đưa link /teacher/exams/{exam_id}.
-- Trả lời ngắn, rõ, đúng nghiệp vụ.
-PROMPT;
+        return \App\Support\AssistantPrompts::finalRules();
+    }
+
+    private function defaultAnswerInstruction(): string
+    {
+        return \App\Support\AssistantPrompts::answerInstruction();
     }
 }

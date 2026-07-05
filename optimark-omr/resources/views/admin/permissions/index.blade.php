@@ -13,12 +13,12 @@
     @endphp
 
     <div class="admin-permissions-page space-y-3 px-3 py-3 text-slate-900 dark:text-slate-100">
-        <div class="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+        <div class="app-card">
             <div
-                class="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
+                class="app-card-header flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div class="flex min-w-0 items-center gap-3">
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-blue-700 text-white">
-                        <span class="material-symbols-outlined text-[20px]">admin_panel_settings</span>
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white">
+                        <x-icon name="admin_panel_settings" class="text-[20px]" />
                     </div>
 
                     <div class="min-w-0">
@@ -33,23 +33,20 @@
 
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="relative">
-                        <span
-                            class="material-symbols-outlined pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[17px] text-slate-400">
-                            search
-                        </span>
+                        <x-icon name="search" class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[17px] text-slate-400" />
                         <input id="permissionSearch" type="search" placeholder="Tìm quyền..."
-                            class="h-9 w-[230px] rounded-[2px] border border-slate-300 bg-white pl-8 pr-3 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500">
+                            class="h-9 w-[230px] max-w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-xs font-medium text-slate-700 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-sky-900">
                     </div>
 
                     <a href="{{ route('admin.users.index') }}"
-                        class="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900">
-                        <span class="material-symbols-outlined text-[17px]">group</span>
+                        class="app-btn-secondary h-9 px-3 text-xs font-bold">
+                        <x-icon name="group" class="text-[17px]" />
                         Người dùng
                     </a>
 
                     <button form="permissionMatrixForm" type="submit"
-                        class="inline-flex h-9 items-center gap-1.5 rounded-[2px] bg-blue-700 px-3 text-xs font-bold text-white transition hover:bg-blue-800">
-                        <span class="material-symbols-outlined text-[17px]">save</span>
+                        class="app-btn-primary h-9 px-3 text-xs font-bold">
+                        <x-icon name="save" class="text-[17px]" />
                         Lưu phân quyền
                     </button>
                 </div>
@@ -70,7 +67,7 @@
             @endif
 
             <div class="grid gap-2 p-3 lg:grid-cols-4">
-                <div class="border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <div class="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">
                         Vai trò
                     </div>
@@ -80,17 +77,15 @@
                                 $isAdminRole = $adminRoleIds->contains((int) $role->id);
                             @endphp
                             <span
-                                class="inline-flex items-center gap-1 rounded-[2px] border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                                <span class="material-symbols-outlined text-[14px]">
-                                    {{ $isAdminRole ? 'shield_person' : 'person' }}
-                                </span>
+                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                                <x-icon :name="$isAdminRole ? 'shield_person' : 'person'" class="text-[14px]" />
                                 {{ $role->display_name ?: $role->name }}
                             </span>
                         @endforeach
                     </div>
                 </div>
 
-                <div class="border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <div class="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">
                         Nguyên tắc
                     </div>
@@ -99,30 +94,30 @@
                     </p>
                 </div>
 
-                <div class="border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <div class="text-[10px] font-extrabold uppercase tracking-wide text-slate-400">
                         Thống kê
                     </div>
                     <div class="mt-1.5 grid grid-cols-3 gap-2 text-center">
-                        <div class="bg-white px-2 py-1.5 dark:bg-slate-950">
+                        <div class="rounded-lg bg-white px-2 py-1.5 dark:bg-slate-950">
                             <div class="text-sm font-extrabold text-slate-900 dark:text-slate-100">{{ $roles->count() }}
                             </div>
                             <div class="text-[10px] text-slate-500 dark:text-slate-400">Vai trò</div>
                         </div>
-                        <div class="bg-white px-2 py-1.5 dark:bg-slate-950">
+                        <div class="rounded-lg bg-white px-2 py-1.5 dark:bg-slate-950">
                             <div class="text-sm font-extrabold text-slate-900 dark:text-slate-100">{{ $totalPermissions }}
                             </div>
                             <div class="text-[10px] text-slate-500 dark:text-slate-400">Quyền</div>
                         </div>
-                        <div class="bg-white px-2 py-1.5 dark:bg-slate-950">
+                        <div class="rounded-lg bg-white px-2 py-1.5 dark:bg-slate-950">
                             <div class="text-sm font-extrabold text-slate-900 dark:text-slate-100">{{ $totalGroups }}</div>
                             <div class="text-[10px] text-slate-500 dark:text-slate-400">Nhóm</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="border border-blue-200 bg-blue-50 px-3 py-2 dark:border-blue-900/70 dark:bg-blue-950/30">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wide text-blue-500 dark:text-blue-300">
+                <div class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 dark:border-sky-900/70 dark:bg-sky-950/30">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wide text-sky-500 dark:text-sky-300">
                         Trạng thái quyền
                     </div>
                     <div class="mt-2 space-y-1">
@@ -131,7 +126,7 @@
                                 <span class="truncate font-semibold text-slate-700 dark:text-slate-200">
                                     {{ $role->display_name ?: $role->name }}
                                 </span>
-                                <span class="font-mono font-bold text-blue-700 dark:text-blue-300">
+                                <span class="font-mono font-bold text-sky-700 dark:text-sky-300">
                                     {{ $rolePermissionCounts[$role->id] ?? 0 }}/{{ $totalPermissions }}
                                 </span>
                             </div>
@@ -142,7 +137,7 @@
         </div>
 
         <form id="permissionMatrixForm" action="{{ route('admin.permissions.update') }}" method="POST"
-            class="border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+            class="app-card overflow-hidden">
             @csrf
             @method('PUT')
 
@@ -169,13 +164,13 @@
                         @forelse($permissionGroups as $groupName => $permissions)
                             <tr class="permission-group-row">
                                 <td colspan="{{ $roles->count() + 1 }}"
-                                    class="sticky left-0 z-10 border-b border-blue-100 bg-blue-50 px-3 py-2 dark:border-blue-900/60 dark:bg-blue-950/30">
+                                    class="sticky left-0 z-10 border-b border-sky-100 bg-sky-50 px-3 py-2 dark:border-sky-900/60 dark:bg-sky-950/30">
                                     <div
-                                        class="flex items-center gap-2 text-xs font-extrabold text-blue-800 dark:text-blue-200">
-                                        <span class="material-symbols-outlined text-[17px]">folder_managed</span>
+                                        class="flex items-center gap-2 text-xs font-extrabold text-sky-800 dark:text-sky-200">
+                                        <x-icon name="folder_managed" class="text-[17px]" />
                                         {{ $groupName }}
                                         <span
-                                            class="rounded-[2px] bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-900/50 dark:text-blue-200">
+                                            class="rounded-lg bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-900/50 dark:text-sky-200">
                                             {{ $permissions->count() }} quyền
                                         </span>
                                     </div>
@@ -220,8 +215,8 @@
 
                                             @if ($isAdminOnly)
                                                 <span
-                                                    class="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
-                                                    <span class="material-symbols-outlined text-[13px]">lock</span>
+                                                    class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                                                    <x-icon name="lock" class="text-[13px]" />
                                                     Quản trị
                                                 </span>
                                             @endif
@@ -273,15 +268,15 @@
             <div class="permission-mobile-wrap space-y-2 p-2 md:hidden">
                 @forelse($permissionGroups as $groupName => $permissions)
                     <section
-                        class="permission-mobile-group overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+                        class="permission-mobile-group overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
                         <div
-                            class="border-b border-blue-100 bg-blue-50 px-3 py-2 dark:border-blue-900/60 dark:bg-blue-950/30">
+                            class="border-b border-sky-100 bg-sky-50 px-3 py-2 dark:border-sky-900/60 dark:bg-sky-950/30">
                             <div
-                                class="flex items-center gap-2 text-[12px] font-extrabold text-blue-800 dark:text-blue-200">
-                                <span class="material-symbols-outlined text-[16px]">folder_managed</span>
+                                class="flex items-center gap-2 text-[12px] font-extrabold text-sky-800 dark:text-sky-200">
+                                <x-icon name="folder_managed" class="text-[16px]" />
                                 <span class="min-w-0 flex-1 truncate">{{ $groupName }}</span>
                                 <span
-                                    class="rounded-[2px] bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-900/50 dark:text-blue-200">
+                                    class="rounded-lg bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 dark:bg-sky-900/50 dark:text-sky-200">
                                     {{ $permissions->count() }} quyền
                                 </span>
                             </div>
@@ -320,8 +315,8 @@
 
                                         @if ($isAdminOnly)
                                             <span
-                                                class="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
-                                                <span class="material-symbols-outlined text-[13px]">lock</span>
+                                                class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                                                <x-icon name="lock" class="text-[13px]" />
                                                 Quản trị
                                             </span>
                                         @endif
@@ -343,7 +338,7 @@
                                             @endphp
 
                                             <div
-                                                class="flex min-w-0 flex-col items-center justify-center gap-1 rounded-[2px] border border-slate-200 bg-slate-50 px-1.5 py-2 dark:border-slate-800 dark:bg-slate-900">
+                                                class="flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-2 dark:border-slate-800 dark:bg-slate-900">
                                                 <div
                                                     class="max-w-full truncate text-[10px] font-bold text-slate-600 dark:text-slate-300">
                                                     {{ $role->display_name ?: $role->name }}
@@ -375,7 +370,7 @@
                     </section>
                 @empty
                     <div
-                        class="border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                        class="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
                         Chưa có quyền nào trong hệ thống.
                     </div>
                 @endforelse
@@ -388,8 +383,8 @@
                 </p>
 
                 <button type="submit"
-                    class="inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] bg-blue-700 px-3 text-xs font-bold text-white transition hover:bg-blue-800">
-                    <span class="material-symbols-outlined text-[17px]">save</span>
+                    class="app-btn-primary h-9 px-3 text-xs font-bold">
+                    <x-icon name="save" class="text-[17px]" />
                     Lưu phân quyền
                 </button>
             </div>
@@ -436,7 +431,7 @@
         }
 
         .permission-toggle input:checked+.track {
-            background: #2563eb;
+            background: #0284c7;
         }
 
         .permission-toggle input:checked+.track .dot {
@@ -453,7 +448,7 @@
         }
 
         .dark .permission-toggle input:checked+.track {
-            background: #2563eb;
+            background: #0284c7;
         }
 
         .dark .permission-toggle .dot {

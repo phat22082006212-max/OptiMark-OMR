@@ -6,7 +6,7 @@
     @php
         $statusMap = [
             'draft' => ['Nháp', 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'],
-            'ready' => ['Sẵn sàng', 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'],
+            'ready' => ['Sẵn sàng', 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300'],
             'grading' => ['Đang chấm', 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300'],
             'reviewing' => ['Cần kiểm tra', 'bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300'],
             'completed' => ['Hoàn thành', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'],
@@ -60,18 +60,18 @@
                     <div class="min-w-0">
                         <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span
-                                class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                                <span class="material-symbols-outlined text-[14px]">assignment</span>
+                                class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                <x-icon name="assignment" class="text-[14px]" />
                                 Kỳ thi
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] px-2 py-1 text-[10px] font-bold {{ $statusClass }}">
+                                class="inline-flex items-center rounded-lg px-2 py-1 text-[10px] font-bold {{ $statusClass }}">
                                 {{ $statusLabel }}
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                 {{ $exam->subject_code }}
                             </span>
                         </div>
@@ -88,23 +88,23 @@
                     <div class="flex flex-wrap gap-2">
                         @if ($canUpdateExam)
                             <a href="{{ route('teacher.exams.edit', $exam) }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
-                                <span class="material-symbols-outlined text-[15px]">edit</span>
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-sky-600 px-3 text-[11px] font-semibold text-white transition hover:bg-sky-700">
+                                <x-icon name="edit" class="text-[15px]" />
                                 Sửa kỳ thi
                             </a>
                         @endif
 
                         @if ($canViewResult)
                         <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
-                            <span class="material-symbols-outlined text-[15px]">leaderboard</span>
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                            <x-icon name="leaderboard" class="text-[15px]" />
                             Kết quả
                         </a>
                         @endif
 
                         <a href="{{ route('teacher.exams.index') }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                            <span class="material-symbols-outlined text-[15px]">arrow_back</span>
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <x-icon name="arrow_back" class="text-[15px]" />
                             Quay lại
                         </a>
                     </div>
@@ -116,9 +116,7 @@
         <section id="exam-codes-section" class="app-card ui-reveal">
             <div class="app-card-header ui-reveal">
                 <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                    <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                        inventory_2
-                    </span>
+                    <x-icon name="inventory_2" class="text-[17px] text-sky-700 dark:text-sky-300" />
                     Mã đề & đáp án
                 </h2>
                 <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -130,7 +128,7 @@
                 {{-- Add exam code --}}
                 @if ($canUpdateExam)
                     <form method="POST" action="{{ route('teacher.exams.exam-codes.store', $exam) }}"
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         @csrf
 
                         <label for="code"
@@ -144,7 +142,7 @@
                                 placeholder="VD: 101, 102, 103" autocomplete="off">
 
                             <button type="submit" class="app-btn-primary shrink-0 ui-hover-lift">
-                                <span class="material-symbols-outlined text-[15px]">add</span>
+                                <x-icon name="add" class="text-[15px]" />
                                 Thêm
                             </button>
                         </div>
@@ -159,11 +157,11 @@
                 <div>
                     <div class="mb-1 flex items-center justify-between text-[11px] font-semibold">
                         <span class="text-slate-500 dark:text-slate-400">Tiến độ nhập đáp án</span>
-                        <span class="text-blue-700 dark:text-blue-300">{{ $answerPercent }}%</span>
+                        <span class="text-sky-700 dark:text-sky-300">{{ $answerPercent }}%</span>
                     </div>
 
                     <div class="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                        <div class="h-full rounded-full bg-blue-700 dark:bg-blue-400" style="width: {{ $answerPercent }}%">
+                        <div class="h-full rounded-full bg-sky-600 dark:bg-sky-400" style="width: {{ $answerPercent }}%">
                         </div>
                     </div>
 
@@ -173,7 +171,7 @@
                 </div>
 
                 {{-- List --}}
-                <div class="overflow-hidden rounded-[2px] border border-slate-200 dark:border-slate-800">
+                <div class="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
                     <div
                         class="grid grid-cols-[1fr_90px_90px] bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                         <div>Mã đề</div>
@@ -196,7 +194,7 @@
 
                                 <div class="text-center">
                                     <span
-                                        class="inline-flex rounded-[2px] bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                        class="inline-flex rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                                         {{ $examCode->answer_keys_count }}/{{ $exam->question_count }}
                                     </span>
                                 </div>
@@ -204,9 +202,9 @@
                                 <div class="flex justify-end gap-1">
                                     @if ($canManageAnswerKey)
                                         <a href="{{ route('teacher.exam-codes.answer-keys.edit', $examCode) }}"
-                                            class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-blue-50 hover:text-blue-700 dark:text-slate-300 dark:hover:bg-blue-950 dark:hover:text-blue-300"
+                                            class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-sky-50 hover:text-sky-700 dark:text-slate-300 dark:hover:bg-sky-950 dark:hover:text-sky-300"
                                             title="Nhập đáp án">
-                                            <span class="material-symbols-outlined text-[16px]">fact_check</span>
+                                            <x-icon name="fact_check" class="text-[16px]" />
                                         </a>
                                     @endif
 
@@ -218,9 +216,9 @@
                                             @method('DELETE')
 
                                             <button type="button"
-                                                class="ui-hover-lift js-delete-exam-code-btn inline-flex h-7 w-7 items-center justify-center rounded-[2px] text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-300 dark:hover:bg-red-950 dark:hover:text-red-300"
+                                                class="ui-hover-lift js-delete-exam-code-btn inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-300 dark:hover:bg-red-950 dark:hover:text-red-300"
                                                 data-code="{{ $examCode->code }}" title="Xóa mã đề">
-                                                <span class="material-symbols-outlined text-[16px]">delete</span>
+                                                <x-icon name="delete" class="text-[16px]" />
                                             </button>
                                         </form>
                                     @endif
@@ -229,8 +227,8 @@
                         @empty
                             <div class="px-3 py-8 text-center">
                                 <div
-                                    class="mx-auto flex h-10 w-10 items-center justify-center rounded-[2px] bg-slate-100 text-slate-400 dark:bg-slate-800">
-                                    <span class="material-symbols-outlined text-[22px]">inventory_2</span>
+                                    class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800">
+                                    <x-icon name="inventory_2" class="text-[22px]" />
                                 </div>
 
                                 <div class="mt-2 text-[12px] font-bold text-slate-800 dark:text-slate-100">
@@ -246,9 +244,9 @@
                 </div>
 
                 <div
-                    class="rounded-[2px] border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                     <div class="mb-1 flex items-center gap-2 font-bold">
-                        <span class="material-symbols-outlined text-[15px]">warning</span>
+                        <x-icon name="warning" class="text-[15px]" />
                         Lưu ý
                     </div>
                     <p>
@@ -263,9 +261,7 @@
         <section id="exam-groups-section" class="app-card ui-reveal">
             <div class="app-card-header ui-reveal">
                 <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                    <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
-                        groups
-                    </span>
+                    <x-icon name="groups" class="text-[17px] text-emerald-700 dark:text-emerald-300" />
                     Nhóm thi
                 </h2>
                 <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -277,7 +273,7 @@
             <div class="app-card-body space-y-4 ui-reveal">
                 @if ($canUpdateExam)
                     <form method="POST" action="{{ route('teacher.exams.groups.store', $exam) }}"
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         @csrf
 
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
@@ -337,14 +333,14 @@
 
                         <div class="mt-3 flex justify-end">
                             <button type="submit" class="app-btn-primary ui-hover-lift">
-                                <span class="material-symbols-outlined text-[15px]">add</span>
+                                <x-icon name="add" class="text-[15px]" />
                                 Thêm nhóm thi
                             </button>
                         </div>
                     </form>
                 @endif
 
-                <div class="overflow-hidden rounded-[2px] border border-slate-200 dark:border-slate-800">
+                <div class="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
                     <div
                         class="grid grid-cols-[1.2fr_1fr_90px_70px_90px_110px_150px_70px_70px] gap-2 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                         <div>Nhóm thi</div>
@@ -413,20 +409,20 @@
                                     <div class="space-y-1 pt-1">
                                         @if ($canPublishResult && $group->results_published_at)
                                             <span
-                                                class="inline-flex rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                class="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
                                                 Đã công bố
                                             </span>
                                             <div class="text-[8px] leading-3 text-slate-500 dark:text-slate-400">
                                                 {{ $group->results_published_at->format('d/m/Y H:i') }}
                                             </div>
                                             @if ($group->result_notification_sent_at)
-                                                <div class="text-[8px] leading-3 text-blue-700 dark:text-blue-300">
+                                                <div class="text-[8px] leading-3 text-sky-700 dark:text-sky-300">
                                                     Mail: {{ number_format($group->result_notification_count) }}
                                                 </div>
                                             @endif
                                         @else
                                             <span
-                                                class="inline-flex rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                                class="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                                 Chưa công bố
                                             </span>
                                         @endif
@@ -435,25 +431,25 @@
                                     <div class="flex flex-col items-end gap-1">
                                         @if ($canPublishResult && $group->results_published_at)
                                             <button type="submit" form="send-result-notifications-{{ $group->id }}"
-                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-blue-200 bg-white px-2 text-[9px] font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300"
+                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2 text-[9px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300"
                                                 data-confirm-title="Gửi lại thông báo?"
                                                 data-confirm-message="Hệ thống sẽ gửi email thông báo công bố điểm cho sinh viên có tài khoản trong nhóm {{ $group->group_name }}. Email không chứa điểm.">
-                                                <span class="material-symbols-outlined text-[13px]">mail</span>
+                                                <x-icon name="mail" class="text-[13px]" />
                                                 Gửi mail
                                             </button>
                                             <button type="submit" form="unpublish-results-{{ $group->id }}"
-                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-red-200 bg-white px-2 text-[9px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300"
+                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2 text-[9px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300"
                                                 data-confirm-title="Hủy công bố điểm?"
                                                 data-confirm-message="Sinh viên sẽ không còn xem được điểm của nhóm {{ $group->group_name }} cho đến khi công bố lại.">
-                                                <span class="material-symbols-outlined text-[13px]">visibility_off</span>
+                                                <x-icon name="visibility_off" class="text-[13px]" />
                                                 Hủy
                                             </button>
                                         @elseif ($canPublishResult)
                                             <button type="submit" form="publish-results-{{ $group->id }}"
-                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-[2px] border border-emerald-200 bg-white px-2 text-[9px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
+                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 text-[9px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
                                                 data-confirm-title="Công bố điểm?"
                                                 data-confirm-message="Hệ thống sẽ công bố điểm nhóm {{ $group->group_name }} và gửi email thông báo cho sinh viên có tài khoản. Email không chứa điểm.">
-                                                <span class="material-symbols-outlined text-[13px]">campaign</span>
+                                                <x-icon name="campaign" class="text-[13px]" />
                                                 Công bố
                                             </button>
                                         @endif
@@ -462,7 +458,7 @@
                                     <div class="text-right">
                                         @if ($canUpdateExam)
                                             <button type="submit"
-                                                class="inline-flex h-8 items-center justify-center rounded-[2px] bg-blue-700 px-2 text-[10px] font-semibold text-white hover:bg-blue-800">
+                                                class="inline-flex h-8 items-center justify-center rounded-lg bg-sky-600 px-2 text-[10px] font-semibold text-white hover:bg-sky-700">
                                                 Lưu
                                             </button>
                                         @endif
@@ -472,12 +468,12 @@
                                         @if (!$canDeleteExam)
                                         @elseif ($group->submissions_count > 0)
                                             <span
-                                                class="inline-flex h-8 items-center rounded-[2px] bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                class="inline-flex h-8 items-center rounded-lg bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                                 Đã có bài
                                             </span>
                                         @else
                                             <button type="submit" form="delete-exam-group-{{ $group->id }}"
-                                                class="inline-flex h-8 items-center justify-center rounded-[2px] border border-red-200 bg-white px-2 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
+                                                class="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
                                                 Xóa
                                             </button>
                                         @endif
@@ -512,8 +508,8 @@
                         @empty
                             <div class="px-3 py-8 text-center">
                                 <div
-                                    class="mx-auto flex h-10 w-10 items-center justify-center rounded-[2px] bg-slate-100 text-slate-400 dark:bg-slate-800">
-                                    <span class="material-symbols-outlined text-[22px]">groups</span>
+                                    class="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800">
+                                    <x-icon name="groups" class="text-[22px]" />
                                 </div>
                                 <div class="mt-2 text-[12px] font-bold text-slate-800 dark:text-slate-100">
                                     Chưa có nhóm thi
@@ -532,7 +528,7 @@
         <section class="overflow-x-auto border-b border-slate-200 dark:border-slate-800">
             <div class="flex min-w-max gap-4">
                 <a href="#"
-                    class="border-b-2 border-blue-700 px-1 pb-2 text-[11px] font-bold text-blue-700 dark:border-blue-300 dark:text-blue-300">
+                    class="border-b-2 border-sky-700 px-1 pb-2 text-[11px] font-bold text-sky-700 dark:border-sky-300 dark:text-sky-300">
                     Tổng quan
                 </a>
 
@@ -590,9 +586,7 @@
                             </p>
                         </div>
 
-                        <span class="material-symbols-outlined text-[22px] text-blue-700 dark:text-blue-300">
-                            quiz
-                        </span>
+                        <x-icon name="quiz" class="text-[22px] text-sky-700 dark:text-sky-300" />
                     </div>
                 </div>
             </div>
@@ -609,9 +603,7 @@
                             </p>
                         </div>
 
-                        <span class="material-symbols-outlined text-[22px] text-purple-700 dark:text-purple-300">
-                            inventory_2
-                        </span>
+                        <x-icon name="inventory_2" class="text-[22px] text-purple-700 dark:text-purple-300" />
                     </div>
                 </div>
             </div>
@@ -628,9 +620,7 @@
                             </p>
                         </div>
 
-                        <span class="material-symbols-outlined text-[22px] text-emerald-700 dark:text-emerald-300">
-                            fact_check
-                        </span>
+                        <x-icon name="fact_check" class="text-[22px] text-emerald-700 dark:text-emerald-300" />
                     </div>
                 </div>
             </div>
@@ -647,9 +637,7 @@
                             </p>
                         </div>
 
-                        <span class="material-symbols-outlined text-[22px] text-amber-700 dark:text-amber-300">
-                            flag
-                        </span>
+                        <x-icon name="flag" class="text-[22px] text-amber-700 dark:text-amber-300" />
                     </div>
                 </div>
             </div>
@@ -661,9 +649,7 @@
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                description
-                            </span>
+                            <x-icon name="description" class="text-[17px] text-sky-700 dark:text-sky-300" />
                             Thông tin phiếu ghi điểm
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -673,8 +659,8 @@
 
                     @if ($canUpdateExam)
                         <a href="{{ route('teacher.exams.edit', $exam) }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                            <span class="material-symbols-outlined text-[15px]">edit</span>
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <x-icon name="edit" class="text-[15px]" />
                             Sửa thông tin
                         </a>
                     @endif
@@ -684,7 +670,7 @@
             <div class="app-card-body">
                 <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Học kỳ
                         </div>
@@ -694,7 +680,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Năm học
                         </div>
@@ -704,7 +690,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Số tín chỉ
                         </div>
@@ -714,7 +700,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Nhóm thi
                         </div>
@@ -724,7 +710,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Bài chấm
                         </div>
@@ -734,7 +720,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Đợt chấm
                         </div>
@@ -744,7 +730,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             Mã đề
                         </div>
@@ -754,7 +740,7 @@
                     </div>
 
                     <div
-                        class="rounded-[2px] border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                        class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
                             %KT
                         </div>
@@ -765,11 +751,11 @@
                 </div>
 
                 <div
-                    class="mt-3 rounded-[2px] border border-blue-200 bg-blue-50 p-3 dark:border-blue-900 dark:bg-blue-950/40">
-                    <div class="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">
+                    class="mt-3 rounded-lg border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/40">
+                    <div class="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-300">
                         Cán bộ giảng dạy
                     </div>
-                    <div class="mt-1 text-[13px] font-bold text-blue-800 dark:text-blue-200">
+                    <div class="mt-1 text-[13px] font-bold text-sky-800 dark:text-sky-200">
                         {{ $exam->lecturer_name ?: 'Chưa nhập' }}
                     </div>
                 </div>
@@ -783,9 +769,7 @@
                     <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div>
                             <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                                <span class="material-symbols-outlined text-[17px] text-emerald-700 dark:text-emerald-300">
-                                    download
-                                </span>
+                                <x-icon name="download" class="text-[17px] text-emerald-700 dark:text-emerald-300" />
                                 Xuất phiếu ghi điểm
                             </h2>
                             <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -797,8 +781,8 @@
 
                         @if ($canViewResult)
                         <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                            <span class="material-symbols-outlined text-[15px]">leaderboard</span>
+                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                            <x-icon name="leaderboard" class="text-[15px]" />
                             Xem bảng kết quả
                         </a>
                         @endif
@@ -816,15 +800,14 @@
                                 @endphp
 
                                 <div
-                                    class="flex h-full flex-col rounded-[2px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                                    class="flex h-full flex-col rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                                     <div class="border-b border-slate-100 p-3 dark:border-slate-800">
                                         <div class="flex items-start justify-between gap-3">
                                             <div class="min-w-0">
                                                 <div class="flex flex-wrap items-center gap-2">
                                                     <span
-                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-[2px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                        <span
-                                                            class="material-symbols-outlined text-[16px]">description</span>
+                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                        <x-icon name="description" class="text-[16px]" />
                                                     </span>
 
                                                     <div class="min-w-0">
@@ -841,27 +824,27 @@
                                             </div>
 
                                             <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id, 'exam_code_id' => $examCode->id]) }}"
-                                                class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
-                                                <span class="material-symbols-outlined text-[13px]">visibility</span>
+                                                class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                                <x-icon name="visibility" class="text-[13px]" />
                                                 Xem
                                             </a>
                                         </div>
 
                                         <div class="mt-3 grid grid-cols-3 gap-2">
                                             <div
-                                                class="rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-2 text-center dark:border-blue-900 dark:bg-blue-950/40">
+                                                class="rounded-lg border border-sky-200 bg-sky-50 px-2 py-2 text-center dark:border-sky-900 dark:bg-sky-950/40">
                                                 <div
-                                                    class="text-[9px] font-bold uppercase text-blue-700 dark:text-blue-300">
+                                                    class="text-[9px] font-bold uppercase text-sky-700 dark:text-sky-300">
                                                     Đáp án
                                                 </div>
                                                 <div
-                                                    class="mt-0.5 text-[12px] font-extrabold text-blue-800 dark:text-blue-200">
+                                                    class="mt-0.5 text-[12px] font-extrabold text-sky-800 dark:text-sky-200">
                                                     {{ $answerCount }}/{{ $exam->question_count }}
                                                 </div>
                                             </div>
 
                                             <div
-                                                class="rounded-[2px] border border-emerald-200 bg-emerald-50 px-2 py-2 text-center dark:border-emerald-900 dark:bg-emerald-950/40">
+                                                class="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 text-center dark:border-emerald-900 dark:bg-emerald-950/40">
                                                 <div
                                                     class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
                                                     Ghép kho SV
@@ -873,7 +856,7 @@
                                             </div>
 
                                             <div
-                                                class="rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-2 text-center dark:border-violet-900 dark:bg-violet-950/40">
+                                                class="rounded-lg border border-violet-200 bg-violet-50 px-2 py-2 text-center dark:border-violet-900 dark:bg-violet-950/40">
                                                 <div
                                                     class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">
                                                     Bài chấm
@@ -887,8 +870,8 @@
 
                                         @if (!$hasSubmissions)
                                             <div
-                                                class="mt-3 flex items-start gap-2 rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-semibold leading-4 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                                                <span class="material-symbols-outlined mt-0.5 text-[14px]">warning</span>
+                                                class="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2 py-2 text-[10px] font-semibold leading-4 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                                <x-icon name="warning" class="mt-0.5 text-[14px]" />
                                                 <span>Mã đề này chưa có bài chấm. Hãy chấm bài trước khi xuất phiếu.</span>
                                             </div>
                                         @endif
@@ -903,37 +886,35 @@
                                             <div class="flex flex-wrap gap-2">
                                                 @if ($hasSubmissions)
                                                     <button type="submit" name="format" value="score_sheet"
-                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
-                                                        <span class="material-symbols-outlined text-[13px]">download</span>
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
+                                                        <x-icon name="download" class="text-[13px]" />
                                                         Excel phiếu
                                                     </button>
 
                                                     <button type="submit" name="format" value="score_sheet_pdf"
-                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white transition hover:bg-red-800">
-                                                        <span
-                                                            class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-red-700 px-3 text-[10px] font-semibold text-white transition hover:bg-red-800">
+                                                        <x-icon name="picture_as_pdf" class="text-[13px]" />
                                                         PDF
                                                     </button>
                                                 @else
                                                     <button type="button"
                                                         onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất phiếu.', 'warning');"
-                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[10px] font-semibold text-white opacity-60">
-                                                        <span class="material-symbols-outlined text-[13px]">download</span>
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 text-[10px] font-semibold text-white opacity-60">
+                                                        <x-icon name="download" class="text-[13px]" />
                                                         Excel phiếu
                                                     </button>
 
                                                     <button type="button"
                                                         onclick="showToast('Chưa có bài chấm', 'Hãy chấm bài cho mã đề {{ $examCode->code }} trước khi xuất PDF.', 'warning');"
-                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-red-700 px-3 text-[10px] font-semibold text-white opacity-60">
-                                                        <span
-                                                            class="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+                                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-red-700 px-3 text-[10px] font-semibold text-white opacity-60">
+                                                        <x-icon name="picture_as_pdf" class="text-[13px]" />
                                                         PDF
                                                     </button>
                                                 @endif
 
                                                 <button type="submit" name="format" value="table"
-                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-emerald-300 bg-white px-3 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
-                                                    <span class="material-symbols-outlined text-[13px]">table</span>
+                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                                                    <x-icon name="table" class="text-[13px]" />
                                                     Bảng
                                                 </button>
                                             </div>
@@ -944,9 +925,9 @@
                         </div>
                     @else
                         <div
-                            class="rounded-[2px] border border-amber-200 bg-amber-50 p-4 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                            class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                             <div class="flex items-start gap-2">
-                                <span class="material-symbols-outlined mt-0.5 text-[16px]">info</span>
+                                <x-icon name="info" class="mt-0.5 text-[16px]" />
                                 <div>
                                     <div class="font-bold">Chưa có mã đề để xuất phiếu ghi điểm</div>
                                     <div>
@@ -966,16 +947,14 @@
             <section class="app-card ui-reveal">
                 <div class="app-card-header ui-reveal">
                     <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                        <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                            info
-                        </span>
+                        <x-icon name="info" class="text-[17px] text-sky-700 dark:text-sky-300" />
                         Thông tin kỳ thi
                     </h2>
                 </div>
 
                 <div class="app-card-body ui-reveal">
                     <dl class="grid grid-cols-1 gap-2 md:grid-cols-2">
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Tên học phần
                             </dt>
@@ -984,7 +963,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Mã học phần
                             </dt>
@@ -993,7 +972,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Nhóm thi
                             </dt>
@@ -1002,7 +981,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Số tín chỉ
                             </dt>
@@ -1011,7 +990,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Học kỳ
                             </dt>
@@ -1020,7 +999,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Năm học
                             </dt>
@@ -1029,7 +1008,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Bài chấm
                             </dt>
@@ -1038,7 +1017,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Ngày/Ca/Phòng
                             </dt>
@@ -1047,7 +1026,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Thang điểm
                             </dt>
@@ -1056,7 +1035,7 @@
                             </dd>
                         </div>
 
-                        <div class="rounded-[2px] bg-slate-50 px-3 py-2 dark:bg-slate-950">
+                        <div class="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950">
                             <dt class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                                 Người phụ trách
                             </dt>
@@ -1072,9 +1051,7 @@
             <section class="app-card ui-reveal">
                 <div class="app-card-header ui-reveal">
                     <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                        <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                            checklist
-                        </span>
+                        <x-icon name="checklist" class="text-[17px] text-sky-700 dark:text-sky-300" />
                         Trạng thái thiết lập
                     </h2>
                 </div>
@@ -1083,11 +1060,11 @@
                     <div>
                         <div class="mb-1 flex items-center justify-between text-[11px] font-semibold">
                             <span class="text-slate-500 dark:text-slate-400">Tiến độ nhập đáp án</span>
-                            <span class="text-blue-700 dark:text-blue-300">{{ $answerPercent }}%</span>
+                            <span class="text-sky-700 dark:text-sky-300">{{ $answerPercent }}%</span>
                         </div>
 
                         <div class="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                            <div class="h-full rounded-full bg-blue-700 dark:bg-blue-400"
+                            <div class="h-full rounded-full bg-sky-600 dark:bg-sky-400"
                                 style="width: {{ $answerPercent }}%">
                             </div>
                         </div>
@@ -1099,13 +1076,10 @@
 
                     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div
-                            class="rounded-[2px] border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
                             <div
                                 class="mb-1 flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
-                                <span
-                                    class="material-symbols-outlined text-[15px] {{ $exam->exam_codes_count > 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
-                                    {{ $exam->exam_codes_count > 0 ? 'check_circle' : 'radio_button_unchecked' }}
-                                </span>
+                                <x-icon :name="$exam->exam_codes_count > 0 ? 'check_circle' : 'radio_button_unchecked'" class="text-[15px] {{ $exam->exam_codes_count > 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}" />
                                 Mã đề
                             </div>
                             <p class="text-[10px] text-slate-500 dark:text-slate-400">
@@ -1114,13 +1088,10 @@
                         </div>
 
                         <div
-                            class="rounded-[2px] border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
                             <div
                                 class="mb-1 flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
-                                <span
-                                    class="material-symbols-outlined text-[15px] {{ $answerPercent >= 100 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
-                                    {{ $answerPercent >= 100 ? 'check_circle' : 'radio_button_unchecked' }}
-                                </span>
+                                <x-icon :name="$answerPercent >= 100 ? 'check_circle' : 'radio_button_unchecked'" class="text-[15px] {{ $answerPercent >= 100 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}" />
                                 Đáp án
                             </div>
                             <p class="text-[10px] text-slate-500 dark:text-slate-400">
@@ -1129,13 +1100,10 @@
                         </div>
 
                         <div
-                            class="rounded-[2px] border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                            class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
                             <div
                                 class="mb-1 flex items-center gap-2 text-[11px] font-bold text-slate-900 dark:text-slate-100">
-                                <span
-                                    class="material-symbols-outlined text-[15px] {{ $submissionCount > 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}">
-                                    {{ $submissionCount > 0 ? 'check_circle' : 'radio_button_unchecked' }}
-                                </span>
+                                <x-icon :name="$submissionCount > 0 ? 'check_circle' : 'radio_button_unchecked'" class="text-[15px] {{ $submissionCount > 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-400' }}" />
                                 Bài làm
                             </div>
                             <p class="text-[10px] text-slate-500 dark:text-slate-400">
@@ -1153,8 +1121,8 @@
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                             @if ($canUpdateExam)
                             <a href="#exam-codes-section"
-                                class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                                <span class="material-symbols-outlined text-[15px]">inventory_2</span>
+                                class="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                <x-icon name="inventory_2" class="text-[15px]" />
                                 Thêm mã đề
                             </a>
                             @endif
@@ -1162,15 +1130,15 @@
                             @if ($canManageAnswerKey)
                             @if ($exam->examCodes->count() > 0)
                                 <a href="{{ route('teacher.exam-codes.answer-keys.edit', $exam->examCodes->first()) }}"
-                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
-                                    <span class="material-symbols-outlined text-[15px]">fact_check</span>
+                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-sky-600 px-3 text-[11px] font-semibold text-white transition hover:bg-sky-700">
+                                    <x-icon name="fact_check" class="text-[15px]" />
                                     Nhập đáp án
                                 </a>
                             @else
                                 <button type="button"
-                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white opacity-60"
+                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-sky-600 px-3 text-[11px] font-semibold text-white opacity-60"
                                     onclick="showToast('Chưa có mã đề', 'Hãy thêm mã đề trước khi nhập đáp án.', 'warning');">
-                                    <span class="material-symbols-outlined text-[15px]">fact_check</span>
+                                    <x-icon name="fact_check" class="text-[15px]" />
                                     Nhập đáp án
                                 </button>
                             @endif
@@ -1178,24 +1146,24 @@
                             @endif
                             @if ($canUploadSubmission)
                                 <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
-                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-emerald-700 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-800">
-                                    <span class="material-symbols-outlined text-[15px]">document_scanner</span>
+                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-3 text-[11px] font-semibold text-white transition hover:bg-emerald-800">
+                                    <x-icon name="document_scanner" class="text-[15px]" />
                                     Chấm bài
                                 </a>
                             @endif
 
                             @if ($canViewResult)
                             <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                                class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-blue-300 bg-white px-3 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300">
-                                <span class="material-symbols-outlined text-[15px]">leaderboard</span>
+                                class="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-sky-300 bg-white px-3 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
+                                <x-icon name="leaderboard" class="text-[15px]" />
                                 Xem kết quả
                             </a>
                             @endif
 
                             @if ($canExportResult)
                                 <a href="#export-score-sheet-section"
-                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-red-300 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
-                                    <span class="material-symbols-outlined text-[15px]">picture_as_pdf</span>
+                                    class="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-red-300 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
+                                    <x-icon name="picture_as_pdf" class="text-[15px]" />
                                     Xuất phiếu
                                 </a>
                             @endif
@@ -1210,8 +1178,8 @@
             <div class="app-card-body ui-reveal">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
                     <div
-                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                        <span class="material-symbols-outlined text-[18px]">warning</span>
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                        <x-icon name="warning" class="text-[18px]" />
                     </div>
 
                     <div class="min-w-0">

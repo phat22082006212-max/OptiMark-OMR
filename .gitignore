@@ -1,0 +1,47 @@
+# =========================
+# Laravel - optimark-omr
+# =========================
+optimark-omr/vendor/
+optimark-omr/node_modules/
+optimark-omr/public/build/
+optimark-omr/public/hot
+optimark-omr/storage/logs/*
+optimark-omr/bootstrap/cache/*
+optimark-omr/.env
+optimark-omr/.env.*
+!optimark-omr/.env.example
+
+# Laravel cache / local files
+optimark-omr/.phpunit.result.cache
+optimark-omr/.claude/
+optimark-omr/backup_before_cleanup.sql
+optimark-omr/diff*.txt
+optimark-omr/bao-cao-tong-quan-optimark-omr.txt
+
+# =========================
+# Python / AI Server
+# =========================
+ai_server/venv/
+ai_server/__pycache__/
+ai_server/**/__pycache__/
+ai_server/**/*.pyc
+ai_server/**/*.pyo
+ai_server/**/*.pyd
+ai_server/.pytest_cache/
+ai_server/.env
+ai_server/.env.*
+
+# AI debug / training output
+ai_server/debug/
+ai_server/runs/
+datasets/
+runs/
+*.zip
+
+# =========================
+# IDE / OS
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

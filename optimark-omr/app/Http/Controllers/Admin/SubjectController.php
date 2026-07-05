@@ -110,6 +110,69 @@ class SubjectController extends Controller
             ->with('import_errors', $result['errors'] ?? []);
     }
 
+    public function addOne(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'subject_code' => ['required', 'string', 'max:50'],
+            'subject_name' => ['required', 'string', 'max:255'],
+            'short_name' => ['nullable', 'string', 'max:255'],
+            'credit_count' => ['nullable', 'integer', 'min:0', 'max:255'],
+            'department_code' => ['nullable', 'string', 'max:50'],
+            'department_name' => ['nullable', 'string', 'max:255'],
+            'unit_code' => ['nullable', 'string', 'max:50'],
+            'unit_name' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'subject_code' => 'Mã học phần',
+            'subject_name' => 'Tên học phần',
+        ]);
+
+        $subjectCode = strtoupper(preg_replace('/\s+/', '', trim((string) $validated['subject_code'])));
+
+        if ($subjectCode === '') {
+            return back()->withInput()->with('error', 'Mã học phần không hợp lệ.');
+        }
+
+        // Kiểm tra unique kể cả bản ghi đã xóa mềm để tránh vi phạm khóa unique.
+        if (Subject::withTrashed()->where('subject_code', $subjectCode)->exists()) {
+            return back()->withInput()->with('error', "Mã học phần {$subjectCode} đã tồn tại trong kho.");
+        }
+
+        $clean = fn (?string $value) => trim((string) ($value ?? '')) !== '' ? trim((string) $value) : null;
+
+        $cleanCode = function (?string $value): ?string {
+            $value = strtoupper(preg_replace('/\s+/', '', trim((string) ($value ?? ''))));
+
+            return $value !== '' ? $value : null;
+        };
+
+        $subject = Subject::create([
+            'subject_code' => $subjectCode,
+            'subject_name' => trim((string) $validated['subject_name']),
+            'short_name' => $clean($validated['short_name'] ?? null),
+            'credit_count' => $validated['credit_count'] ?? null,
+            'department_code' => $cleanCode($validated['department_code'] ?? null),
+            'department_name' => $clean($validated['department_name'] ?? null),
+            'unit_code' => $cleanCode($validated['unit_code'] ?? null),
+            'unit_name' => $clean($validated['unit_name'] ?? null),
+            'raw_data' => ['source' => 'manual', 'created_by' => $request->user()->id],
+            'imported_by' => $request->user()->id,
+            'imported_at' => now(),
+        ]);
+
+        SystemLogWriter::write(
+            'subject',
+            'subject_manual_add',
+            "Thêm thủ công học phần {$subject->subject_code} - {$subject->subject_name} vào kho.",
+            $subject,
+            [],
+            $subject->toArray()
+        );
+
+        return redirect()
+            ->route('admin.subjects.index')
+            ->with('success', "Đã thêm học phần {$subject->subject_code} vào kho.");
+    }
+
     public function clear(Request $request): RedirectResponse
     {
         $total = Subject::query()->count();
@@ -147,5 +210,31 @@ class SubjectController extends Controller
         );
 
         return back()->with('success', "Đã xóa học phần {$subject->subject_code}.");
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $ids = collect($request->input('ids', []))
+            ->filter(fn ($id) => is_numeric($id))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return back()->with('warning', 'Chưa chọn học phần nào để xóa.');
+        }
+
+        $count = Subject::query()->whereIn('id', $ids)->delete();
+
+        SystemLogWriter::write(
+            'subject',
+            'subject_bulk_delete',
+            "Xóa hàng loạt {$count} học phần vào thùng rác.",
+            null,
+            ['ids' => $ids->all(), 'count' => $count],
+            []
+        );
+
+        return back()->with('success', "Đã chuyển {$count} học phần vào thùng rác.");
     }
 }

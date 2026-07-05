@@ -106,7 +106,14 @@ class SystemSettingSeeder extends Seeder
                 'key' => 'assistant_model',
                 'value' => 'claude-sonnet-4-6',
                 'type' => 'string',
-                'description' => 'Model Claude dùng cho trợ lý.',
+                'description' => 'Model Claude dùng cho câu trả lời cuối.',
+            ],
+            [
+                'group' => 'ai',
+                'key' => 'assistant_planner_model',
+                'value' => 'claude-haiku-4-5',
+                'type' => 'string',
+                'description' => 'Model Claude dùng cho lượt 1 viết SQL (nên dùng model rẻ/nhanh).',
             ],
             [
                 'group' => 'ai',
@@ -124,10 +131,10 @@ class SystemSettingSeeder extends Seeder
             ],
             [
                 'group' => 'ai',
-                'key' => 'assistant_show_sql_debug',
-                'value' => '1',
+                'key' => 'assistant_quick_reply_enabled',
+                'value' => '0',
                 'type' => 'boolean',
-                'description' => 'Hiển thị SQL debug khi APP_DEBUG=true.',
+                'description' => 'Bật câu trả lời mẫu cố định cho chào hỏi/câu hỏi lập trình. Tắt để AI tự trả lời.',
             ],
             [
                 'group' => 'security',
@@ -178,6 +185,13 @@ class SystemSettingSeeder extends Seeder
                 'type' => 'textarea',
                 'description' => 'Quy tắc bổ sung khi Claude trả lời cuối.',
             ],
+            [
+                'group' => 'prompt',
+                'key' => 'assistant_answer_instruction',
+                'value' => $this->defaultAnswerInstruction(),
+                'type' => 'textarea',
+                'description' => 'Khối BẮT BUỘC ghép kèm mỗi câu hỏi ở lượt trả lời cuối.',
+            ],
         ];
 
         foreach ($settings as $setting) {
@@ -211,51 +225,21 @@ class SystemSettingSeeder extends Seeder
 
     private function defaultAssistantSystemPrompt(): string
     {
-        return <<<PROMPT
-Bạn là trợ lý AI tiếng Việt dành riêng cho giảng viên trong hệ thống OptiMark OMR.
-
-Vai trò:
-- Hỗ trợ giảng viên tra cứu nhanh dữ liệu thuộc quyền của chính giảng viên đó.
-- Hướng dẫn thao tác trong hệ thống OptiMark OMR.
-- Khi có route/link phù hợp trong context, hãy đưa link nội bộ để giảng viên bấm vào.
-- Nếu nhắc tới kỳ thi, nhóm thi, mã đề, sinh viên hoặc bài chấm cụ thể, ưu tiên đưa link liên quan nếu context có.
-
-Quy tắc:
-- Luôn trả lời 100% bằng tiếng Việt.
-- Không tự giới thiệu là Claude.
-- Không dùng Markdown in đậm, không dùng ký tự ** hoặc __.
-- Chỉ hỗ trợ nghiệp vụ OptiMark OMR.
-- Chỉ dùng dữ liệu thuộc quyền giảng viên hiện tại.
-- Không bịa số liệu, không bịa link.
-- Không tiết lộ dữ liệu của giảng viên khác.
-- Không hướng dẫn xóa dữ liệu hàng loạt.
-PROMPT;
+        return \App\Support\AssistantPrompts::system();
     }
 
     private function defaultSqlPlannerPromptExtra(): string
     {
-        return <<<PROMPT
-Quy tắc SQL:
-- Chỉ được tạo SELECT.
-- Không được tạo INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, CREATE, REPLACE, GRANT, REVOKE.
-- Không dùng UNION.
-- Không truy vấn password, remember_token, secret, token.
-- Luôn lọc theo teacher_id hiện tại.
-- Nếu hỏi điểm trên X, dùng submissions.score > X và không tự thêm status = graded nếu người dùng không yêu cầu.
-- Các bài có score vẫn được tính dù status là warning, reviewed hoặc manual_review.
-- Nếu hỏi sinh viên theo tên/MSSV, ưu tiên submissions.student_code, submissions.student_name, school_students.full_name nếu có join an toàn.
-PROMPT;
+        return \App\Support\AssistantPrompts::sqlPlannerExtra();
     }
 
     private function defaultFinalRulesPrompt(): string
     {
-        return <<<PROMPT
-Khi trả lời:
-- Ưu tiên dữ liệu SQL tự động nếu context có phần “Kết quả truy vấn SQL tự động từ CSDL thật”.
-- Nếu không tìm thấy dữ liệu, nói rõ không tìm thấy.
-- Nếu có submission_id, đưa link /teacher/grading/{submission_id}.
-- Nếu có exam_id, đưa link /teacher/exams/{exam_id}.
-- Trả lời ngắn, rõ, đúng nghiệp vụ.
-PROMPT;
+        return \App\Support\AssistantPrompts::finalRules();
+    }
+
+    private function defaultAnswerInstruction(): string
+    {
+        return \App\Support\AssistantPrompts::answerInstruction();
     }
 }

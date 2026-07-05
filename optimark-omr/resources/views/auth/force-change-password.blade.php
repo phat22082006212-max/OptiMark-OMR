@@ -1,11 +1,7 @@
 <x-guest-layout>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
-        rel="stylesheet">
-
     <div class="mb-5">
-        <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-[2px] bg-blue-50 text-blue-700">
-            <span class="material-symbols-outlined text-[20px]">lock_reset</span>
+        <div class="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+            <x-icon name="lock_reset" class="text-[20px]" />
         </div>
 
         <h1 class="text-[18px] font-extrabold text-slate-900">Đổi mật khẩu lần đầu</h1>
@@ -24,7 +20,7 @@
             <x-input-label for="current_password" :value="__('Mật khẩu tạm thời')" />
             <x-text-input
                 id="current_password"
-                class="mt-1 block w-full rounded-[2px]"
+                class="mt-1 block w-full rounded-lg"
                 type="password"
                 name="current_password"
                 required
@@ -38,7 +34,7 @@
             <x-input-label for="password" :value="__('Mật khẩu mới')" />
             <x-text-input
                 id="password"
-                class="mt-1 block w-full rounded-[2px]"
+                class="mt-1 block w-full rounded-lg"
                 type="password"
                 name="password"
                 required
@@ -51,7 +47,7 @@
             <x-input-label for="password_confirmation" :value="__('Nhập lại mật khẩu mới')" />
             <x-text-input
                 id="password_confirmation"
-                class="mt-1 block w-full rounded-[2px]"
+                class="mt-1 block w-full rounded-lg"
                 type="password"
                 name="password_confirmation"
                 required
@@ -65,14 +61,14 @@
     <div class="mt-4 flex items-center justify-between gap-3">
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button type="submit" class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:bg-slate-50">
-                <span class="material-symbols-outlined text-[15px]">logout</span>
+            <button type="submit" class="inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[12px] font-semibold text-slate-700 transition hover:bg-slate-50">
+                <x-icon name="logout" class="text-[15px]" />
                 Đăng xuất
             </button>
         </form>
 
-        <button type="submit" form="force-change-password-form" class="inline-flex h-9 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-4 text-[12px] font-bold text-white transition hover:bg-blue-800">
-            <span class="material-symbols-outlined text-[15px]">check</span>
+        <button type="submit" form="force-change-password-form" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-sky-700">
+            <x-icon name="check" class="text-[15px]" />
             Cập nhật
         </button>
     </div>

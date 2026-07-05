@@ -53,24 +53,24 @@
 
         <section class="app-card overflow-hidden ui-reveal">
             <div class="relative px-4 py-4">
-                <div class="absolute right-0 top-0 h-24 w-24 bg-blue-100 opacity-60 blur-2xl dark:bg-blue-900/40"></div>
+                <div class="absolute right-0 top-0 h-24 w-24 bg-sky-100 opacity-60 blur-2xl dark:bg-sky-900/40"></div>
 
                 <div class="relative flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                     <div class="min-w-0 flex-1">
                         <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span
-                                class="inline-flex items-center gap-1 rounded-[2px] border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                                <span class="material-symbols-outlined text-[14px]">admin_panel_settings</span>
+                                class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                <x-icon name="admin_panel_settings" class="text-[14px]" />
                                 Admin Dashboard
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                 {{ now()->format('d/m/Y H:i') }}
                             </span>
 
                             <span
-                                class="inline-flex items-center rounded-[2px] border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
+                                class="inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
                                 {{ $rangeLabel }}
                             </span>
                         </div>
@@ -86,27 +86,27 @@
 
                     <div class="flex shrink-0 flex-col gap-2 xl:items-end">
                         <div
-                            class="flex w-fit flex-wrap gap-1 rounded-[2px] border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-950">
+                            class="flex w-fit flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-950">
                             <a href="{{ route('admin.dashboard', ['range' => '7d']) }}"
-                                class="inline-flex h-7 items-center rounded-[2px] px-2 text-[10px] font-bold transition
+                                class="inline-flex h-7 items-center rounded-lg px-2 text-[10px] font-bold transition
                                 {{ ($range ?? '30d') === '7d'
-                                    ? 'bg-blue-700 text-white'
+                                    ? 'bg-sky-600 text-white'
                                     : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-900' }}">
                                 7 ngày
                             </a>
 
                             <a href="{{ route('admin.dashboard', ['range' => '30d']) }}"
-                                class="inline-flex h-7 items-center rounded-[2px] px-2 text-[10px] font-bold transition
+                                class="inline-flex h-7 items-center rounded-lg px-2 text-[10px] font-bold transition
                                 {{ ($range ?? '30d') === '30d'
-                                    ? 'bg-blue-700 text-white'
+                                    ? 'bg-sky-600 text-white'
                                     : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-900' }}">
                                 30 ngày
                             </a>
 
                             <a href="{{ route('admin.dashboard', ['range' => 'all']) }}"
-                                class="inline-flex h-7 items-center rounded-[2px] px-2 text-[10px] font-bold transition
+                                class="inline-flex h-7 items-center rounded-lg px-2 text-[10px] font-bold transition
                                 {{ ($range ?? '30d') === 'all'
-                                    ? 'bg-blue-700 text-white'
+                                    ? 'bg-sky-600 text-white'
                                     : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-900' }}">
                                 Tất cả
                             </a>
@@ -115,16 +115,16 @@
                         <div class="flex flex-wrap gap-2 xl:justify-end">
                             @if ($canManageUsers)
                             <a href="{{ url('/admin/users') }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] bg-blue-700 px-3 text-[11px] font-semibold text-white transition hover:bg-blue-800">
-                                <span class="material-symbols-outlined text-[15px]">manage_accounts</span>
+                                class="app-btn-primary inline-flex h-8 items-center justify-center gap-1 rounded-lg px-3 text-[11px] font-semibold">
+                                <x-icon name="manage_accounts" class="text-[15px]" />
                                 Người dùng
                             </a>
                             @endif
 
                             @if ($canViewLogs)
                             <a href="{{ url('/admin/logs') }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                                <span class="material-symbols-outlined text-[15px]">history</span>
+                                class="app-btn-secondary inline-flex h-8 items-center justify-center gap-1 rounded-lg px-3 text-[11px] font-semibold">
+                                <x-icon name="history" class="text-[15px]" />
                                 Nhật ký
                             </a>
                             @endif
@@ -134,7 +134,7 @@
             </div>
         </section>
 
-        <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="app-card p-4 ui-reveal">
                 <div class="flex items-start justify-between gap-3">
                     <div>
@@ -147,8 +147,8 @@
                     </div>
 
                     <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300">
-                        <span class="material-symbols-outlined text-[22px]">groups</span>
+                        class="flex h-10 w-10 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                        <x-icon name="groups" class="text-[22px]" />
                     </div>
                 </div>
 
@@ -161,7 +161,7 @@
                     </div>
                     <div>
                         <div class="text-slate-500 dark:text-slate-400">GV</div>
-                        <div class="font-extrabold text-blue-700 dark:text-blue-300">
+                        <div class="font-extrabold text-sky-700 dark:text-sky-300">
                             {{ number_format($summary['teacher_count'] ?? 0) }}
                         </div>
                     </div>
@@ -180,20 +180,20 @@
                         <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Sinh viên kho
                         </div>
-                        <div class="mt-2 text-[26px] font-extrabold text-violet-700 dark:text-violet-300">
+                        <div class="mt-2 text-[26px] font-extrabold text-slate-900 dark:text-slate-100">
                             {{ number_format($summary['total_school_students'] ?? 0) }}
                         </div>
                     </div>
 
                     <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300">
-                        <span class="material-symbols-outlined text-[22px]">badge</span>
+                        class="flex h-10 w-10 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                        <x-icon name="badge" class="text-[22px]" />
                     </div>
                 </div>
 
                 <div class="mt-3 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                     <span>Đã tạo tài khoản</span>
-                    <span class="font-bold text-violet-700 dark:text-violet-300">
+                    <span class="font-bold text-sky-700 dark:text-sky-300">
                         {{ number_format($summary['linked_student_accounts'] ?? 0) }}
                     </span>
                 </div>
@@ -205,14 +205,14 @@
                         <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Học phần KH03
                         </div>
-                        <div class="mt-2 text-[26px] font-extrabold text-indigo-700 dark:text-indigo-300">
+                        <div class="mt-2 text-[26px] font-extrabold text-slate-900 dark:text-slate-100">
                             {{ number_format($summary['total_subjects'] ?? 0) }}
                         </div>
                     </div>
 
                     <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300">
-                        <span class="material-symbols-outlined text-[22px]">menu_book</span>
+                        class="flex h-10 w-10 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                        <x-icon name="menu_book" class="text-[22px]" />
                     </div>
                 </div>
 
@@ -232,14 +232,14 @@
                         <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Kỳ thi / bài chấm
                         </div>
-                        <div class="mt-2 text-[26px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                        <div class="mt-2 text-[26px] font-extrabold text-slate-900 dark:text-slate-100">
                             {{ number_format($summary['total_submissions'] ?? 0) }}
                         </div>
                     </div>
 
                     <div
-                        class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <span class="material-symbols-outlined text-[22px]">fact_check</span>
+                        class="flex h-10 w-10 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                        <x-icon name="fact_check" class="text-[22px]" />
                     </div>
                 </div>
 
@@ -252,15 +252,13 @@
             </div>
         </section>
 
-        <section class="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <section class="app-card ui-reveal xl:col-span-8">
+        <section class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <section class="app-card ui-reveal lg:col-span-8 xl:col-span-8">
                 <div class="app-card-header">
                     <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div>
                             <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                                <span class="material-symbols-outlined text-[17px] text-blue-700 dark:text-blue-300">
-                                    monitoring
-                                </span>
+                                <x-icon name="monitoring" class="text-[17px] text-sky-700 dark:text-sky-300" />
                                 Hoạt động chấm bài
                             </h2>
                             <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -271,8 +269,8 @@
                         <div class="flex flex-wrap gap-2">
                             @foreach ($statusMap as $key => $item)
                                 <div
-                                    class="inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 text-[10px] font-bold {{ $item['class'] }}">
-                                    <span class="material-symbols-outlined text-[13px]">{{ $item['icon'] }}</span>
+                                    class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold {{ $item['class'] }}">
+                                    <x-icon :name="$item['icon']" class="text-[13px]" />
                                     {{ $item['label'] }}:
                                     {{ number_format($statusSummary[$key] ?? 0) }}
                                 </div>
@@ -288,12 +286,10 @@
                 </div>
             </section>
 
-            <section class="app-card ui-reveal xl:col-span-4">
+            <section class="app-card ui-reveal lg:col-span-4 xl:col-span-4">
                 <div class="app-card-header">
                     <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                        <span class="material-symbols-outlined text-[17px] text-red-700 dark:text-red-300">
-                            history
-                        </span>
+                        <x-icon name="history" class="text-[17px] text-sky-700 dark:text-sky-300" />
                         Log gần đây
                     </h2>
                 </div>
@@ -303,7 +299,7 @@
                         <div class="space-y-2">
                             @foreach ($recentLogs as $log)
                                 <div
-                                    class="rounded-[2px] border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+                                    class="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <div
@@ -319,7 +315,7 @@
                                         </div>
 
                                         <span
-                                            class="shrink-0 rounded-[2px] bg-slate-100 px-1.5 py-1 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            class="shrink-0 rounded-lg bg-slate-100 px-1.5 py-1 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                             {{ $log->action_group }}
                                         </span>
                                     </div>
@@ -332,7 +328,7 @@
                         </div>
                     @else
                         <div
-                            class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950">
+                            class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950">
                             Chưa có log hệ thống.
                         </div>
                     @endif
@@ -345,9 +341,7 @@
                 <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div>
                         <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[17px] text-violet-700 dark:text-violet-300">
-                                dynamic_feed
-                            </span>
+                            <x-icon name="dynamic_feed" class="text-[17px] text-sky-700 dark:text-sky-300" />
                             Tài khoản / sinh viên / kỳ thi gần đây
                         </h2>
                         <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
@@ -358,15 +352,15 @@
                     <div class="flex flex-wrap gap-2">
                         @if ($canViewSchoolStudents)
                         <a href="{{ url('/admin/students') }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[15px]">badge</span>
+                            class="app-btn-secondary inline-flex h-8 items-center justify-center gap-1 rounded-lg px-3 text-[11px] font-semibold">
+                            <x-icon name="badge" class="text-[15px]" />
                             Kho sinh viên
                         </a>
                         @endif
 
                         <a href="{{ url('/admin/subjects') }}"
-                            class="inline-flex h-8 items-center justify-center gap-1 rounded-[2px] border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                            <span class="material-symbols-outlined text-[15px]">menu_book</span>
+                            class="app-btn-secondary inline-flex h-8 items-center justify-center gap-1 rounded-lg px-3 text-[11px] font-semibold">
+                            <x-icon name="menu_book" class="text-[15px]" />
                             Học phần
                         </a>
                     </div>
@@ -384,21 +378,21 @@
                             @endphp
 
                             <div
-                                class="rounded-[2px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                 <div class="flex items-start gap-2">
                                     <div
-                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                                        <span class="material-symbols-outlined text-[18px]">{{ $item['icon'] }}</span>
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                                        <x-icon :name="$item['icon']" class="text-[18px]" />
                                     </div>
 
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2">
-                                            <span class="text-[9px] font-bold uppercase text-blue-700 dark:text-blue-300">
+                                            <span class="text-[9px] font-bold uppercase text-sky-700 dark:text-sky-300">
                                                 {{ $item['type'] }}
                                             </span>
 
                                             <span
-                                                class="shrink-0 rounded-[2px] bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                                class="shrink-0 rounded-lg bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                                 {{ $item['badge'] }}
                                             </span>
                                         </div>
@@ -423,7 +417,7 @@
                     </div>
                 @else
                     <div
-                        class="rounded-[2px] border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950">
+                        class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950">
                         Chưa có dữ liệu gần đây.
                     </div>
                 @endif

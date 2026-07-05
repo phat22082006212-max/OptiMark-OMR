@@ -74,7 +74,7 @@ class ExamGroupController extends Controller
         $oldValues = $examGroup->toArray();
         $label = $examGroup->group_name;
 
-        $examGroup->delete();
+        $examGroup->forceDelete();
         ExamStatusUpdater::update($exam);
 
         SystemLogWriter::write(

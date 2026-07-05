@@ -1,22 +1,35 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import Chart from 'chart.js/auto';
+import { createIcons, icons } from 'lucide';
 
 window.Chart = Chart;
 
 window.Alpine = Alpine;
 Alpine.start();
 
+window.renderIcons = () => {
+    createIcons({ icons });
+};
+
+const BUTTON_SPINNER_SVG =
+    '<svg class="animate-spin h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>' +
+    '<path class="opacity-90" d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>' +
+    '</svg>';
+
 function applyTheme(theme) {
     const root = document.documentElement;
-    const icon = document.getElementById('theme-icon');
+    const name = theme === 'dark' ? 'sun' : 'moon';
 
-    if (theme === 'dark') {
-        root.classList.add('dark');
-        if (icon) icon.textContent = 'light_mode';
-    } else {
-        root.classList.remove('dark');
-        if (icon) icon.textContent = 'dark_mode';
+    root.classList.toggle('dark', theme === 'dark');
+
+    document.querySelectorAll('#theme-icon, #mobile-theme-icon').forEach((el) => {
+        el.innerHTML = `<i data-lucide="${name}" class="h-3.5 w-3.5"></i>`;
+    });
+
+    if (window.renderIcons) {
+        window.renderIcons();
     }
 }
 
@@ -36,6 +49,8 @@ function applySidebarState(state) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    window.renderIcons();
+
     const savedTheme = localStorage.getItem('optimark-theme') || 'light';
     const savedSidebar = localStorage.getItem('optimark-sidebar') || 'expanded';
 
@@ -77,38 +92,53 @@ document.addEventListener('DOMContentLoaded', () => {
             backdrop.classList.add('hidden');
         });
     }
-    
-    if (btnAccountMenu && accountMenu) {
-        btnAccountMenu.addEventListener('click', (event) => {
-            event.stopPropagation();
-            accountMenu.classList.toggle('hidden');
-        });
 
-        accountMenu.addEventListener('click', (event) => {
-            event.stopPropagation();
-        });
+    // Chống double-click/spam nút submit: vô hiệu hoá nút ngay khi form bắt đầu gửi.
+    // Dùng delegation để phủ cả form được nạp động bằng AJAX.
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
 
-        document.addEventListener('click', () => {
-            accountMenu.classList.add('hidden');
-        });
-    }
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
 
-    document.querySelectorAll('form').forEach((form) => {
-        form.addEventListener('submit', () => {
-            const method = (form.getAttribute('method') || 'GET').toUpperCase();
+        const method = (form.getAttribute('method') || 'GET').toUpperCase();
 
-            if (method === 'GET' || form.dataset.disableRepeatSubmit === '0') {
-                return;
-            }
+        if (method === 'GET' || form.dataset.disableRepeatSubmit === '0') {
+            return;
+        }
 
-            window.setTimeout(() => {
-                form.querySelectorAll('button[type="submit"]').forEach((button) => {
-                    button.disabled = true;
-                    button.classList.add('pointer-events-none', 'opacity-60');
-                    button.setAttribute('aria-disabled', 'true');
-                });
-            }, 0);
-        });
+        // setTimeout(0) để form kịp submit rồi mới khoá nút (tránh huỷ submit ở một số trình duyệt).
+        window.setTimeout(() => {
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((button) => {
+                if (button.dataset.busy === '1') {
+                    return;
+                }
+
+                button.dataset.busy = '1';
+
+                const width = button.offsetWidth;
+                button.classList.add('pointer-events-none', 'cursor-wait', 'opacity-80');
+                button.setAttribute('aria-disabled', 'true');
+
+                if (button.tagName === 'BUTTON') {
+                    if (width) {
+                        button.style.minWidth = `${width}px`;
+                    }
+
+                    button.dataset.originalHtml = button.innerHTML;
+                    const label = width >= 96 ? '<span>Đang xử lý...</span>' : '';
+                    button.innerHTML =
+                        '<span class="inline-flex items-center justify-center gap-1.5">' +
+                        BUTTON_SPINNER_SVG + label + '</span>';
+                } else {
+                    button.dataset.originalValue = button.value;
+                    button.value = 'Đang xử lý...';
+                }
+
+                button.disabled = true;
+            });
+        }, 0);
     });
     window.addEventListener('resize', () => {
         if (window.innerWidth >= 768) {
@@ -170,10 +200,10 @@ window.showToast = function (
             icon: 'warning',
         },
         info: {
-            border: 'border-blue-200 dark:border-blue-900',
-            iconBox: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-            title: 'text-blue-800 dark:text-blue-200',
-            message: 'text-blue-700 dark:text-blue-300',
+            border: 'border-sky-200 dark:border-sky-900',
+            iconBox: 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300',
+            title: 'text-sky-800 dark:text-sky-200',
+            message: 'text-sky-700 dark:text-sky-300',
             icon: 'info',
         },
     };
@@ -235,8 +265,8 @@ window.openConfirmModal = function ({
     const config = {
         info: {
             icon: 'help',
-            iconClass: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-            buttonClass: 'bg-blue-700 hover:bg-blue-800 text-white',
+            iconClass: 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300',
+            buttonClass: 'bg-sky-600 hover:bg-sky-700 text-white',
         },
         danger: {
             icon: 'delete',
@@ -262,12 +292,12 @@ window.openConfirmModal = function ({
     btnConfirm.textContent = confirmText;
     btnCancel.textContent = cancelText;
 
-    iconBox.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px]';
+    iconBox.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg';
     iconBox.classList.add(...selected.iconClass.split(' '));
 
     if (icon) icon.textContent = selected.icon;
 
-    btnConfirm.className = 'inline-flex h-8 items-center justify-center rounded-[2px] px-3 text-[11px] font-semibold';
+    btnConfirm.className = 'inline-flex h-8 items-center justify-center rounded-lg px-3 text-[13px] font-semibold';
     btnConfirm.classList.add(...selected.buttonClass.split(' '));
 
     modal.classList.remove('hidden');
@@ -306,6 +336,196 @@ window.openConfirmModal = function ({
             onConfirm();
         }
     };
+};
+
+/**
+ * Overlay tiến trình % dùng chung cho các tác vụ AI (quét đáp án, chấm bài).
+ *
+ * Do request gọi AI là đồng bộ (không có progress thật từ server), thanh %
+ * sẽ "bò" mượt tới một ngưỡng trần trong lúc chờ, rồi nhảy 100% khi xong.
+ *
+ *   window.aiProgress.start({ title, subtitle, status, icon, cap });
+ *   window.aiProgress.set(40, 'Đang gửi ảnh...');   // ghi đè thủ công (tuỳ chọn)
+ *   window.aiProgress.finish('Hoàn tất!');          // -> 100% rồi tự đóng
+ *   window.aiProgress.fail('AI Server lỗi.');       // -> trạng thái đỏ + nút Đóng
+ */
+window.aiProgress = (function () {
+    let timer = null;
+    let current = 0;
+    let cap = 90;
+
+    const el = (id) => document.getElementById(id);
+
+    function render(percent, status) {
+        const ring = el('ai-progress-ring');
+        const percentEl = el('ai-progress-percent');
+        const statusEl = el('ai-progress-status');
+
+        const safe = Math.max(0, Math.min(100, Math.round(percent)));
+
+        if (ring) {
+            const r = Number(ring.getAttribute('r')) || 52;
+            const circumference = 2 * Math.PI * r;
+            ring.style.strokeDasharray = `${circumference}`;
+            ring.style.strokeDashoffset = `${circumference * (1 - safe / 100)}`;
+        }
+        if (percentEl) percentEl.textContent = `${safe}%`;
+        if (status != null && statusEl) statusEl.textContent = status;
+    }
+
+    function clearTimer() {
+        if (timer) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    function setTheme(failed) {
+        const iconBox = el('ai-progress-icon-box');
+        const ring = el('ai-progress-ring');
+        const percentEl = el('ai-progress-percent');
+
+        const skyBox = ['bg-sky-50', 'text-sky-600', 'dark:bg-sky-950', 'dark:text-sky-300'];
+        const redBox = ['bg-red-50', 'text-red-600', 'dark:bg-red-950', 'dark:text-red-300'];
+
+        if (iconBox) {
+            iconBox.classList.remove(...(failed ? skyBox : redBox));
+            iconBox.classList.add(...(failed ? redBox : skyBox));
+        }
+        if (ring) {
+            ring.setAttribute('stroke', failed ? '#dc2626' : 'url(#aiRingGrad)');
+        }
+        if (percentEl) {
+            percentEl.classList.toggle('text-sky-600', !failed);
+            percentEl.classList.toggle('dark:text-sky-300', !failed);
+            percentEl.classList.toggle('text-red-600', failed);
+            percentEl.classList.toggle('dark:text-red-300', failed);
+        }
+    }
+
+    function show() {
+        const overlay = el('ai-progress-overlay');
+        const panel = el('ai-progress-panel');
+        if (!overlay || !panel) return;
+
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+
+        requestAnimationFrame(() => {
+            panel.classList.remove('translate-y-2', 'opacity-0');
+            panel.classList.add('translate-y-0', 'opacity-100');
+        });
+    }
+
+    function hide() {
+        const overlay = el('ai-progress-overlay');
+        const panel = el('ai-progress-panel');
+        if (!overlay || !panel) return;
+
+        panel.classList.add('translate-y-2', 'opacity-0');
+        panel.classList.remove('translate-y-0', 'opacity-100');
+
+        setTimeout(() => {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }, 180);
+    }
+
+    function start(options = {}) {
+        const {
+            title = 'Đang xử lý AI',
+            subtitle = 'Vui lòng chờ trong giây lát...',
+            status = 'Đang khởi tạo...',
+            icon = 'document_scanner',
+            cap: capOption = 90,
+        } = options;
+
+        clearTimer();
+        current = 0;
+        cap = Math.max(10, Math.min(99, capOption));
+
+        const titleEl = el('ai-progress-title');
+        const subtitleEl = el('ai-progress-subtitle');
+        const iconEl = el('ai-progress-icon');
+        const actions = el('ai-progress-actions');
+
+        if (titleEl) titleEl.textContent = title;
+        if (subtitleEl) subtitleEl.textContent = subtitle;
+        if (iconEl) iconEl.textContent = icon;
+        if (actions) actions.classList.add('hidden');
+
+        setTheme(false);
+        render(0, status);
+        show();
+
+        // Bò dần tới ngưỡng trần, chậm lại khi gần tới (easing).
+        timer = setInterval(() => {
+            const step = (cap - current) * 0.06;
+            current = Math.min(cap, current + Math.max(0.4, step));
+            render(current);
+        }, 320);
+    }
+
+    function set(percent, status) {
+        clearTimer();
+        current = percent;
+        render(percent, status);
+    }
+
+    function finish(status = 'Hoàn tất!', autoCloseMs = 700) {
+        clearTimer();
+        current = 100;
+        render(100, status);
+        setTimeout(hide, autoCloseMs);
+    }
+
+    function fail(status = 'Đã xảy ra lỗi.') {
+        clearTimer();
+        setTheme(true);
+
+        const iconEl = el('ai-progress-icon');
+        const actions = el('ai-progress-actions');
+        const closeBtn = el('ai-progress-close');
+
+        if (iconEl) iconEl.textContent = 'error';
+        if (actions) actions.classList.remove('hidden');
+        render(Math.max(current, 0), status);
+
+        if (closeBtn) closeBtn.onclick = hide;
+    }
+
+    return { start, set, finish, fail, close: hide };
+})();
+
+/**
+ * Đọc phản hồi fetch và parse JSON an toàn.
+ * Nếu server trả về không phải JSON (HTML lỗi, phiên hết hạn, body rỗng...),
+ * ném lỗi với thông điệp dễ hiểu kèm mã HTTP thay vì để JSON.parse chết âm thầm.
+ */
+window.readJsonResponse = async function (response) {
+    const text = await response.text();
+
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        let hint = `Máy chủ trả về phản hồi không hợp lệ (HTTP ${response.status}).`;
+
+        if (response.status === 419) {
+            hint = 'Phiên làm việc đã hết hạn (419). Vui lòng tải lại trang rồi thử lại.';
+        } else if (response.status === 413) {
+            hint = 'Ảnh tải lên vượt quá dung lượng cho phép của máy chủ (413).';
+        } else if (response.status === 429) {
+            hint = 'Bạn thao tác quá nhanh (429). Vui lòng chờ vài giây rồi thử lại.';
+        } else if (response.status >= 500) {
+            hint = `Máy chủ gặp lỗi nội bộ (HTTP ${response.status}). Kiểm tra log Laravel.`;
+        } else if (text.trim() === '') {
+            hint = `Máy chủ không trả về dữ liệu (HTTP ${response.status}). Có thể request bị ngắt giữa chừng.`;
+        }
+
+        const error = new Error(hint);
+        error.isParseError = true;
+        throw error;
+    }
 };
 
 function initUiRevealAnimations() {
@@ -349,3 +569,240 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.initUiRevealAnimations = initUiRevealAnimations;
+
+function sameOriginUrl(url) {
+    try {
+        const parsed = new URL(url, window.location.href);
+        // Ép về đúng scheme + host của trang hiện tại (tránh Mixed Content khi đứng sau proxy HTTPS như ngrok)
+        return window.location.origin + parsed.pathname + parsed.search + parsed.hash;
+    } catch (error) {
+        return url;
+    }
+}
+
+// Cho phép các script inline trong blade dùng chung (fetch AI, ...).
+window.sameOriginUrl = sameOriginUrl;
+
+function initAutoFilter() {
+    const forms = document.querySelectorAll('form[data-auto-filter]');
+
+    if (!forms.length) {
+        return;
+    }
+
+    forms.forEach((form) => {
+        const targetSelector = form.getAttribute('data-results-target');
+        const target = targetSelector ? document.querySelector(targetSelector) : null;
+
+        // Không có vùng kết quả để thay -> fallback submit thường (hiếm khi xảy ra)
+        const fallbackSubmit = () => {
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        };
+
+        let timer = null;
+        let controller = null;
+
+        const buildUrl = () => {
+            const action = (form.getAttribute('action') || window.location.pathname).split('?')[0];
+            const cleaned = new URLSearchParams();
+
+            for (const [key, value] of new FormData(form).entries()) {
+                if (value !== '' && value !== null) {
+                    cleaned.set(key, value);
+                }
+            }
+
+            const qs = cleaned.toString();
+            return qs ? `${action}?${qs}` : action;
+        };
+
+        const bindPagination = () => {
+            target.querySelectorAll('a[href]').forEach((link) => {
+                const href = link.getAttribute('href');
+
+                if (!href || !/[?&]page=/.test(href)) {
+                    return;
+                }
+
+                link.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    load(href);
+                });
+            });
+        };
+
+        const load = async (rawUrl) => {
+            const url = sameOriginUrl(rawUrl);
+
+            if (controller) {
+                controller.abort();
+            }
+
+            controller = new AbortController();
+            target.classList.add('is-filtering');
+
+            try {
+                const response = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                    return;
+                }
+
+                const html = await response.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const fresh = doc.querySelector(targetSelector);
+
+                if (fresh) {
+                    target.innerHTML = fresh.innerHTML;
+                    window.history.replaceState({}, '', url);
+
+                    if (window.renderIcons) {
+                        window.renderIcons();
+                    }
+
+                    if (window.initUiRevealAnimations) {
+                        window.initUiRevealAnimations();
+                    }
+
+                    bindPagination();
+                }
+            } catch (error) {
+                // abort hoặc lỗi mạng -> bỏ qua
+            } finally {
+                target.classList.remove('is-filtering');
+            }
+        };
+
+        const runFilter = () => {
+            if (!target) {
+                fallbackSubmit();
+                return;
+            }
+
+            load(buildUrl());
+        };
+
+        form.querySelectorAll('select, input[type="date"], input[type="number"]').forEach((el) => {
+            el.addEventListener('change', runFilter);
+        });
+
+        form.querySelectorAll('input[type="text"], input[type="search"]').forEach((el) => {
+            el.addEventListener('input', () => {
+                clearTimeout(timer);
+                timer = setTimeout(runFilter, 400);
+            });
+
+            el.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    clearTimeout(timer);
+                    runFilter();
+                }
+            });
+        });
+
+        if (target) {
+            bindPagination();
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', initAutoFilter);
+
+window.initAutoFilter = initAutoFilter;
+
+function bulkRefresh(group) {
+    const items = Array.from(document.querySelectorAll(`[data-bulk-item="${group}"]`));
+    const count = items.filter((i) => i.checked).length;
+
+    document.querySelectorAll(`[data-bulk-count="${group}"]`).forEach((el) => {
+        el.textContent = count;
+    });
+
+    document.querySelectorAll(`[data-bulk-bar="${group}"]`).forEach((bar) => {
+        bar.classList.toggle('hidden', count === 0);
+        bar.classList.toggle('flex', count > 0);
+    });
+
+    document.querySelectorAll(`[data-bulk-all="${group}"]`).forEach((all) => {
+        all.checked = count > 0 && count === items.length;
+        all.indeterminate = count > 0 && count < items.length;
+    });
+}
+
+function initBulkSelect() {
+    document.addEventListener('change', (event) => {
+        const target = event.target;
+
+        if (target.matches('[data-bulk-all]')) {
+            const group = target.getAttribute('data-bulk-all');
+            document.querySelectorAll(`[data-bulk-item="${group}"]`).forEach((cb) => {
+                cb.checked = target.checked;
+            });
+            bulkRefresh(group);
+        } else if (target.matches('[data-bulk-item]')) {
+            bulkRefresh(target.getAttribute('data-bulk-item'));
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-bulk-submit]');
+
+        if (!button) {
+            return;
+        }
+
+        const group = button.getAttribute('data-bulk-submit');
+        const ids = Array.from(document.querySelectorAll(`[data-bulk-item="${group}"]`))
+            .filter((i) => i.checked)
+            .map((i) => i.value);
+
+        if (!ids.length) {
+            return;
+        }
+
+        const form = document.querySelector(`[data-bulk-form="${group}"]`);
+        const inputs = document.querySelector(`[data-bulk-inputs="${group}"]`);
+
+        if (!form || !inputs) {
+            return;
+        }
+
+        const submitNow = () => {
+            inputs.innerHTML = '';
+            ids.forEach((id) => {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'ids[]';
+                hidden.value = id;
+                inputs.appendChild(hidden);
+            });
+            form.submit();
+        };
+
+        if (typeof window.openConfirmModal === 'function') {
+            window.openConfirmModal({
+                title: button.dataset.confirmTitle || 'Xóa các mục đã chọn?',
+                message: (button.dataset.confirmMessage || 'Sẽ chuyển {n} mục đã chọn vào thùng rác.')
+                    .replace('{n}', String(ids.length)),
+                confirmText: 'Xóa đã chọn',
+                cancelText: 'Hủy',
+                type: 'danger',
+                onConfirm: submitNow,
+            });
+        } else {
+            submitNow();
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', initBulkSelect);
+
+window.bulkRefresh = bulkRefresh;

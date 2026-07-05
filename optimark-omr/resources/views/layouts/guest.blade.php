@@ -212,8 +212,8 @@
                 <div class="max-w-xl">
                     <div class="mb-8 flex items-center gap-3">
                         <div
-                            class="flex h-10 w-10 items-center justify-center rounded-[2px] border border-cyan-200/55 bg-cyan-300/20 text-cyan-50">
-                            <span class="material-symbols-outlined text-[23px]">document_scanner</span>
+                            class="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-200/55 bg-cyan-300/20 text-cyan-50">
+                            <x-icon name="document_scanner" class="text-[23px]" />
                         </div>
 
                         <div>
@@ -227,8 +227,8 @@
                     </div>
 
                     <div
-                        class="mb-5 inline-flex items-center gap-2 rounded-[2px] border border-cyan-200/45 bg-white/[0.10] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-50 backdrop-blur">
-                        <span class="material-symbols-outlined text-[15px]">auto_awesome</span>
+                        class="mb-5 inline-flex items-center gap-2 rounded-lg border border-cyan-200/45 bg-white/[0.10] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-50 backdrop-blur">
+                        <x-icon name="auto_awesome" class="text-[15px]" />
                         AI Assisted OMR
                     </div>
 
@@ -242,20 +242,20 @@
 
                     <div class="mt-8 flex flex-wrap gap-3">
                         <span
-                            class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.10] px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur">
-                            <span class="material-symbols-outlined text-[15px] text-cyan-200">memory</span>
+                            class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/[0.10] px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur">
+                            <x-icon name="memory" class="text-[15px] text-cyan-200" />
                             OMR Detection
                         </span>
 
                         <span
-                            class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.10] px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur">
-                            <span class="material-symbols-outlined text-[15px] text-cyan-200">speed</span>
+                            class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/[0.10] px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur">
+                            <x-icon name="speed" class="text-[15px] text-cyan-200" />
                             Auto Grading
                         </span>
 
                         <span
-                            class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.10] px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur">
-                            <span class="material-symbols-outlined text-[15px] text-cyan-200">analytics</span>
+                            class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/[0.10] px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur">
+                            <x-icon name="analytics" class="text-[15px] text-cyan-200" />
                             Result Publishing
                         </span>
                     </div>
@@ -268,8 +268,8 @@
                 <div class="w-full max-w-[410px]">
                     <div class="mb-7 flex items-center gap-3 md:hidden">
                         <div
-                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-cyan-200/55 bg-cyan-300/20 text-cyan-50">
-                            <span class="material-symbols-outlined text-[22px]">document_scanner</span>
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cyan-200/55 bg-cyan-300/20 text-cyan-50">
+                            <x-icon name="document_scanner" class="text-[22px]" />
                         </div>
 
                         <div class="min-w-0">
@@ -286,7 +286,7 @@
                         <div
                             class="mb-4 border border-amber-300/40 bg-amber-400/15 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-50 backdrop-blur">
                             <div class="flex items-start gap-2">
-                                <span class="material-symbols-outlined mt-0.5 text-[15px]">info</span>
+                                <x-icon name="info" class="mt-0.5 text-[15px]" />
                                 <span>{{ $maintenanceNote }}</span>
                             </div>
                         </div>

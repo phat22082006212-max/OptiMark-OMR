@@ -29,9 +29,44 @@ body {
     font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
 }
 
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.is-filtering {
+    position: relative;
+    opacity: 0.55;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+@keyframes rowHighlightFlash {
+    0%,
+    20% {
+        background-color: rgba(2, 132, 199, 0.16);
+        box-shadow: inset 0 0 0 2px rgba(2, 132, 199, 0.45);
+    }
+
+    100% {
+        background-color: transparent;
+        box-shadow: inset 0 0 0 0 transparent;
+    }
+}
+
+.row-highlight,
+tr.row-highlight > td {
+    animation: rowHighlightFlash 3.2s ease-out;
+}
+
 @layer components {
+    /* ===== CARD ===== */
     .app-card {
-        @apply rounded-[2px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
+        @apply rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow dark:border-slate-800 dark:bg-slate-900;
     }
 
     .app-card-header {
@@ -42,71 +77,191 @@ body {
         @apply p-4;
     }
 
+    /* ===== FORM ===== */
     .app-input {
-        @apply w-full rounded-[2px] border border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-800 outline-none transition
-        focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-        dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900;
+        @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-800 outline-none transition
+        focus:border-sky-500 focus:ring-2 focus:ring-sky-100
+        dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-900;
     }
 
     .app-select {
-        @apply w-full rounded-[2px] border border-slate-300 bg-white px-3 py-2 text-[11px] text-slate-800 outline-none transition
-        focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-        dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900;
+        @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-800 outline-none transition
+        focus:border-sky-500 focus:ring-2 focus:ring-sky-100
+        dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-sky-900;
     }
 
     .app-btn-primary {
-        @apply inline-flex items-center justify-center gap-2 rounded-[2px] bg-blue-700 px-4 py-2 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60;
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-sky-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
     }
 
     .app-btn-secondary {
-        @apply inline-flex items-center justify-center gap-2 rounded-[2px] border border-slate-300 bg-white px-4 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
+        @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
+    }
+
+    /* ===== TABLE dùng chung ===== */
+    .app-table {
+        @apply w-full text-left text-[11px] text-slate-700 dark:text-slate-300;
+    }
+
+    .app-table thead th {
+        @apply whitespace-nowrap px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400;
+    }
+
+    .app-table tbody td {
+        @apply px-3 py-2.5 align-middle;
+    }
+
+    .app-table tbody tr {
+        @apply border-t border-slate-100 transition-colors hover:bg-slate-50/70 dark:border-slate-800 dark:hover:bg-slate-800/40;
     }
 }
 
-/* =========================
-   SIDEBAR COLLAPSE
-========================= */
-@media (min-width: 768px) {
+@layer utilities {
+    /* Ẩn cột phụ trên mobile, hiện lại từ md (>=768px) trở lên.
+       Gắn vào cả <th> và <td> của những cột không phải cột chính. */
+    .col-secondary {
+        @apply hidden md:table-cell;
+    }
+
+    /* Bản ẩn từ sm (>=640px) cho cột "khá phụ" muốn hiện sớm hơn */
+    .col-secondary-sm {
+        @apply hidden sm:table-cell;
+    }
+
+    /* Bản ẩn tới lg (>=1024px) cho cột "rất phụ" chỉ hiện trên desktop rộng */
+    .col-secondary-lg {
+        @apply hidden lg:table-cell;
+    }
+}
+
+@media (min-width: 1280px) {
+    #app-sidebar {
+        width: 220px;
+    }
+    #main-panel {
+        padding-left: 220px;
+    }
+    
     .sidebar-collapsed #app-sidebar {
-        width: 4.5rem;
+        width: 5.5rem;
     }
-
     .sidebar-collapsed #main-panel {
-        padding-left: 4.5rem;
+        padding-left: 5.5rem;
     }
-
     .sidebar-collapsed .sidebar-label {
         display: none;
     }
-
-    .sidebar-collapsed .sidebar-brand {
-        justify-content: center;
-    }
-
+    
+    /* Tab trải full chiều rộng để dính mép phải (giữ góc bo lẹm),
+       icon căn giữa theo chiều ngang giống bottom nav */
     .sidebar-collapsed .sidebar-item {
         justify-content: center;
+        margin-left: 0;
+        margin-right: 0;
         padding-left: 0;
         padding-right: 0;
+        width: 100%;
+        height: 3rem;
+        border-top-left-radius: 9999px;
+        border-bottom-left-radius: 9999px;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
     }
 
-    .sidebar-collapsed #btn-sidebar-collapse .material-symbols-outlined {
+    /* Canh giữa cụm button theo chiều dọc khi thu gọn */
+    .sidebar-collapsed #app-sidebar nav {
+        justify-content: center;
+    }
+
+    /* Canh giữa phần brand/header khi thu gọn */
+    .sidebar-collapsed .sidebar-header {
+        padding-left: 0;
+        padding-right: 0;
+        align-items: center;
+    }
+    .sidebar-collapsed .sidebar-header a {
+        justify-content: center;
+    }
+
+    .sidebar-toggle-tab {
+        position: absolute;
+        top: 24px;
+        left: calc(100% - 3px);
+        width: 18px;
+        height: 34px;
+        padding: 0 6px 0 0;
+        color: #ffffff;
+        background: #0285c7;
+        border: 0;
+        clip-path: polygon(0 0, 100% 45%, 100% 55%, 0 100%);
+        transition: background-color 200ms ease;
+    }
+    .sidebar-toggle-tab:hover {
+        background: #0298e0;
+    }
+    .dark .sidebar-toggle-tab {
+        background: #0f172a;
+    }
+    .dark .sidebar-toggle-tab:hover {
+        background: #1e293b;
+    }
+
+    .sidebar-collapsed #btn-sidebar-collapse svg {
         transform: rotate(180deg);
     }
-
-    .sidebar-collapsed .sidebar-user {
-        padding: 0.5rem;
-    }
-
     .sidebar-collapsed #account-menu {
-        left: 4.9rem;
-        right: auto;
-        bottom: 0.5rem;
+        left: 5.5rem;
+        bottom: 1rem;
         width: 13rem;
     }
 
-    .sidebar-collapsed #btn-account-menu {
-        justify-content: center;
+    /* Trang trợ lý chat dùng layout fixed -> phải dịch theo sidebar khi toggle.
+       Khớp với #main-panel: 220px khi mở, 5.5rem khi thu gọn. */
+    .teacher-assistant-page {
+        left: 220px;
+        transition: left 300ms ease;
     }
+    .sidebar-collapsed .teacher-assistant-page {
+        left: 5.5rem;
+    }
+}
+
+.sidebar-item {
+    position: relative;
+}
+
+/* Vẽ góc bo lẹm phía trên bằng radial-gradient (khớp nền content: slate-100) */
+.sidebar-item.is-active::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    width: 20px;
+    height: 20px;
+    background: radial-gradient(circle at 0 0, transparent 20px, #f2f6fa 20.5px);
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* Vẽ góc bo lẹm phía dưới bằng radial-gradient (khớp nền content: slate-100) */
+.sidebar-item.is-active::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 100%;
+    width: 20px;
+    height: 20px;
+    background: radial-gradient(circle at 0 100%, transparent 20px, #f2f6fa 20.5px);
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* Cập nhật màu cắt cho Dark Mode (Khớp với slate-950) */
+.dark .sidebar-item.is-active::before {
+    background: radial-gradient(circle at 0 0, transparent 20px, #020617 20.5px);
+}
+.dark .sidebar-item.is-active::after {
+    background: radial-gradient(circle at 0 100%, transparent 20px, #020617 20.5px);
 }
 
 @media (max-width: 767px) {
@@ -218,13 +373,13 @@ body {
 .result-score-ring {
     background:
         radial-gradient(circle at center, #ffffff 0 58%, transparent 59%),
-        conic-gradient(#2563eb var(--score-deg), #e2e8f0 0);
+        conic-gradient(#0284c7 var(--score-deg), #e2e8f0 0);
 }
 
 .dark .result-score-ring {
     background:
         radial-gradient(circle at center, #0f172a 0 58%, transparent 59%),
-        conic-gradient(#3b82f6 var(--score-deg), #1e293b 0);
+        conic-gradient(#38bdf8 var(--score-deg), #1e293b 0);
 }
 
 /* Animation dung chung */
@@ -322,13 +477,13 @@ body {
 .ui-score-ring {
     background:
         radial-gradient(circle at center, #ffffff 0 58%, transparent 59%),
-        conic-gradient(#2563eb var(--score-deg, 0deg), #e2e8f0 0);
+        conic-gradient(#0284c7 var(--score-deg, 0deg), #e2e8f0 0);
 }
 
 .dark .ui-score-ring {
     background:
         radial-gradient(circle at center, #0f172a 0 58%, transparent 59%),
-        conic-gradient(#3b82f6 var(--score-deg, 0deg), #1e293b 0);
+        conic-gradient(#38bdf8 var(--score-deg, 0deg), #1e293b 0);
 }
 
 .ui-score-ring.is-visible {

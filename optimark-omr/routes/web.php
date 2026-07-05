@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\SchoolStudentController as AdminSchoolStudentCont
 use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Admin\SystemSettingController;
 use App\Http\Controllers\Admin\PermissionController as AdminPermissionController;
+use App\Http\Controllers\Admin\TrashController as AdminTrashController;
 
 use App\Http\Controllers\Teacher\AnswerKeyController as TeacherAnswerKeyController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Teacher\ResultController as TeacherResultController;
 use App\Http\Controllers\Teacher\SubmissionController as TeacherSubmissionController;
 use App\Http\Controllers\Teacher\ProfileController as TeacherProfileController;
 use App\Http\Controllers\Teacher\AssistantController;
+use App\Http\Controllers\Teacher\TrashController as TeacherTrashController;
 
 use App\Http\Controllers\Student\ResultController as StudentResultController;
 use App\Http\Controllers\Student\ProfileController as StudentProfileController;
@@ -36,7 +38,7 @@ Route::get('/', function () {
         return redirect()->route('dashboard');
     }
 
-    return redirect()->route('login');
+    return view('welcome');
 });
 
 Route::get('/dashboard', [MainDashboardController::class, 'redirectByRole'])
@@ -93,6 +95,14 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.store');
 
+        Route::post('students/add', [AdminSchoolStudentController::class, 'addOne'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('students.add');
+
+        Route::post('students/bulk-destroy', [AdminSchoolStudentController::class, 'bulkDestroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('students.bulk-destroy');
+
         Route::post('students/accounts/bulk', [AdminSchoolStudentController::class, 'bulkCreateAccounts'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('students.accounts.bulk');
@@ -116,6 +126,14 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('subjects.store');
 
+        Route::post('subjects/add', [AdminSubjectController::class, 'addOne'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('subjects.add');
+
+        Route::post('subjects/bulk-destroy', [AdminSubjectController::class, 'bulkDestroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('subjects.bulk-destroy');
+
         Route::delete('subjects/clear', [AdminSubjectController::class, 'clear'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('subjects.clear');
@@ -123,6 +141,26 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:admin'])
         Route::delete('subjects/{subject}', [AdminSubjectController::class, 'destroy'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('subjects.destroy');
+
+        Route::get('trash', [AdminTrashController::class, 'index'])
+            ->name('trash.index');
+
+        Route::post('trash/{type}/{id}/restore', [AdminTrashController::class, 'restore'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->whereIn('type', ['student', 'subject'])
+            ->whereNumber('id')
+            ->name('trash.restore');
+
+        Route::delete('trash/{type}/{id}', [AdminTrashController::class, 'forceDelete'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->whereIn('type', ['student', 'subject'])
+            ->whereNumber('id')
+            ->name('trash.force');
+
+        Route::delete('trash/{type}', [AdminTrashController::class, 'empty'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->whereIn('type', ['student', 'subject'])
+            ->name('trash.empty');
 
         Route::get('settings', [SystemSettingController::class, 'index'])
             ->name('settings.index');
@@ -170,6 +208,10 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.store');
 
+        Route::post('exams/bulk-destroy', [TeacherExamController::class, 'bulkDestroy'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('exams.bulk-destroy');
+
         Route::match(['put', 'patch'], 'exams/{exam}', [TeacherExamController::class, 'update'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.update');
@@ -198,6 +240,19 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exams.groups.destroy');
 
+        Route::get('trash', [TeacherTrashController::class, 'index'])
+            ->name('trash.index');
+
+        Route::post('trash/exams/{exam}/restore', [TeacherTrashController::class, 'restore'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->whereNumber('exam')
+            ->name('trash.exams.restore');
+
+        Route::delete('trash/exams/{exam}', [TeacherTrashController::class, 'forceDelete'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->whereNumber('exam')
+            ->name('trash.exams.force');
+
         Route::post('exam-groups/{examGroup}/publish-results', [TeacherExamGroupResultController::class, 'publish'])
             ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('exam-groups.publish-results');
@@ -221,12 +276,36 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
             ->middleware(['throttle:write-actions', 'no.repeat'])
             ->name('exam-codes.answer-keys.scan-ai');
 
+        Route::post('exam-codes/{examCode}/answer-keys/import-excel', [TeacherAnswerKeyController::class, 'importExcel'])
+            ->middleware(['throttle:write-actions', 'no.repeat'])
+            ->name('exam-codes.answer-keys.import-excel');
+
+        Route::get('exam-codes/{examCode}/answer-keys/excel-template', [TeacherAnswerKeyController::class, 'excelTemplate'])
+            ->name('exam-codes.answer-keys.excel-template');
+
         Route::get('grading', [TeacherSubmissionController::class, 'index'])
             ->name('grading.index');
 
         Route::post('grading', [TeacherSubmissionController::class, 'store'])
             ->middleware(['throttle:grading-upload', 'no.repeat'])
             ->name('grading.store');
+
+        // Luồng chấm tuần tự từng ảnh (tiến trình % thật).
+        Route::post('grading/batch', [TeacherSubmissionController::class, 'batchStart'])
+            ->middleware(['throttle:grading-upload', 'no.repeat'])
+            ->name('grading.batch-start');
+
+        Route::post('grading/batch/{batch}/grade', [TeacherSubmissionController::class, 'batchGradeOne'])
+            ->middleware(['throttle:grading-image'])
+            ->name('grading.batch-grade');
+
+        Route::post('grading/batch/{batch}/finish', [TeacherSubmissionController::class, 'batchFinish'])
+            ->middleware(['throttle:grading-upload', 'no.repeat'])
+            ->name('grading.batch-finish');
+
+        Route::post('grading/{submission}/regrade', [TeacherSubmissionController::class, 'regrade'])
+            ->middleware(['throttle:grading-image'])
+            ->name('grading.regrade');
 
         Route::put('grading/{submission}/review', [TeacherSubmissionController::class, 'review'])
             ->middleware(['throttle:write-actions', 'no.repeat'])

@@ -7,7 +7,9 @@
 
     try {
         if (\Illuminate\Support\Facades\Schema::hasTable('system_settings')) {
-            $appDisplayName = trim((string) \App\Models\SystemSetting::getValue('app_display_name', $appDisplayName)) ?: $appDisplayName;
+            $appDisplayName =
+                trim((string) \App\Models\SystemSetting::getValue('app_display_name', $appDisplayName)) ?:
+                $appDisplayName;
             $schoolName = trim((string) \App\Models\SystemSetting::getValue('school_name', $schoolName)) ?: $schoolName;
             $maintenanceNote = trim((string) \App\Models\SystemSetting::getValue('maintenance_note', ''));
             $uiCompactMode = \App\Models\SystemSetting::boolValue('ui_compact_mode', true);
@@ -48,25 +50,25 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="bg-slate-100 font-sans text-slate-800 dark:bg-slate-950 dark:text-slate-100 {{ $uiCompactMode ? 'ui-compact' : 'ui-comfortable' }} {{ $uiAnimationsEnabled ? 'ui-animations-enabled' : 'ui-animations-disabled' }}" data-ui-animations="{{ $uiAnimationsEnabled ? '1' : '0' }}">
+<body
+    class="bg-slate-100 font-sans text-slate-800 dark:bg-slate-950 dark:text-slate-100 {{ $uiCompactMode ? 'ui-compact' : 'ui-comfortable' }} {{ $uiAnimationsEnabled ? 'ui-animations-enabled' : 'ui-animations-disabled' }}"
+    data-ui-animations="{{ $uiAnimationsEnabled ? '1' : '0' }}">
     <div id="app-shell" class="min-h-screen">
         @include('layouts.partials.sidebar')
 
-        <div id="main-panel" class="min-h-screen pl-0 transition-all duration-200 xl:pl-[16rem]">
-            <div class="sticky top-0 z-40 hidden xl:block">
-                @include('layouts.partials.topbar')
-            </div>
+        <div id="main-panel" class="min-h-screen pl-0 transition-all duration-300 xl:pl-[220px]">
 
             @if ($maintenanceNote !== '')
-                <div class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100 md:px-5">
+                <div
+                    class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100 md:px-5">
                     <div class="flex items-start gap-2">
-                        <span class="material-symbols-outlined mt-0.5 text-[15px]">info</span>
+                        <x-icon name="info" class="mt-0.5 text-[15px]" />
                         <span>{{ $maintenanceNote }}</span>
                     </div>
                 </div>
             @endif
 
-            <main class="p-4 pb-24 md:p-5 md:pb-24 xl:pb-5">
+            <main class="p-4 pb-24 md:p-5 md:pb-24 xl:pb-5 xl:pt-5">
                 @yield('content')
             </main>
         </div>
@@ -74,6 +76,7 @@
 
     @include('layouts.partials.toast')
     @include('layouts.partials.confirm-modal')
+    @include('layouts.partials.ai-progress')
 
     @if (session('success'))
         <script>

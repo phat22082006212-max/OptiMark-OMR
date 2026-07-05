@@ -17,6 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'force.password' => \App\Http\Middleware\EnsurePasswordIsChanged::class,
             'no.repeat' => \App\Http\Middleware\PreventRepeatedRequests::class,
         ]);
+
+        // Trần request toàn cục cho mọi route web (chặn spam/flood).
+        $middleware->appendToGroup('web', 'throttle:global');
+
+        // Chống bấm nút liên tục: dedup mọi request ghi (POST/PUT/PATCH/DELETE) trùng trong 2 giây.
+        $middleware->appendToGroup('web', 'no.repeat');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

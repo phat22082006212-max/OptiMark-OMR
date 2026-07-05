@@ -5,9 +5,40 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Exam extends Model
 {
+    use SoftDeletes;
+
+    /**
+     * Khi xóa mềm kỳ thi -> xóa mềm luôn dữ liệu con để chúng ẩn khỏi các danh sách.
+     * Khi khôi phục -> khôi phục lại đúng các con đã bị xóa theo kỳ thi.
+     * Khi xóa vĩnh viễn -> để ràng buộc khóa ngoại (cascadeOnDelete) tự xóa cứng con.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Exam $exam) {
+            if ($exam->isForceDeleting()) {
+                return;
+            }
+
+            $exam->examCodes()->delete();
+            $exam->answerKeys()->delete();
+            $exam->examGroups()->delete();
+            $exam->submissions()->delete();
+            $exam->submissionBatches()->delete();
+        });
+
+        static::restoring(function (Exam $exam) {
+            $exam->examCodes()->onlyTrashed()->restore();
+            $exam->answerKeys()->onlyTrashed()->restore();
+            $exam->examGroups()->onlyTrashed()->restore();
+            $exam->submissions()->onlyTrashed()->restore();
+            $exam->submissionBatches()->onlyTrashed()->restore();
+        });
+    }
+
     protected $fillable = [
         'teacher_id',
         'subject_name',
