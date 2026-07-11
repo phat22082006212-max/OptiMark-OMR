@@ -342,6 +342,13 @@ class SystemSettingController extends Controller
                 'default' => '1',
                 'description' => 'Claude được lập SELECT, Laravel kiểm tra an toàn rồi mới chạy.',
             ],
+            'assistant_allow_actions' => [
+                'group' => 'ai',
+                'label' => 'Cho phép trợ lý thực hiện thao tác',
+                'type' => 'boolean',
+                'default' => '1',
+                'description' => 'Cho phép trợ lý AI tạo kỳ thi, tạo mã đề, tạo nhóm thi, sửa thông tin kỳ thi (có validate + kiểm tra quyền, luôn hỏi xác nhận trước khi ghi). Không bao gồm công bố điểm, gửi email hay xóa dữ liệu.',
+            ],
             'assistant_quick_reply_enabled' => [
                 'group' => 'ai',
                 'label' => 'Dùng câu trả lời mẫu cố định',

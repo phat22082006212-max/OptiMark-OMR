@@ -276,7 +276,7 @@
                         class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                         @csrf
 
-                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+                        <div class="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-6">
                             <div>
                                 <label
                                     class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -329,57 +329,83 @@
                                     maxlength="100" placeholder="VD: A101">
                             </div>
 
-                        </div>
-
-                        <div class="mt-3 flex justify-end">
-                            <button type="submit" class="app-btn-primary ui-hover-lift">
-                                <x-icon name="add" class="text-[15px]" />
-                                Thêm nhóm thi
-                            </button>
+                            <div>
+                                <button type="submit" class="app-btn-primary ui-hover-lift w-full justify-center">
+                                    <x-icon name="add" class="text-[15px]" />
+                                    Thêm nhóm thi
+                                </button>
+                            </div>
                         </div>
                     </form>
                 @endif
 
-                <div class="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-                    <div
-                        class="grid grid-cols-[1.2fr_1fr_90px_70px_90px_110px_150px_70px_70px] gap-2 bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-                        <div>Nhóm thi</div>
-                        <div>Ngày/Ca/Phòng</div>
-                        <div>Mã đề</div>
-                        <div class="text-center">Bài chấm</div>
-                        <div>Trạng thái</div>
-                        <div>Công bố</div>
-                        <div class="text-right">Thao tác điểm</div>
-                        <div class="text-right">Sửa</div>
-                        <div class="text-right">Xóa</div>
-                    </div>
+                <div class="space-y-3">
+                    @forelse ($exam->examGroups as $group)
+                        <div
+                            class="rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-emerald-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-900">
+                            <form method="POST" action="{{ route('teacher.exams.groups.update', [$exam, $group]) }}"
+                                class="space-y-4 p-3 sm:p-4">
+                                @csrf
+                                @method('PATCH')
 
-                    <div class="divide-y divide-slate-200 dark:divide-slate-800">
-                        @forelse ($exam->examGroups as $group)
-                            <div class="px-3 py-3">
-                                <form method="POST" action="{{ route('teacher.exams.groups.update', [$exam, $group]) }}"
-                                    class="grid grid-cols-[1.2fr_1fr_90px_70px_90px_110px_150px_70px_70px] items-start gap-2">
-                                    @csrf
-                                    @method('PATCH')
+                                {{-- Đầu thẻ: tên nhóm + badge tóm tắt --}}
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div class="flex min-w-0 items-center gap-2">
+                                        <span
+                                            class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                            <x-icon name="groups" class="text-[18px]" />
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
+                                                {{ $group->group_name ?: 'Nhóm thi' }}
+                                            </div>
+                                            <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                                                Mã đề:
+                                                <span class="font-semibold text-slate-700 dark:text-slate-200">
+                                                    {{ optional($exam->examCodes->firstWhere('id', $group->exam_code_id))->code ?? '--' }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                                    <div class="space-y-1">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[9px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                            <x-icon name="fact_check" class="text-[12px]" />
+                                            {{ $group->submissions_count }} bài
+                                        </span>
+                                        @if ($group->status === 'active')
+                                            <span
+                                                class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                                Đang mở
+                                            </span>
+                                        @else
+                                            <span
+                                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                                                <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+                                                Đã đóng
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                {{-- Các trường có thể chỉnh sửa --}}
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+                                    <div>
+                                        <label
+                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                            Tên nhóm thi
+                                        </label>
                                         <input name="group_name" value="{{ old('group_name', $group->group_name) }}"
                                             class="app-input" required maxlength="150" @disabled(!$canUpdateExam)>
                                     </div>
 
-                                    <div class="space-y-1">
-                                        <input name="exam_date" type="date"
-                                            value="{{ old('exam_date', optional($group->exam_date)->format('Y-m-d')) }}"
-                                            class="app-input" @disabled(!$canUpdateExam)>
-                                        <input name="exam_shift" value="{{ old('exam_shift', $group->exam_shift) }}"
-                                            class="app-input" maxlength="50" placeholder="Ca thi"
-                                            @disabled(!$canUpdateExam)>
-                                        <input name="exam_room" value="{{ old('exam_room', $group->exam_room) }}"
-                                            class="app-input" maxlength="100" placeholder="Phòng"
-                                            @disabled(!$canUpdateExam)>
-                                    </div>
-
                                     <div>
+                                        <label
+                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                            Mã đề
+                                        </label>
                                         <select name="exam_code_id" class="app-select" @disabled($group->submissions_count > 0 || !$canUpdateExam)>
                                             <option value="">--</option>
                                             @foreach ($exam->examCodes as $examCode)
@@ -395,50 +421,93 @@
                                         @endif
                                     </div>
 
-                                    <div class="pt-2 text-center text-[12px] font-bold text-slate-700 dark:text-slate-200">
-                                        {{ $group->submissions_count }}
+                                    <div>
+                                        <label
+                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                            Ngày thi
+                                        </label>
+                                        <input name="exam_date" type="date"
+                                            value="{{ old('exam_date', optional($group->exam_date)->format('Y-m-d')) }}"
+                                            class="app-input" @disabled(!$canUpdateExam)>
                                     </div>
 
                                     <div>
-                                        <select name="status" class="app-select" @disabled(!$canUpdateExam)>
-                                            <option value="active" @selected($group->status === 'active')>active</option>
-                                            <option value="inactive" @selected($group->status === 'inactive')>inactive</option>
-                                        </select>
+                                        <label
+                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                            Ca thi
+                                        </label>
+                                        <input name="exam_shift" value="{{ old('exam_shift', $group->exam_shift) }}"
+                                            class="app-input" maxlength="50" placeholder="VD: Ca 1"
+                                            @disabled(!$canUpdateExam)>
                                     </div>
 
-                                    <div class="space-y-1 pt-1">
+                                    <div>
+                                        <label
+                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                            Phòng
+                                        </label>
+                                        <input name="exam_room" value="{{ old('exam_room', $group->exam_room) }}"
+                                            class="app-input" maxlength="100" placeholder="VD: A101"
+                                            @disabled(!$canUpdateExam)>
+                                    </div>
+
+                                    <div>
+                                        <label
+                                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                            Trạng thái
+                                        </label>
+                                        <select name="status" class="app-select" @disabled(!$canUpdateExam)>
+                                            <option value="active" @selected($group->status === 'active')>Đang mở</option>
+                                            <option value="inactive" @selected($group->status === 'inactive')>Đã đóng</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {{-- Công bố điểm + hành động --}}
+                                <div
+                                    class="flex flex-col gap-3 border-t border-slate-100 pt-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         @if ($canPublishResult && $group->results_published_at)
                                             <span
-                                                class="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                Đã công bố
+                                                class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                <x-icon name="check_circle" class="text-[12px]" />
+                                                Đã công bố · {{ $group->results_published_at->format('d/m/Y H:i') }}
                                             </span>
-                                            <div class="text-[8px] leading-3 text-slate-500 dark:text-slate-400">
-                                                {{ $group->results_published_at->format('d/m/Y H:i') }}
-                                            </div>
                                             @if ($group->result_notification_sent_at)
-                                                <div class="text-[8px] leading-3 text-sky-700 dark:text-sky-300">
-                                                    Mail: {{ number_format($group->result_notification_count) }}
-                                                </div>
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-[9px] font-bold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                                    <x-icon name="mail" class="text-[12px]" />
+                                                    {{ number_format($group->result_notification_count) }} mail
+                                                </span>
                                             @endif
-                                        @else
+                                        @elseif ($canPublishResult)
                                             <span
-                                                class="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
                                                 Chưa công bố
                                             </span>
                                         @endif
                                     </div>
 
-                                    <div class="flex flex-col items-end gap-1">
+                                    <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+                                        @if ($canExportResult && $group->submissions_count > 0)
+                                            <a href="{{ route('teacher.exam-groups.reconciliation-sheet', $group) }}"
+                                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
+                                                title="Xuất phiếu đối chiếu kết quả từng câu (Word) cho toàn bộ bài của nhóm">
+                                                <x-icon name="description" class="text-[13px]" />
+                                                Phiếu đối chiếu (Word)
+                                            </a>
+                                        @endif
+
                                         @if ($canPublishResult && $group->results_published_at)
                                             <button type="submit" form="send-result-notifications-{{ $group->id }}"
-                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2 text-[9px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300"
+                                                class="js-confirm-action inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[10px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300"
                                                 data-confirm-title="Gửi lại thông báo?"
                                                 data-confirm-message="Hệ thống sẽ gửi email thông báo công bố điểm cho sinh viên có tài khoản trong nhóm {{ $group->group_name }}. Email không chứa điểm.">
                                                 <x-icon name="mail" class="text-[13px]" />
                                                 Gửi mail
                                             </button>
                                             <button type="submit" form="unpublish-results-{{ $group->id }}"
-                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2 text-[9px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300"
+                                                class="js-confirm-action inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300"
                                                 data-confirm-title="Hủy công bố điểm?"
                                                 data-confirm-message="Sinh viên sẽ không còn xem được điểm của nhóm {{ $group->group_name }} cho đến khi công bố lại.">
                                                 <x-icon name="visibility_off" class="text-[13px]" />
@@ -446,41 +515,40 @@
                                             </button>
                                         @elseif ($canPublishResult)
                                             <button type="submit" form="publish-results-{{ $group->id }}"
-                                                class="js-confirm-action inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 text-[9px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
+                                                class="js-confirm-action inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300"
                                                 data-confirm-title="Công bố điểm?"
                                                 data-confirm-message="Hệ thống sẽ công bố điểm nhóm {{ $group->group_name }} và gửi email thông báo cho sinh viên có tài khoản. Email không chứa điểm.">
                                                 <x-icon name="campaign" class="text-[13px]" />
                                                 Công bố
                                             </button>
                                         @endif
-                                    </div>
 
-                                    <div class="text-right">
                                         @if ($canUpdateExam)
                                             <button type="submit"
-                                                class="inline-flex h-8 items-center justify-center rounded-lg bg-sky-600 px-2 text-[10px] font-semibold text-white hover:bg-sky-700">
+                                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-sky-600 px-3 text-[10px] font-semibold text-white hover:bg-sky-700">
+                                                <x-icon name="save" class="text-[13px]" />
                                                 Lưu
                                             </button>
                                         @endif
-                                    </div>
 
-                                    <div class="text-right">
                                         @if (!$canDeleteExam)
                                         @elseif ($group->submissions_count > 0)
                                             <span
-                                                class="inline-flex h-8 items-center rounded-lg bg-slate-100 px-2 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                class="inline-flex h-8 items-center rounded-lg bg-slate-100 px-2.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                                                 Đã có bài
                                             </span>
                                         @else
                                             <button type="submit" form="delete-exam-group-{{ $group->id }}"
-                                                class="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
+                                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 text-[10px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-300">
+                                                <x-icon name="delete" class="text-[13px]" />
                                                 Xóa
                                             </button>
                                         @endif
                                     </div>
-                                </form>
+                                </div>
+                            </form>
 
-                                @if ($canDeleteExam && $group->submissions_count === 0)
+                            @if ($canDeleteExam && $group->submissions_count === 0)
                                     <form id="delete-exam-group-{{ $group->id }}" method="POST"
                                         action="{{ route('teacher.exams.groups.destroy', [$exam, $group]) }}">
                                         @csrf
@@ -519,56 +587,7 @@
                                 </div>
                             </div>
                         @endforelse
-                    </div>
                 </div>
-            </div>
-        </section>
-
-        {{-- Tabs --}}
-        <section class="overflow-x-auto border-b border-slate-200 dark:border-slate-800">
-            <div class="flex min-w-max gap-4">
-                <a href="#"
-                    class="border-b-2 border-sky-700 px-1 pb-2 text-[11px] font-bold text-sky-700 dark:border-sky-300 dark:text-sky-300">
-                    Tổng quan
-                </a>
-
-                <a href="#exam-codes-section"
-                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Mã đề & Đáp án
-                </a>
-
-                <a href="#exam-groups-section"
-                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Nhóm thi
-                </a>
-
-                @if ($canViewResult)
-                <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Kết quả ghép
-                </a>
-                @endif
-
-                @if ($canUploadSubmission)
-                    <a href="{{ route('teacher.grading.index', ['exam_id' => $exam->id]) }}"
-                        class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                        Upload & Chấm bài
-                    </a>
-                @endif
-
-                @if ($canViewResult)
-                <a href="{{ route('teacher.results.index', ['exam_id' => $exam->id]) }}"
-                    class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                    Kết quả
-                </a>
-                @endif
-
-                @if ($canExportResult)
-                    <a href="#export-score-sheet-section"
-                        class="px-1 pb-2 text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100">
-                        Xuất phiếu
-                    </a>
-                @endif
             </div>
         </section>
 

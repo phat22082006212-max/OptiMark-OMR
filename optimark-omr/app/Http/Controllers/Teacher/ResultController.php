@@ -7,7 +7,9 @@ use App\Support\SystemLogWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Exports\Teacher\ScoreSheetExport;
 use App\Exports\Teacher\CompleteResultsExport;
+use App\Exports\Teacher\ReconciliationSheetWord;
 use App\Exports\Teacher\ResultsExport;
+use Illuminate\Support\Str;
 use App\Http\Controllers\Controller;
 use App\Models\Exam;
 use App\Models\ExamCode;
@@ -127,6 +129,11 @@ class ResultController extends Controller
                 $examCode = $completeData['exam_code'];
                 $format = $request->input('format', 'score_sheet');
 
+                // Phiếu ghi điểm (Excel/PDF) phải xuất theo Nhóm thi để có Ngày thi / Ca thi / Phòng thi.
+                if (in_array($format, ['score_sheet', 'score_sheet_pdf'], true) && !$completeData['exam_group']) {
+                    return back()->with('error', 'Vui lòng chọn Nhóm thi để xuất phiếu ghi điểm (có ngày thi, ca thi, phòng thi).');
+                }
+
                 if ($format === 'table') {
                     $filename = 'bang-diem-hoan-chinh-ma-de-' . $examCode->code . '-' . now()->format('Ymd-His') . '.xlsx';
 
@@ -240,6 +247,68 @@ class ResultController extends Controller
         );
     }
 
+    /**
+     * Xuất phiếu đối chiếu kết quả chấm từng câu (Word) cho toàn bộ bài của một nhóm thi.
+     * Đáp án + Hệ thống đọc điền sẵn; cột cần giảng viên xác nhận để trống theo mẫu.
+     */
+    public function reconciliationSheet(Request $request, ExamGroup $group)
+    {
+        $this->ensurePermission($request, 'result.export');
+
+        $group->load(['exam', 'examCode']);
+
+        if (!$group->exam || (int) $group->exam->teacher_id !== (int) $request->user()->id) {
+            abort(403, 'Bạn không có quyền xuất phiếu cho nhóm thi này.');
+        }
+
+        $exam = $group->exam;
+
+        // Bản đồ đáp án đúng theo từng mã đề của kỳ thi (bài đã hiệu chỉnh có thể đổi mã đề chấm).
+        $answerKeyMap = [];
+
+        foreach ($exam->examCodes()->with('answerKeys')->get() as $examCode) {
+            $map = [];
+
+            foreach ($examCode->answerKeys as $answerKey) {
+                $map[(int) $answerKey->question_number] = strtoupper((string) $answerKey->correct_option);
+            }
+
+            $answerKeyMap[$examCode->id] = $map;
+        }
+
+        // Bỏ ảnh lỗi (không có dữ liệu chấm để đối chiếu).
+        $submissions = $group->submissions()
+            ->where('status', '!=', 'error')
+            ->with('examCode')
+            ->orderBy('sheet_number')
+            ->orderBy('student_code')
+            ->get();
+
+        if ($submissions->isEmpty()) {
+            return back()->with('error', 'Nhóm thi này chưa có bài chấm để xuất phiếu đối chiếu.');
+        }
+
+        $filename = 'phieu-doi-chieu-' . Str::slug($group->group_name ?: 'nhom-thi')
+            . '-' . now()->format('Ymd-His') . '.docx';
+
+        SystemLogWriter::write(
+            'result',
+            'export_reconciliation_sheet',
+            "Xuất phiếu đối chiếu nhóm thi {$group->group_name} ({$submissions->count()} bài).",
+            $group,
+            [],
+            [
+                'exam_id' => $exam->id,
+                'exam_group_id' => $group->id,
+                'submission_count' => $submissions->count(),
+                'filename' => $filename,
+            ]
+        );
+
+        return (new ReconciliationSheetWord($exam, $group, $submissions, $answerKeyMap))
+            ->download($filename);
+    }
+
     private function ensurePermission(Request $request, string $permission): void
     {
         abort_unless($request->user()?->hasPermission($permission), 403);
@@ -315,7 +384,7 @@ class ResultController extends Controller
 
         if ($request->filled('exam_group_id')) {
             $examGroup = ExamGroup::query()
-                ->with(['exam', 'examCode.answerKeys'])
+                ->with(['exam', 'examCode.exam', 'examCode.answerKeys'])
                 ->find($request->integer('exam_group_id'));
 
             if (!$examGroup || (int) $examGroup->exam->teacher_id !== (int) $teacherId) {

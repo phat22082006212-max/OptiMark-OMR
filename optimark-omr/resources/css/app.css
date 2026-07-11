@@ -592,3 +592,204 @@ html.ui-animations-disabled .mobile-dock-item:active {
         transform: translateY(0) scale(1);
     }
 }
+
+/* =====================================================
+   TomSelect — khớp giao diện .app-select + hỗ trợ dark mode
+   ===================================================== */
+.ts-wrapper {
+    width: 100%;
+}
+
+/* TomSelect copy class .app-select/.app-input sang wrapper -> tạo viền + nền bao quanh
+   mỗi select (viền đôi). Bỏ viền/nền/padding của wrapper, chỉ giữ .ts-control bên trong. */
+.ts-wrapper.app-select,
+.ts-wrapper.app-input,
+.ts-wrapper.review-meta-select {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ts-wrapper .ts-control {
+    position: relative;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 0.5rem;
+    border: 1px solid #cbd5e1; /* slate-300 */
+    background-color: #ffffff;
+    padding: 0.2rem 1.75rem 0.2rem 0.65rem; /* gọn hơn, chừa chỗ cho mũi tên */
+    font-size: 12px;
+    line-height: 1.2;
+    color: #1e293b; /* slate-800 */
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ts-wrapper.single .ts-control,
+.ts-wrapper.single .ts-control input {
+    cursor: pointer;
+}
+
+.ts-wrapper .ts-control > input {
+    font-size: 12px;
+    line-height: 1.2;
+    color: #1e293b;
+}
+
+.ts-wrapper .ts-control > input::placeholder {
+    color: #94a3b8; /* slate-400 */
+}
+
+.ts-wrapper.focus .ts-control {
+    border-color: #0ea5e9; /* sky-500 */
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+}
+
+.ts-wrapper.disabled .ts-control {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background-color: #f8fafc; /* slate-50 */
+}
+
+/* Mũi tên chevron thay cho tam giác mặc định */
+.ts-wrapper.single .ts-control::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0.85rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0;
+    border: none;
+    border-right: 2px solid #94a3b8;
+    border-bottom: 2px solid #94a3b8;
+    border-radius: 1px;
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform 0.18s ease;
+    pointer-events: none;
+}
+
+.ts-wrapper.single.dropdown-active .ts-control::after {
+    transform: translateY(-30%) rotate(-135deg);
+    border-color: #0ea5e9; /* sky-500 */
+}
+
+.ts-dropdown {
+    margin-top: 0.35rem;
+    border-radius: 0.6rem;
+    border: 1px solid #e2e8f0; /* slate-200 */
+    background-color: #ffffff;
+    font-size: 13px;
+    color: #1e293b;
+    box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.25);
+    overflow: hidden;
+    /* Trên bảng/khung có overflow: đảm bảo dropdown luôn nổi lên trên */
+    z-index: 9998;
+}
+
+.ts-dropdown .ts-dropdown-content {
+    padding: 0.25rem;
+    max-height: 260px;
+}
+
+.ts-dropdown .option {
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.ts-dropdown .option:hover {
+    background-color: #f1f5f9; /* slate-100 */
+}
+
+.ts-dropdown .option.active {
+    background-color: #e0f2fe; /* sky-100 */
+    color: #0369a1; /* sky-700 */
+}
+
+.ts-dropdown .option.selected {
+    font-weight: 600;
+}
+
+.ts-dropdown .option.selected.active {
+    background-color: #bae6fd; /* sky-200 */
+}
+
+.ts-dropdown .optgroup-header {
+    padding: 0.35rem 0.6rem;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #94a3b8;
+}
+
+.ts-dropdown .no-results,
+.ts-dropdown .create {
+    padding: 0.5rem 0.6rem;
+    color: #94a3b8;
+}
+
+/* Thanh cuộn gọn trong dropdown */
+.ts-dropdown .ts-dropdown-content::-webkit-scrollbar {
+    width: 8px;
+}
+
+.ts-dropdown .ts-dropdown-content::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 9999px;
+}
+
+/* ---- Dark mode ---- */
+.dark .ts-wrapper .ts-control {
+    border-color: #334155; /* slate-700 */
+    background-color: #020617; /* slate-950 */
+    color: #f1f5f9; /* slate-100 */
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.dark .ts-wrapper .ts-control > input {
+    color: #f1f5f9;
+}
+
+.dark .ts-wrapper.disabled .ts-control {
+    background-color: #0f172a; /* slate-900 */
+}
+
+.dark .ts-wrapper.focus .ts-control {
+    border-color: #0ea5e9;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25);
+}
+
+.dark .ts-dropdown {
+    border-color: #334155;
+    background-color: #0f172a; /* slate-900 */
+    color: #e2e8f0;
+    box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.7);
+}
+
+.dark .ts-dropdown .option:hover {
+    background-color: #1e293b; /* slate-800 */
+}
+
+.dark .ts-dropdown .option.active {
+    background-color: #0c4a6e; /* sky-900 */
+    color: #e0f2fe; /* sky-100 */
+}
+
+.dark .ts-dropdown .option.selected.active {
+    background-color: #075985; /* sky-800 */
+}
+
+.dark .ts-dropdown .create,
+.dark .ts-dropdown .no-results {
+    color: #94a3b8;
+}
+
+.dark .ts-dropdown .ts-dropdown-content::-webkit-scrollbar-thumb {
+    background-color: #334155;
+}

@@ -265,6 +265,15 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
             ->middleware(['throttle:sensitive-actions', 'no.repeat'])
             ->name('exam-groups.send-result-notifications');
 
+        // Lưới an toàn: nếu các URL thao tác POST ở trên bị mở bằng GET (ví dụ trợ lý AI lỡ
+        // đưa thành link), chuyển hướng về trang kỳ thi kèm nhắc nhở thay vì báo lỗi 405.
+        Route::get('exam-groups/{examGroup}/publish-results', [TeacherExamGroupResultController::class, 'redirectActionToExam']);
+        Route::get('exam-groups/{examGroup}/unpublish-results', [TeacherExamGroupResultController::class, 'redirectActionToExam']);
+        Route::get('exam-groups/{examGroup}/send-result-notifications', [TeacherExamGroupResultController::class, 'redirectActionToExam']);
+
+        Route::get('exam-groups/{group}/reconciliation-sheet', [TeacherResultController::class, 'reconciliationSheet'])
+            ->name('exam-groups.reconciliation-sheet');
+
         Route::get('exam-codes/{examCode}/answer-keys/edit', [TeacherAnswerKeyController::class, 'edit'])
             ->name('exam-codes.answer-keys.edit');
 
@@ -295,13 +304,18 @@ Route::middleware(['auth', 'verified', 'force.password', 'role:teacher'])
             ->middleware(['throttle:grading-upload', 'no.repeat'])
             ->name('grading.batch-start');
 
-        Route::post('grading/batch/{batch}/grade', [TeacherSubmissionController::class, 'batchGradeOne'])
+        // Luồng chấm nền (hàng đợi): upload ảnh -> đẩy job -> poll tiến trình.
+        // Cho phép người dùng đóng trình duyệt/tắt màn hình mà không gián đoạn.
+        Route::post('grading/batch/{batch}/upload', [TeacherSubmissionController::class, 'batchUpload'])
             ->middleware(['throttle:grading-image'])
-            ->name('grading.batch-grade');
+            ->name('grading.batch-upload');
 
-        Route::post('grading/batch/{batch}/finish', [TeacherSubmissionController::class, 'batchFinish'])
-            ->middleware(['throttle:grading-upload', 'no.repeat'])
-            ->name('grading.batch-finish');
+        Route::post('grading/batch/{batch}/dispatch', [TeacherSubmissionController::class, 'batchDispatch'])
+            ->middleware(['throttle:grading-upload'])
+            ->name('grading.batch-dispatch');
+
+        Route::get('grading/batch/{batch}/status', [TeacherSubmissionController::class, 'batchStatus'])
+            ->name('grading.batch-status');
 
         Route::post('grading/{submission}/regrade', [TeacherSubmissionController::class, 'regrade'])
             ->middleware(['throttle:grading-image'])

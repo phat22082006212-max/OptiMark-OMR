@@ -58,4 +58,9 @@ class SubmissionBatch extends Model
     {
         return $this->hasMany(Submission::class);
     }
+
+    public function queueItems(): HasMany
+    {
+        return $this->hasMany(GradingQueueItem::class);
+    }
 }

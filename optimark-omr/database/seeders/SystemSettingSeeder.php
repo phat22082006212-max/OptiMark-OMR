@@ -131,6 +131,13 @@ class SystemSettingSeeder extends Seeder
             ],
             [
                 'group' => 'ai',
+                'key' => 'assistant_allow_actions',
+                'value' => '1',
+                'type' => 'boolean',
+                'description' => 'Cho phép trợ lý thực hiện thao tác (tạo kỳ thi/mã đề/nhóm thi, sửa kỳ thi) có validate + kiểm tra quyền và luôn hỏi xác nhận.',
+            ],
+            [
+                'group' => 'ai',
                 'key' => 'assistant_quick_reply_enabled',
                 'value' => '0',
                 'type' => 'boolean',

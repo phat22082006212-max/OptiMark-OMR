@@ -2,8 +2,11 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import Chart from 'chart.js/auto';
 import { createIcons, icons } from 'lucide';
+import TomSelect from 'tom-select';
+import 'tom-select/dist/css/tom-select.css';
 
 window.Chart = Chart;
+window.TomSelect = TomSelect;
 
 window.Alpine = Alpine;
 Alpine.start();
@@ -621,10 +624,33 @@ function initAutoFilter() {
         };
 
         const bindPagination = () => {
+            let formPath;
+            try {
+                formPath = new URL(
+                    form.getAttribute('action') || window.location.pathname,
+                    window.location.href
+                ).pathname;
+            } catch (error) {
+                formPath = window.location.pathname;
+            }
+
             target.querySelectorAll('a[href]').forEach((link) => {
                 const href = link.getAttribute('href');
 
                 if (!href || !/[?&]page=/.test(href)) {
+                    return;
+                }
+
+                // Chỉ chặn link phân trang (cùng đường dẫn với form lọc). Tránh chặn nhầm
+                // link "Xem chi tiết" — link này mang theo ?page=2 khi đang xem trang 2.
+                let linkPath;
+                try {
+                    linkPath = new URL(href, window.location.href).pathname;
+                } catch (error) {
+                    return;
+                }
+
+                if (linkPath !== formPath) {
                     return;
                 }
 
@@ -669,6 +695,10 @@ function initAutoFilter() {
 
                     if (window.initUiRevealAnimations) {
                         window.initUiRevealAnimations();
+                    }
+
+                    if (window.initTomSelect) {
+                        window.initTomSelect(target);
                     }
 
                     bindPagination();
@@ -717,6 +747,83 @@ function initAutoFilter() {
 document.addEventListener('DOMContentLoaded', initAutoFilter);
 
 window.initAutoFilter = initAutoFilter;
+
+/**
+ * Biến tất cả <select> thành TomSelect (có ô tìm kiếm, gọn gàng).
+ * - Bỏ qua select đã khởi tạo, select rỗng, select [multiple] hoặc [data-no-tomselect].
+ * - Giữ nguyên thứ tự option ($order) để "Tất cả..." luôn đứng đầu.
+ * - TomSelect vẫn đồng bộ giá trị vào <select> gốc và bắn sự kiện change
+ *   nên tương thích với bộ lọc tức thì (initAutoFilter).
+ */
+// Đồng bộ lại option của TomSelect từ <select> gốc (dùng cho select bị JS dựng lại động).
+function syncTomSelectFromDom(el) {
+    const ts = el.tomselect;
+
+    if (!ts) {
+        return;
+    }
+
+    // Tạm ngắt observer để tránh vòng lặp khi TomSelect tự chỉnh DOM.
+    if (el._tsObserver) {
+        el._tsObserver.disconnect();
+    }
+
+    const value = el.value;
+
+    ts.clearOptions();
+
+    Array.from(el.options).forEach((opt) => {
+        ts.addOption({ value: opt.value, text: opt.textContent.trim() });
+    });
+
+    ts.refreshOptions(false);
+    ts.setValue(value, true); // true = im lặng, không bắn change
+
+    if (el._tsObserver) {
+        el._tsObserver.observe(el, { childList: true });
+    }
+}
+
+function initTomSelect(root = document) {
+    if (!window.TomSelect || !root || typeof root.querySelectorAll !== 'function') {
+        return;
+    }
+
+    const selects = root.querySelectorAll(
+        'select:not([data-no-tomselect]):not([multiple])'
+    );
+
+    selects.forEach((el) => {
+        if (el.tomselect || el.options.length === 0) {
+            return;
+        }
+
+        try {
+            new window.TomSelect(el, {
+                create: false,
+                allowEmptyOption: true,
+                maxOptions: 5000,
+                sortField: { field: '$order' },
+                // Gắn dropdown vào body để không bị bảng/khung overflow đè lên hoặc cắt mất.
+                dropdownParent: 'body',
+            });
+
+            // Nhiều select (kỳ thi -> mã đề -> nhóm thi) được JS thay đổi <option> động.
+            // Theo dõi thay đổi để TomSelect luôn hiển thị đúng danh sách hiện tại.
+            const observer = new MutationObserver(() => syncTomSelectFromDom(el));
+            el._tsObserver = observer;
+            observer.observe(el, { childList: true });
+        } catch (error) {
+            // Bỏ qua select không khởi tạo được, giữ nguyên select gốc.
+        }
+    });
+}
+
+window.syncTomSelectFromDom = syncTomSelectFromDom;
+
+document.addEventListener('DOMContentLoaded', () => initTomSelect(document));
+
+window.initTomSelect = initTomSelect;
 
 function bulkRefresh(group) {
     const items = Array.from(document.querySelectorAll(`[data-bulk-item="${group}"]`));

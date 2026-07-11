@@ -32,7 +32,7 @@
             ],
             'manual_review' => [
                 'label' => 'Cần kiểm tra',
-                'short' => 'Kiểm tra',
+                'short' => 'Cần kiểm tra',
                 'badge' =>
                     'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300',
                 'row' => 'bg-red-50/50 dark:bg-red-950/20',
@@ -81,6 +81,30 @@
         $hasCompleteSelection = $selectedCompleteExamCode || $selectedCompleteExamGroup;
         $canUploadSubmission = auth()->user()?->hasPermission('submission.upload') ?? false;
         $canExportResult = auth()->user()?->hasPermission('result.export') ?? false;
+
+        // Dữ liệu cho bộ lọc phụ thuộc: kỳ thi -> mã đề / nhóm thi, mã đề -> nhóm thi.
+        $examFilterData = $exams
+            ->map(function ($exam) {
+                return [
+                    'id' => $exam->id,
+                    'subject_code' => $exam->subject_code,
+                    'exam_codes' => $exam->examCodes
+                        ->map(fn($code) => ['id' => $code->id, 'code' => $code->code])
+                        ->values()
+                        ->toArray(),
+                    'exam_groups' => $exam->examGroups
+                        ->map(fn($group) => [
+                            'id' => $group->id,
+                            'group_name' => $group->group_name,
+                            'exam_code_id' => $group->exam_code_id,
+                            'exam_code' => $group->examCode?->code,
+                        ])
+                        ->values()
+                        ->toArray(),
+                ];
+            })
+            ->values()
+            ->toArray();
     @endphp
 
     <style>
@@ -173,19 +197,19 @@
                     <div class="flex shrink-0 flex-col items-start gap-2 xl:items-end">
                         <div class="flex flex-wrap items-center gap-2">
                             @if ($canUploadSubmission)
-                            <a href="{{ route('teacher.grading.index') }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
-                                <x-icon name="fact_check" class="text-[15px]" />
-                                Chấm bài
-                            </a>
+                                <a href="{{ route('teacher.grading.index') }}"
+                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                    <x-icon name="fact_check" class="text-[15px]" />
+                                    Chấm bài
+                                </a>
                             @endif
 
                             @if ($canExportResult)
-                            <a href="{{ route('teacher.results.export', request()->query()) }}"
-                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
-                                <x-icon name="download" class="text-[15px]" />
-                                Xuất bài đã chấm
-                            </a>
+                                <a href="{{ route('teacher.results.export', request()->query()) }}"
+                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
+                                    <x-icon name="download" class="text-[15px]" />
+                                    Xuất bài đã chấm
+                                </a>
                             @endif
                         </div>
 
@@ -211,17 +235,26 @@
 
                                     <input type="hidden" name="exam_code_id" value="{{ $selectedCompleteExamCode->id }}">
 
-                                    <button type="submit" name="format" value="score_sheet"
-                                        class="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-2 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
-                                        <x-icon name="download" class="text-[13px]" />
-                                        Xuất phiếu ghi điểm
-                                    </button>
+                                    {{-- Phiếu ghi điểm chỉ xuất khi đã chọn Nhóm thi, để luôn có Ngày thi / Ca thi / Phòng thi. --}}
+                                    @if ($selectedCompleteExamGroup)
+                                        <button type="submit" name="format" value="score_sheet"
+                                            class="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-emerald-700 px-2 text-[10px] font-semibold text-white transition hover:bg-emerald-800">
+                                            <x-icon name="download" class="text-[13px]" />
+                                            Xuất phiếu ghi điểm
+                                        </button>
 
-                                    <button type="submit" name="format" value="score_sheet_pdf"
-                                        class="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-red-700 px-2 text-[10px] font-semibold text-white transition hover:bg-red-800">
-                                        <x-icon name="picture_as_pdf" class="text-[13px]" />
-                                        Xuất PDF
-                                    </button>
+                                        <button type="submit" name="format" value="score_sheet_pdf"
+                                            class="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-red-700 px-2 text-[10px] font-semibold text-white transition hover:bg-red-800">
+                                            <x-icon name="picture_as_pdf" class="text-[13px]" />
+                                            Xuất PDF
+                                        </button>
+                                    @else
+                                        <span
+                                            class="inline-flex h-7 items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 text-[10px] font-semibold text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                                            <x-icon name="info" class="text-[13px]" />
+                                            Chọn Nhóm thi để xuất phiếu (có ngày/ca/phòng thi)
+                                        </span>
+                                    @endif
 
                                     <button type="submit" name="format" value="table"
                                         class="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-white px-2 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-900 dark:bg-slate-900 dark:text-emerald-300">
@@ -411,13 +444,12 @@
                         @endif
                     </div>
 
-                    <form method="GET" action="{{ route('teacher.results.index') }}" data-auto-filter="results-filter"
-                        data-results-target="#results-results"
+                    <form method="GET" action="{{ route('teacher.results.index') }}" id="results-filter-form"
                         class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-6">
                         @if (request()->filled('batch_id'))
                             <input type="hidden" name="batch_id" value="{{ request('batch_id') }}">
                         @endif
-                        <select name="exam_id" class="app-select">
+                        <select name="exam_id" id="results-filter-exam-select" class="app-select">
                             <option value="">Tất cả kỳ thi</option>
                             @foreach ($exams as $exam)
                                 <option value="{{ $exam->id }}" @selected((string) $currentFilters['exam_id'] === (string) $exam->id)>
@@ -426,7 +458,7 @@
                             @endforeach
                         </select>
 
-                        <select name="exam_code_id" class="app-select">
+                        <select name="exam_code_id" id="results-filter-exam-code-select" class="app-select">
                             <option value="">Tất cả mã đề</option>
                             @foreach ($exams as $exam)
                                 @foreach ($exam->examCodes as $code)
@@ -437,7 +469,7 @@
                             @endforeach
                         </select>
 
-                        <select name="exam_group_id" class="app-select">
+                        <select name="exam_group_id" id="results-filter-exam-group-select" class="app-select">
                             <option value="">Tất cả nhóm thi</option>
                             @foreach ($exams as $exam)
                                 @foreach ($exam->examGroups as $group)
@@ -476,166 +508,474 @@
         </section>
 
         <div id="results-results">
-        <section class="app-card ui-reveal">
-            <div class="app-card-header">
-                <div class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-                        <div>
-                            <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                                <x-icon name="fact_check" class="text-[17px] text-emerald-700 dark:text-emerald-300" />
-                                Danh sách hoàn chỉnh
-                            </h2>
+            <section class="app-card ui-reveal">
+                <div class="app-card-header">
+                    <div class="flex flex-col gap-3">
+                        <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+                            <div>
+                                <h2
+                                    class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
+                                    <x-icon name="fact_check"
+                                        class="text-[17px] text-emerald-700 dark:text-emerald-300" />
+                                    Danh sách hoàn chỉnh
+                                </h2>
 
-                            <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                                Hệ thống lấy bài đã chấm làm gốc, ghép MSSV AI đọc được với Kho sinh viên để bổ sung họ tên,
-                                ngày sinh và lớp. STT/Số tờ lấy từ bài thi AI đọc được.
-                            </p>
+                                <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                    Hệ thống lấy bài đã chấm làm gốc, ghép MSSV AI đọc được với Kho sinh viên để bổ sung họ
+                                    tên,
+                                    ngày sinh và lớp. STT/Số tờ lấy từ bài thi AI đọc được.
+                                </p>
+                            </div>
+
+                            @if ($hasCompleteSelection)
+                                <div class="flex flex-wrap gap-2 text-[10px] font-bold">
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                        <x-icon name="description" class="text-[13px]" />
+                                        {{ $selectedCompleteExamCode?->exam?->subject_code ?? ($selectedCompleteExamGroup?->exam?->subject_code ?? 'Kỳ thi') }}
+                                    </span>
+
+                                    @if ($canExportResult && $selectedCompleteExamCode)
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                                            Mã đề {{ $selectedCompleteExamCode->code }}
+                                        </span>
+                                    @endif
+
+                                    @if ($selectedCompleteExamGroup)
+                                        <span
+                                            class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                            <x-icon name="groups" class="text-[13px]" />
+                                            {{ $selectedCompleteExamGroup->group_name }}
+                                        </span>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
 
-                        @if ($hasCompleteSelection)
-                            <div class="flex flex-wrap gap-2 text-[10px] font-bold">
-                                <span
-                                    class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
-                                    <x-icon name="description" class="text-[13px]" />
-                                    {{ $selectedCompleteExamCode?->exam?->subject_code ?? $selectedCompleteExamGroup?->exam?->subject_code ?? 'Kỳ thi' }}
-                                </span>
-
-                                @if ($canExportResult && $selectedCompleteExamCode)
-                                    <span
-                                        class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                                        Mã đề {{ $selectedCompleteExamCode->code }}
-                                    </span>
-                                @endif
-
-                                @if ($selectedCompleteExamGroup)
-                                    <span
-                                        class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                        <x-icon name="groups" class="text-[13px]" />
-                                        {{ $selectedCompleteExamGroup->group_name }}
-                                    </span>
-                                @endif
-                            </div>
-                        @endif
-                    </div>
-
-                    @if (!$hasCompleteSelection || ($selectedCompleteExamGroup && !$selectedCompleteExamCode))
-                        <div
-                            class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-                            <div class="flex items-start gap-2">
-                                <x-icon name="info" class="mt-0.5 text-[16px]" />
-                                <div>
-                                    <div class="font-bold">
-                                        @if ($selectedCompleteExamGroup && !$selectedCompleteExamCode)
-                                            Nhóm thi này chưa gán mã đề
-                                        @else
-                                            Chọn mã đề hoặc nhóm thi để xem danh sách hoàn chỉnh
-                                        @endif
-                                    </div>
+                        @if (!$hasCompleteSelection || ($selectedCompleteExamGroup && !$selectedCompleteExamCode))
+                            <div
+                                class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                                <div class="flex items-start gap-2">
+                                    <x-icon name="info" class="mt-0.5 text-[16px]" />
                                     <div>
-                                        @if ($selectedCompleteExamGroup && !$selectedCompleteExamCode)
-                                            Vui lòng gán mã đề cho nhóm thi trước khi xem danh sách hoàn chỉnh hoặc xuất phiếu.
-                                        @else
-                                            Vui lòng chọn một mã đề hoặc nhóm thi trong bộ lọc phía trên. Nếu chọn nhóm thi,
-                                            hệ thống sẽ tự lấy mã đề của nhóm và chỉ lấy bài chấm thuộc nhóm đó.
-                                        @endif
+                                        <div class="font-bold">
+                                            @if ($selectedCompleteExamGroup && !$selectedCompleteExamCode)
+                                                Nhóm thi này chưa gán mã đề
+                                            @else
+                                                Chọn mã đề hoặc nhóm thi để xem danh sách hoàn chỉnh
+                                            @endif
+                                        </div>
+                                        <div>
+                                            @if ($selectedCompleteExamGroup && !$selectedCompleteExamCode)
+                                                Vui lòng gán mã đề cho nhóm thi trước khi xem danh sách hoàn chỉnh hoặc xuất
+                                                phiếu.
+                                            @else
+                                                Vui lòng chọn một mã đề hoặc nhóm thi trong bộ lọc phía trên. Nếu chọn nhóm
+                                                thi,
+                                                hệ thống sẽ tự lấy mã đề của nhóm và chỉ lấy bài chấm thuộc nhóm đó.
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    @endif
+                        @endif
+                    </div>
                 </div>
-            </div>
 
-            @if ($selectedCompleteExamCode)
-                <div class="app-card-body space-y-4">
-                    <div class="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
-                        <div
-                            class="ui-reveal-up ui-delay-1 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                            <div class="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">
-                                Bài chấm
+                @if ($selectedCompleteExamCode)
+                    <div class="app-card-body space-y-4">
+                        <div class="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
+                            <div
+                                class="ui-reveal-up ui-delay-1 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                <div class="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                                    Bài chấm
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-slate-900 dark:text-slate-100">
+                                    {{ number_format($completeSummary['total_submissions'] ?? 0) }}
+                                </div>
                             </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-slate-900 dark:text-slate-100">
-                                {{ number_format($completeSummary['total_submissions'] ?? 0) }}
+
+                            <div
+                                class="ui-reveal-up ui-delay-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
+                                <div class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                                    Đã khớp
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                                    {{ number_format($completeSummary['matched'] ?? 0) }}
+                                </div>
+                            </div>
+
+                            <div
+                                class="ui-reveal-up ui-delay-4 rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/40">
+                                <div class="text-[9px] font-bold uppercase text-orange-700 dark:text-orange-300">
+                                    Trùng bài
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-orange-700 dark:text-orange-300">
+                                    {{ number_format($completeSummary['duplicate'] ?? 0) }}
+                                </div>
+                            </div>
+
+                            <div
+                                class="ui-reveal-up ui-delay-5 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
+                                <div class="text-[9px] font-bold uppercase text-red-700 dark:text-red-300">
+                                    Sai mã đề
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-red-700 dark:text-red-300">
+                                    {{ number_format($completeSummary['mismatch'] ?? 0) }}
+                                </div>
+                            </div>
+
+                            <div
+                                class="ui-reveal-up ui-delay-6 rounded-lg border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/40">
+                                <div class="text-[9px] font-bold uppercase text-sky-700 dark:text-sky-300">
+                                    Cần kiểm tra
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-sky-700 dark:text-sky-300">
+                                    {{ number_format($completeSummary['warning'] ?? 0) }}
+                                </div>
+                            </div>
+
+                            <div
+                                class="ui-reveal-up ui-delay-7 rounded-lg border border-violet-200 bg-violet-50 p-3 dark:border-violet-900 dark:bg-violet-950/40">
+                                <div class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">
+                                    Đã sửa
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-violet-700 dark:text-violet-300">
+                                    {{ number_format($completeSummary['reviewed'] ?? 0) }}
+                                </div>
+                            </div>
+
+                            <div
+                                class="ui-reveal-up ui-delay-8 rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/40">
+                                <div class="text-[9px] font-bold uppercase text-rose-700 dark:text-rose-300">
+                                    Ngoài kho
+                                </div>
+                                <div class="mt-1 text-[18px] font-extrabold text-rose-700 dark:text-rose-300">
+                                    {{ number_format($completeSummary['extra'] ?? 0) }}
+                                </div>
                             </div>
                         </div>
 
-                        <div
-                            class="ui-reveal-up ui-delay-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-                            <div class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                                Đã khớp
-                            </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-emerald-700 dark:text-emerald-300">
-                                {{ number_format($completeSummary['matched'] ?? 0) }}
-                            </div>
-                        </div>
+                        <div class="block">
+                            <div
+                                class="hidden max-h-[70vh] w-full overflow-auto rounded-lg border border-slate-200 md:block dark:border-slate-800">
+                                <table class="result-table-fixed w-full min-w-[1100px] table-fixed text-left text-[10px]">
+                                    <colgroup>
+                                        <col class="hidden md:table-column w-[5%]">
+                                        <col class="w-[12%]">
+                                        <col class="w-[14%]">
+                                        <col class="hidden md:table-column w-[10%]">
+                                        <col class="hidden md:table-column w-[8%]">
+                                        <col class="hidden md:table-column w-[9%]">
+                                        <col class="hidden md:table-column w-[7%]">
+                                        <col class="w-[7%]">
+                                        <col class="hidden md:table-column w-[8%]">
+                                        <col class="hidden md:table-column w-[10%]">
+                                        <col class="hidden md:table-column w-[13%]">
+                                        <col class="w-[6%]">
+                                    </colgroup>
 
-                        <div
-                            class="ui-reveal-up ui-delay-4 rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/40">
-                            <div class="text-[9px] font-bold uppercase text-orange-700 dark:text-orange-300">
-                                Trùng bài
-                            </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-orange-700 dark:text-orange-300">
-                                {{ number_format($completeSummary['duplicate'] ?? 0) }}
-                            </div>
-                        </div>
+                                    <thead
+                                        class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[9px] uppercase text-slate-500 shadow-[0_1px_0_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                                        <tr>
+                                            <th class="col-secondary px-2 py-2">STT</th>
+                                            <th class="px-2 py-2">MSSV</th>
+                                            <th class="px-2 py-2">Họ tên</th>
+                                            <th class="col-secondary px-2 py-2">Ngày sinh</th>
+                                            <th class="col-secondary px-2 py-2">Lớp</th>
+                                            <th class="col-secondary px-2 py-2">Nhóm thi</th>
+                                            <th class="col-secondary px-2 py-2">Mã đề</th>
+                                            <th class="px-2 py-2">Điểm</th>
+                                            <th class="col-secondary px-2 py-2">Đ/S/T</th>
+                                            <th class="col-secondary px-2 py-2">Trạng thái</th>
+                                            <th class="col-secondary px-2 py-2">Ghi chú</th>
+                                            <th class="px-2 py-2 text-right">Chi tiết</th>
+                                        </tr>
+                                    </thead>
 
-                        <div
-                            class="ui-reveal-up ui-delay-5 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40">
-                            <div class="text-[9px] font-bold uppercase text-red-700 dark:text-red-300">
-                                Sai mã đề
-                            </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-red-700 dark:text-red-300">
-                                {{ number_format($completeSummary['mismatch'] ?? 0) }}
-                            </div>
-                        </div>
+                                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                        @forelse ($completeResults as $row)
+                                            @php
+                                                $student = $row['student'];
+                                                $submission = $row['submission'];
+                                                $completeStatus = $row['status'];
+                                                $completeLabel = $row['status_label'];
+                                                $note = $row['note'];
+                                                $matchedBy = $row['matched_by'] ?? null;
 
-                        <div
-                            class="ui-reveal-up ui-delay-6 rounded-lg border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/40">
-                            <div class="text-[9px] font-bold uppercase text-sky-700 dark:text-sky-300">
-                                Cần kiểm tra
-                            </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-sky-700 dark:text-sky-300">
-                                {{ number_format($completeSummary['warning'] ?? 0) }}
-                            </div>
-                        </div>
+                                                $completeBadge = match ($completeStatus) {
+                                                    'matched' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                                                    'duplicate' => 'border-orange-200 bg-orange-50 text-orange-700',
+                                                    'mismatch' => 'border-red-200 bg-red-50 text-red-700',
+                                                    'warning' => 'border-sky-200 bg-sky-50 text-sky-700',
+                                                    'reviewed' => 'border-violet-200 bg-violet-50 text-violet-700',
+                                                    default => 'border-slate-200 bg-slate-50 text-slate-600',
+                                                };
 
-                        <div
-                            class="ui-reveal-up ui-delay-7 rounded-lg border border-violet-200 bg-violet-50 p-3 dark:border-violet-900 dark:bg-violet-950/40">
-                            <div class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">
-                                Đã sửa
-                            </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-violet-700 dark:text-violet-300">
-                                {{ number_format($completeSummary['reviewed'] ?? 0) }}
-                            </div>
-                        </div>
+                                                $completeRowClass = match ($completeStatus) {
+                                                    'matched' => 'hover:bg-slate-50 dark:hover:bg-slate-950',
+                                                    'duplicate' => 'bg-orange-50/50 dark:bg-orange-950/20',
+                                                    'mismatch' => 'bg-red-50/60 dark:bg-red-950/20',
+                                                    'warning' => 'bg-sky-50/50 dark:bg-sky-950/20',
+                                                    'reviewed' => 'bg-violet-50/50 dark:bg-violet-950/20',
+                                                    default => 'hover:bg-slate-50 dark:hover:bg-slate-950',
+                                                };
+                                            @endphp
 
-                        <div
-                            class="ui-reveal-up ui-delay-8 rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/40">
-                            <div class="text-[9px] font-bold uppercase text-rose-700 dark:text-rose-300">
-                                Ngoài kho
+                                            <tr class="ui-row-reveal {{ $completeRowClass }}"
+                                                style="transition-delay: {{ min($loop->index * 30, 360) }}ms;">
+                                                <td class="col-secondary px-2 py-2 font-mono text-slate-500">
+                                                    {{ $student->sheet_number ?: $loop->iteration }}
+                                                </td>
+
+                                                <td class="px-2 py-2 font-semibold text-slate-800 dark:text-slate-100">
+                                                    <div class="truncate font-mono" title="{{ $student->student_code }}">
+                                                        {{ $student->student_code }}
+                                                    </div>
+                                                </td>
+
+                                                <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                    <div class="truncate"
+                                                        title="{{ $student->student_name ?: 'Chưa có tên' }}">
+                                                        {{ $student->student_name ?: '--' }}
+                                                    </div>
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                    <div class="truncate"
+                                                        title="{{ optional($student->date_of_birth)->format('d/m/Y') ?: '--' }}">
+                                                        {{ optional($student->date_of_birth)->format('d/m/Y') ?: '--' }}
+                                                    </div>
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                    <div class="truncate" title="{{ $student->class_group ?: '--' }}">
+                                                        {{ $student->class_group ?: '--' }}
+                                                    </div>
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                    <div class="truncate"
+                                                        title="{{ $submission?->examGroup?->group_name ?: '--' }}">
+                                                        {{ $submission?->examGroup?->group_name ?: '--' }}
+                                                    </div>
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2">
+                                                    <span
+                                                        class="inline-block rounded-lg bg-slate-100 px-1.5 py-1 font-mono text-[9px] font-bold dark:bg-slate-800">
+                                                        {{ $selectedCompleteExamCode->code }}
+                                                    </span>
+                                                </td>
+
+                                                <td class="px-2 py-2">
+                                                    @if ($submission)
+                                                        <span class="font-bold text-sky-700 dark:text-sky-300">
+                                                            {{ number_format((float) $submission->score, 2) }}
+                                                        </span>
+                                                    @else
+                                                        <span class="text-slate-400">--</span>
+                                                    @endif
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2 whitespace-nowrap">
+                                                    @if ($submission)
+                                                        <span class="text-emerald-700 dark:text-emerald-300">
+                                                            {{ $submission->correct_count }}
+                                                        </span>
+                                                        /
+                                                        <span class="text-red-700 dark:text-red-300">
+                                                            {{ $submission->wrong_count }}
+                                                        </span>
+                                                        /
+                                                        <span class="text-amber-700 dark:text-amber-300">
+                                                            {{ $submission->blank_count }}
+                                                        </span>
+                                                    @else
+                                                        <span class="text-slate-400">--</span>
+                                                    @endif
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2">
+                                                    <span
+                                                        class="inline-flex max-w-full rounded-lg border px-1.5 py-1 text-[9px] font-bold {{ $completeBadge }}"
+                                                        title="{{ $completeLabel }}">
+                                                        <span class="truncate">{{ $completeLabel }}</span>
+                                                    </span>
+                                                    @if ($matchedBy === 'student_code')
+                                                        <div
+                                                            class="mt-1 inline-flex max-w-full items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                            <x-icon name="badge" class="text-[10px]" />
+                                                            <span class="truncate">Ghép MSSV</span>
+                                                        </div>
+                                                    @endif
+
+                                                    @if (($row['submission_count'] ?? 0) > 1)
+                                                        <div class="mt-1 truncate text-[8px] font-bold text-orange-700">
+                                                            {{ $row['submission_count'] }} bài
+                                                        </div>
+                                                    @endif
+                                                </td>
+
+                                                <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
+                                                    <div class="truncate" title="{{ $note }}">
+                                                        {{ $note }}
+                                                    </div>
+                                                </td>
+
+                                                <td class="px-2 py-2 text-right">
+                                                    @if ($submission)
+                                                        <a href="{{ route('teacher.grading.show', $submission) }}"
+                                                            class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                                            title="Xem chi tiết bài chấm">
+                                                            <x-icon name="visibility" class="text-[14px]" />
+                                                        </a>
+                                                    @else
+                                                        <span
+                                                            class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-300 dark:border-slate-800 dark:bg-slate-950">
+                                                            <x-icon name="visibility_off" class="text-[14px]" />
+                                                        </span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="12" class="px-3 py-8 text-center text-slate-500">
+                                                    Chưa có bài chấm nào của mã đề này.
+                                                </td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
                             </div>
-                            <div class="mt-1 text-[18px] font-extrabold text-rose-700 dark:text-rose-300">
-                                {{ number_format($completeSummary['extra'] ?? 0) }}
+
+                            <div class="space-y-2 md:hidden">
+                                @forelse ($completeResults as $row)
+                                    @php
+                                        $student = $row['student'];
+                                        $submission = $row['submission'];
+                                        $completeLabel = $row['status_label'];
+                                        $completeBadge = match ($row['status']) {
+                                            'matched'
+                                                => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
+                                            'duplicate'
+                                                => 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300',
+                                            'mismatch'
+                                                => 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300',
+                                            'warning'
+                                                => 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300',
+                                            'reviewed'
+                                                => 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300',
+                                            default
+                                                => 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
+                                        };
+                                    @endphp
+
+                                    <div
+                                        class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0">
+                                                <div
+                                                    class="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
+                                                    {{ $student->student_name ?: '--' }}
+                                                </div>
+                                                <div
+                                                    class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                                    {{ $student->student_code }} · Mã đề
+                                                    {{ $selectedCompleteExamCode->code }}
+                                                </div>
+                                            </div>
+                                            <span
+                                                class="inline-flex shrink-0 items-center rounded-lg border px-2.5 py-1 text-[14px] font-extrabold text-sky-700 dark:text-sky-300 {{ $submission ? 'border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40' : 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950' }}">
+                                                {{ $submission ? number_format((float) $submission->score, 2) : '--' }}
+                                            </span>
+                                        </div>
+                                        <div
+                                            class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                                            <span
+                                                class="inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-bold {{ $completeBadge }}">{{ $completeLabel }}</span>
+                                            @if ($submission)
+                                                <a href="{{ route('teacher.grading.show', $submission) }}"
+                                                    class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
+                                                    <x-icon name="visibility" class="text-[14px]" />
+                                                    Xem
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div
+                                        class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+                                        Chưa có bài chấm nào của mã đề này.
+                                    </div>
+                                @endforelse
                             </div>
                         </div>
                     </div>
+                @endif
+            </section>
 
+            <section class="app-card ui-reveal">
+                <div class="app-card-header">
+                    <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                        <div>
+                            <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
+                                <x-icon name="table" class="text-[17px] text-slate-600 dark:text-slate-300" />
+                                Bảng điểm tổng hợp
+                            </h2>
+                            <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                Bảng này lấy điểm cuối cùng sau khi giảng viên hiệu chỉnh. Các dòng cảnh báo nên được kiểm
+                                tra
+                                trước khi xuất Excel.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 text-[10px] font-bold">
+                            <span
+                                class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700">
+                                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                                OK
+                            </span>
+
+                            <span
+                                class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700">
+                                <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                                Cảnh báo
+                            </span>
+
+                            <span
+                                class="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-red-700">
+                                <span class="h-2 w-2 rounded-full bg-red-500"></span>
+                                Cần kiểm tra
+                            </span>
+
+                            <span
+                                class="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-violet-700">
+                                <span class="h-2 w-2 rounded-full bg-violet-500"></span>
+                                Đã sửa
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="app-card-body">
                     <div class="block">
-                        <div class="hidden max-h-[70vh] w-full overflow-auto rounded-lg border border-slate-200 md:block dark:border-slate-800">
-                            <table class="result-table-fixed w-full min-w-[1100px] table-fixed text-left text-[10px]">
+                        <div
+                            class="hidden max-h-[70vh] w-full overflow-auto rounded-lg border border-slate-100 md:block dark:border-slate-800">
+                            <table class="result-table-fixed w-full min-w-[1080px] table-fixed text-left text-[10px]">
                                 <colgroup>
-                                    <col class="hidden md:table-column w-[5%]">
-                                    <col class="w-[12%]">
-                                    <col class="w-[14%]">
-                                    <col class="hidden md:table-column w-[10%]">
-                                    <col class="hidden md:table-column w-[8%]">
+                                    <col class="hidden md:table-column w-[4%]">
+                                    <col class="w-[11%]">
+                                    <col class="w-[10%]">
+                                    <col class="hidden md:table-column w-[17%]">
                                     <col class="hidden md:table-column w-[9%]">
-                                    <col class="hidden md:table-column w-[7%]">
-                                    <col class="w-[7%]">
                                     <col class="hidden md:table-column w-[8%]">
+                                    <col class="w-[7%]">
+                                    <col class="hidden md:table-column w-[7%]">
+                                    <col class="hidden md:table-column w-[9%]">
                                     <col class="hidden md:table-column w-[10%]">
-                                    <col class="hidden md:table-column w-[13%]">
-                                    <col class="w-[6%]">
+                                    <col class="hidden md:table-column w-[10%]">
+                                    <col class="w-[7%]">
                                 </colgroup>
 
                                 <thead
@@ -644,508 +984,233 @@
                                         <th class="col-secondary px-2 py-2">STT</th>
                                         <th class="px-2 py-2">MSSV</th>
                                         <th class="px-2 py-2">Họ tên</th>
-                                        <th class="col-secondary px-2 py-2">Ngày sinh</th>
-                                        <th class="col-secondary px-2 py-2">Lớp</th>
+                                        <th class="col-secondary px-2 py-2">Kỳ thi</th>
                                         <th class="col-secondary px-2 py-2">Nhóm thi</th>
                                         <th class="col-secondary px-2 py-2">Mã đề</th>
                                         <th class="px-2 py-2">Điểm</th>
-                                        <th class="col-secondary px-2 py-2">Đ/S/T</th>
+                                        <th class="col-secondary px-2 py-2">Đúng</th>
+                                        <th class="col-secondary px-2 py-2">Sai/Trống</th>
                                         <th class="col-secondary px-2 py-2">Trạng thái</th>
-                                        <th class="col-secondary px-2 py-2">Ghi chú</th>
-                                        <th class="px-2 py-2 text-right">Chi tiết</th>
+                                        <th class="col-secondary px-2 py-2">Thời gian</th>
+                                        <th class="px-2 py-2 text-right">Xem</th>
                                     </tr>
                                 </thead>
 
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                    @forelse ($completeResults as $row)
+                                    @forelse ($results as $index => $result)
                                         @php
-                                            $student = $row['student'];
-                                            $submission = $row['submission'];
-                                            $completeStatus = $row['status'];
-                                            $completeLabel = $row['status_label'];
-                                            $note = $row['note'];
-                                            $matchedBy = $row['matched_by'] ?? null;
+                                            $warnings = $decodeWarnings($result->warnings ?? []);
+                                            $hasMismatch = collect($warnings)->contains(
+                                                fn($warning) => is_array($warning) &&
+                                                    ($warning['type'] ?? '') === 'exam_code_mismatch',
+                                            );
+                                            $hasMultiple = (int) ($result->multiple_count ?? 0) > 0;
+                                            $hasMissingStudent = collect($warnings)->contains(
+                                                fn($warning) => is_array($warning) &&
+                                                    ($warning['type'] ?? '') === 'missing_student_code',
+                                            );
 
-                                            $completeBadge = match ($completeStatus) {
-                                                'matched' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
-                                                'duplicate' => 'border-orange-200 bg-orange-50 text-orange-700',
-                                                'mismatch' => 'border-red-200 bg-red-50 text-red-700',
-                                                'warning' => 'border-sky-200 bg-sky-50 text-sky-700',
-                                                'reviewed' => 'border-violet-200 bg-violet-50 text-violet-700',
-                                                default => 'border-slate-200 bg-slate-50 text-slate-600',
-                                            };
+                                            $status = $statusMap[$result->status] ?? [
+                                                'label' => $result->status,
+                                                'short' => $result->status,
+                                                'badge' =>
+                                                    'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
+                                                'row' => 'hover:bg-slate-50 dark:hover:bg-slate-950',
+                                                'dot' => 'bg-slate-400',
+                                            ];
 
-                                            $completeRowClass = match ($completeStatus) {
-                                                'matched' => 'hover:bg-slate-50 dark:hover:bg-slate-950',
-                                                'duplicate' => 'bg-orange-50/50 dark:bg-orange-950/20',
-                                                'mismatch' => 'bg-red-50/60 dark:bg-red-950/20',
-                                                'warning' => 'bg-sky-50/50 dark:bg-sky-950/20',
-                                                'reviewed' => 'bg-violet-50/50 dark:bg-violet-950/20',
-                                                default => 'hover:bg-slate-50 dark:hover:bg-slate-950',
-                                            };
+                                            $rowClass = $hasMismatch
+                                                ? 'bg-red-50/70 dark:bg-red-950/20'
+                                                : $status['row'];
+
+                                            $orderNumber =
+                                                ($results->currentPage() - 1) * $results->perPage() + $loop->iteration;
                                         @endphp
 
-                                        <tr class="ui-row-reveal {{ $completeRowClass }}"
-                                            style="transition-delay: {{ min($loop->index * 30, 360) }}ms;">
+                                        <tr class="ui-row-reveal {{ $rowClass }}"
+                                            style="transition-delay: {{ min($loop->index * 35, 350) }}ms;">
                                             <td class="col-secondary px-2 py-2 font-mono text-slate-500">
-                                                {{ $student->sheet_number ?: $loop->iteration }}
+                                                {{ $orderNumber }}
                                             </td>
 
                                             <td class="px-2 py-2 font-semibold text-slate-800 dark:text-slate-100">
-                                                <div class="truncate font-mono" title="{{ $student->student_code }}">
-                                                    {{ $student->student_code }}
+                                                <div class="truncate font-mono" title="{{ $result->student_code }}">
+                                                    {{ $result->student_code }}
                                                 </div>
+
+                                                @if ($hasMissingStudent)
+                                                    <div class="mt-1 truncate text-[8px] font-bold text-amber-700">
+                                                        AI chưa đọc
+                                                    </div>
+                                                @endif
                                             </td>
 
                                             <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
                                                 <div class="truncate"
-                                                    title="{{ $student->student_name ?: 'Chưa có tên' }}">
-                                                    {{ $student->student_name ?: '--' }}
+                                                    title="{{ $result->student_name ?: 'Chưa có tên' }}">
+                                                    {{ $result->student_name ?: '--' }}
                                                 </div>
                                             </td>
 
                                             <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
                                                 <div class="truncate"
-                                                    title="{{ optional($student->date_of_birth)->format('d/m/Y') ?: '--' }}">
-                                                    {{ optional($student->date_of_birth)->format('d/m/Y') ?: '--' }}
+                                                    title="{{ $result->exam->subject_code }} - {{ $result->exam->subject_name }}">
+                                                    {{ $result->exam->subject_code }} -
+                                                    {{ $result->exam->subject_name }}
                                                 </div>
                                             </td>
 
                                             <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
-                                                <div class="truncate" title="{{ $student->class_group ?: '--' }}">
-                                                    {{ $student->class_group ?: '--' }}
-                                                </div>
-                                            </td>
-
-                                            <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
-                                                <div class="truncate" title="{{ $submission?->examGroup?->group_name ?: '--' }}">
-                                                    {{ $submission?->examGroup?->group_name ?: '--' }}
+                                                <div class="truncate"
+                                                    title="{{ $result->examGroup?->group_name ?: '--' }}">
+                                                    {{ $result->examGroup?->group_name ?: '--' }}
                                                 </div>
                                             </td>
 
                                             <td class="col-secondary px-2 py-2">
-                                                <span
-                                                    class="inline-block rounded-lg bg-slate-100 px-1.5 py-1 font-mono text-[9px] font-bold dark:bg-slate-800">
-                                                    {{ $selectedCompleteExamCode->code }}
-                                                </span>
+                                                <div class="flex flex-col gap-1">
+                                                    <span
+                                                        class="inline-block w-fit rounded-lg bg-slate-100 px-1.5 py-1 font-mono text-[9px] font-bold dark:bg-slate-800">
+                                                        {{ $result->examCode->code }}
+                                                    </span>
+
+                                                    @if ($hasMismatch)
+                                                        <span
+                                                            class="inline-block w-fit rounded-lg border border-red-200 bg-red-50 px-1.5 py-1 font-mono text-[8px] font-bold text-red-700"
+                                                            title="Mã đề AI đọc khác mã đề đang chấm">
+                                                            AI: {{ $result->detected_exam_code ?: '--' }}
+                                                        </span>
+                                                    @endif
+                                                </div>
                                             </td>
 
                                             <td class="px-2 py-2">
-                                                @if ($submission)
-                                                    <span class="font-bold text-sky-700 dark:text-sky-300">
-                                                        {{ number_format((float) $submission->score, 2) }}
-                                                    </span>
-                                                @else
-                                                    <span class="text-slate-400">--</span>
-                                                @endif
+                                                <span class="font-bold text-sky-700 dark:text-sky-300">
+                                                    {{ number_format((float) $result->score, 2) }}
+                                                </span>
+                                            </td>
+
+                                            <td class="col-secondary px-2 py-2">
+                                                <span class="font-bold text-emerald-700 dark:text-emerald-300">
+                                                    {{ $result->correct_count }}
+                                                </span>
+                                                <span class="text-slate-400">/{{ $result->total_questions }}</span>
                                             </td>
 
                                             <td class="col-secondary px-2 py-2 whitespace-nowrap">
-                                                @if ($submission)
-                                                    <span class="text-emerald-700 dark:text-emerald-300">
-                                                        {{ $submission->correct_count }}
-                                                    </span>
-                                                    /
-                                                    <span class="text-red-700 dark:text-red-300">
-                                                        {{ $submission->wrong_count }}
-                                                    </span>
-                                                    /
-                                                    <span class="text-amber-700 dark:text-amber-300">
-                                                        {{ $submission->blank_count }}
-                                                    </span>
-                                                @else
-                                                    <span class="text-slate-400">--</span>
-                                                @endif
+                                                <span class="text-red-700 dark:text-red-300">
+                                                    {{ $result->wrong_count }}
+                                                </span>
+                                                /
+                                                <span class="text-amber-700 dark:text-amber-300">
+                                                    {{ $result->blank_count }}
+                                                </span>
+                                                /
+                                                <span class="text-orange-700 dark:text-orange-300">
+                                                    {{ $result->multiple_count }}
+                                                </span>
                                             </td>
 
                                             <td class="col-secondary px-2 py-2">
                                                 <span
-                                                    class="inline-flex max-w-full rounded-lg border px-1.5 py-1 text-[9px] font-bold {{ $completeBadge }}"
-                                                    title="{{ $completeLabel }}">
-                                                    <span class="truncate">{{ $completeLabel }}</span>
+                                                    class="inline-flex max-w-full items-center gap-1 rounded-lg border px-1.5 py-1 text-[9px] font-bold {{ $status['badge'] }}"
+                                                    title="{{ $status['label'] }}">
+                                                    <span
+                                                        class="h-1.5 w-1.5 shrink-0 rounded-full {{ $status['dot'] }}"></span>
+                                                    <span class="truncate">{{ $status['short'] }}</span>
                                                 </span>
-                                                @if ($matchedBy === 'student_code')
-                                                    <div
-                                                        class="mt-1 inline-flex max-w-full items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[8px] font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                        <x-icon name="badge" class="text-[10px]" />
-                                                        <span class="truncate">Ghép MSSV</span>
-                                                    </div>
-                                                @endif
 
-                                                @if (($row['submission_count'] ?? 0) > 1)
+                                                @if ($hasMultiple)
                                                     <div class="mt-1 truncate text-[8px] font-bold text-orange-700">
-                                                        {{ $row['submission_count'] }} bài
+                                                        Có tô đôi
                                                     </div>
                                                 @endif
                                             </td>
 
-                                            <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
-                                                <div class="truncate" title="{{ $note }}">
-                                                    {{ $note }}
+                                            <td class="col-secondary px-2 py-2 text-slate-500">
+                                                <div class="truncate"
+                                                    title="{{ optional($result->graded_at)->format('d/m/Y H:i:s') }}">
+                                                    {{ optional($result->graded_at)->format('d/m H:i') }}
                                                 </div>
                                             </td>
 
                                             <td class="px-2 py-2 text-right">
-                                                @if ($submission)
-                                                    <a href="{{ route('teacher.grading.show', $submission) }}"
-                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                                                        title="Xem chi tiết bài chấm">
-                                                        <x-icon name="visibility" class="text-[14px]" />
-                                                    </a>
-                                                @else
-                                                    <span
-                                                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-300 dark:border-slate-800 dark:bg-slate-950">
-                                                        <x-icon name="visibility_off" class="text-[14px]" />
-                                                    </span>
-                                                @endif
+                                                <a href="{{ route('teacher.grading.show', $result) }}"
+                                                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                                    title="Xem chi tiết bài chấm">
+                                                    <x-icon name="visibility" class="text-[14px]" />
+                                                </a>
                                             </td>
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="12" class="px-3 py-8 text-center text-slate-500">
-                                                Chưa có bài chấm nào của mã đề này.
+                                            <td colspan="12" class="px-3 py-10 text-center text-slate-500">
+                                                Chưa có kết quả nào phù hợp với bộ lọc.
                                             </td>
                                         </tr>
                                     @endforelse
                                 </tbody>
                             </table>
                         </div>
+                    </div>
 
-                        <div class="space-y-2 md:hidden">
-                            @forelse ($completeResults as $row)
-                                @php
-                                    $student = $row['student'];
-                                    $submission = $row['submission'];
-                                    $completeLabel = $row['status_label'];
-                                    $completeBadge = match ($row['status']) {
-                                        'matched' => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300',
-                                        'duplicate' => 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300',
-                                        'mismatch' => 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300',
-                                        'warning' => 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300',
-                                        'reviewed' => 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300',
-                                        default => 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
-                                    };
-                                @endphp
+                    <div class="space-y-2 md:hidden">
+                        @forelse ($results as $result)
+                            @php
+                                $warnings = $decodeWarnings($result->warnings ?? []);
+                                $status = $statusMap[$result->status] ?? [
+                                    'label' => $result->status,
+                                    'short' => $result->status,
+                                    'badge' =>
+                                        'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
+                                    'dot' => 'bg-slate-400',
+                                ];
+                            @endphp
 
-                                <div class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="min-w-0">
-                                            <div class="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
-                                                {{ $student->student_name ?: '--' }}
-                                            </div>
-                                            <div class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                                {{ $student->student_code }} · Mã đề {{ $selectedCompleteExamCode->code }}
-                                            </div>
+                            <div
+                                class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
+                                            {{ $result->student_name ?: '--' }}
                                         </div>
-                                        <span class="inline-flex shrink-0 items-center rounded-lg border px-2.5 py-1 text-[14px] font-extrabold text-sky-700 dark:text-sky-300 {{ $submission ? 'border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40' : 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950' }}">
-                                            {{ $submission ? number_format((float) $submission->score, 2) : '--' }}
-                                        </span>
+                                        <div class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                            {{ $result->student_code }} · {{ $result->exam->subject_code }} ·
+                                            {{ $result->examCode->code }}
+                                        </div>
                                     </div>
-                                    <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                                        <span class="inline-flex rounded-lg border px-2 py-0.5 text-[10px] font-bold {{ $completeBadge }}">{{ $completeLabel }}</span>
-                                        @if ($submission)
-                                            <a href="{{ route('teacher.grading.show', $submission) }}" class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
-                                                <x-icon name="visibility" class="text-[14px]" />
-                                                Xem
-                                            </a>
-                                        @endif
-                                    </div>
+                                    <span
+                                        class="inline-flex shrink-0 items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[14px] font-extrabold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+                                        {{ number_format((float) $result->score, 2) }}
+                                    </span>
                                 </div>
-                            @empty
-                                <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
-                                    Chưa có bài chấm nào của mã đề này.
+                                <div
+                                    class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold {{ $status['badge'] }}">
+                                        <span class="h-1.5 w-1.5 rounded-full {{ $status['dot'] }}"></span>
+                                        {{ $status['short'] }}
+                                    </span>
+                                    <a href="{{ route('teacher.grading.show', $result) }}"
+                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
+                                        <x-icon name="visibility" class="text-[14px]" />
+                                        Xem
+                                    </a>
                                 </div>
-                            @endforelse
-                        </div>
-                    </div>
-                </div>
-            @endif
-        </section>
-
-        <section class="app-card ui-reveal">
-            <div class="app-card-header">
-                <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <h2 class="flex items-center gap-2 text-[14px] font-bold text-slate-900 dark:text-slate-100">
-                            <x-icon name="table" class="text-[17px] text-slate-600 dark:text-slate-300" />
-                            Bảng điểm tổng hợp
-                        </h2>
-                        <p class="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
-                            Bảng này lấy điểm cuối cùng sau khi giảng viên hiệu chỉnh. Các dòng cảnh báo nên được kiểm tra
-                            trước khi xuất Excel.
-                        </p>
-                    </div>
-
-
-
-                    <div class="flex flex-wrap gap-2 text-[10px] font-bold">
-                        <span
-                            class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-700">
-                            <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                            OK
-                        </span>
-
-                        <span
-                            class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700">
-                            <span class="h-2 w-2 rounded-full bg-amber-500"></span>
-                            Cảnh báo
-                        </span>
-
-                        <span
-                            class="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-red-700">
-                            <span class="h-2 w-2 rounded-full bg-red-500"></span>
-                            Cần kiểm tra
-                        </span>
-
-                        <span
-                            class="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-violet-700">
-                            <span class="h-2 w-2 rounded-full bg-violet-500"></span>
-                            Đã sửa
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="app-card-body">
-                <div class="block">
-                    <div class="hidden max-h-[70vh] w-full overflow-auto rounded-lg border border-slate-100 md:block dark:border-slate-800">
-                        <table class="result-table-fixed w-full min-w-[1080px] table-fixed text-left text-[10px]">
-                            <colgroup>
-                                <col class="hidden md:table-column w-[4%]">
-                                <col class="w-[11%]">
-                                <col class="w-[10%]">
-                                <col class="hidden md:table-column w-[17%]">
-                                <col class="hidden md:table-column w-[9%]">
-                                <col class="hidden md:table-column w-[8%]">
-                                <col class="w-[7%]">
-                                <col class="hidden md:table-column w-[7%]">
-                                <col class="hidden md:table-column w-[9%]">
-                                <col class="hidden md:table-column w-[10%]">
-                                <col class="hidden md:table-column w-[10%]">
-                                <col class="w-[7%]">
-                            </colgroup>
-
-                            <thead
-                                class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[9px] uppercase text-slate-500 shadow-[0_1px_0_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-                                <tr>
-                                    <th class="col-secondary px-2 py-2">STT</th>
-                                    <th class="px-2 py-2">MSSV</th>
-                                    <th class="px-2 py-2">Họ tên</th>
-                                    <th class="col-secondary px-2 py-2">Kỳ thi</th>
-                                    <th class="col-secondary px-2 py-2">Nhóm thi</th>
-                                    <th class="col-secondary px-2 py-2">Mã đề</th>
-                                    <th class="px-2 py-2">Điểm</th>
-                                    <th class="col-secondary px-2 py-2">Đúng</th>
-                                    <th class="col-secondary px-2 py-2">Sai/Trống</th>
-                                    <th class="col-secondary px-2 py-2">Trạng thái</th>
-                                    <th class="col-secondary px-2 py-2">Thời gian</th>
-                                    <th class="px-2 py-2 text-right">Xem</th>
-                                </tr>
-                            </thead>
-
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                @forelse ($results as $index => $result)
-                                    @php
-                                        $warnings = $decodeWarnings($result->warnings ?? []);
-                                        $hasMismatch = collect($warnings)->contains(
-                                            fn($warning) => is_array($warning) &&
-                                                ($warning['type'] ?? '') === 'exam_code_mismatch',
-                                        );
-                                        $hasMultiple = (int) ($result->multiple_count ?? 0) > 0;
-                                        $hasMissingStudent = collect($warnings)->contains(
-                                            fn($warning) => is_array($warning) &&
-                                                ($warning['type'] ?? '') === 'missing_student_code',
-                                        );
-
-                                        $status = $statusMap[$result->status] ?? [
-                                            'label' => $result->status,
-                                            'short' => $result->status,
-                                            'badge' =>
-                                                'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
-                                            'row' => 'hover:bg-slate-50 dark:hover:bg-slate-950',
-                                            'dot' => 'bg-slate-400',
-                                        ];
-
-                                        $rowClass = $hasMismatch ? 'bg-red-50/70 dark:bg-red-950/20' : $status['row'];
-
-                                        $orderNumber =
-                                            ($results->currentPage() - 1) * $results->perPage() + $loop->iteration;
-                                    @endphp
-
-                                    <tr class="ui-row-reveal {{ $rowClass }}"
-                                        style="transition-delay: {{ min($loop->index * 35, 350) }}ms;">
-                                        <td class="col-secondary px-2 py-2 font-mono text-slate-500">
-                                            {{ $orderNumber }}
-                                        </td>
-
-                                        <td class="px-2 py-2 font-semibold text-slate-800 dark:text-slate-100">
-                                            <div class="truncate font-mono" title="{{ $result->student_code }}">
-                                                {{ $result->student_code }}
-                                            </div>
-
-                                            @if ($hasMissingStudent)
-                                                <div class="mt-1 truncate text-[8px] font-bold text-amber-700">
-                                                    AI chưa đọc
-                                                </div>
-                                            @endif
-                                        </td>
-
-                                        <td class="px-2 py-2 text-slate-600 dark:text-slate-300">
-                                            <div class="truncate" title="{{ $result->student_name ?: 'Chưa có tên' }}">
-                                                {{ $result->student_name ?: '--' }}
-                                            </div>
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
-                                            <div class="truncate"
-                                                title="{{ $result->exam->subject_code }} - {{ $result->exam->subject_name }}">
-                                                {{ $result->exam->subject_code }} -
-                                                {{ $result->exam->subject_name }}
-                                            </div>
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2 text-slate-600 dark:text-slate-300">
-                                            <div class="truncate" title="{{ $result->examGroup?->group_name ?: '--' }}">
-                                                {{ $result->examGroup?->group_name ?: '--' }}
-                                            </div>
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2">
-                                            <div class="flex flex-col gap-1">
-                                                <span
-                                                    class="inline-block w-fit rounded-lg bg-slate-100 px-1.5 py-1 font-mono text-[9px] font-bold dark:bg-slate-800">
-                                                    {{ $result->examCode->code }}
-                                                </span>
-
-                                                @if ($hasMismatch)
-                                                    <span
-                                                        class="inline-block w-fit rounded-lg border border-red-200 bg-red-50 px-1.5 py-1 font-mono text-[8px] font-bold text-red-700"
-                                                        title="Mã đề AI đọc khác mã đề đang chấm">
-                                                        AI: {{ $result->detected_exam_code ?: '--' }}
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        </td>
-
-                                        <td class="px-2 py-2">
-                                            <span class="font-bold text-sky-700 dark:text-sky-300">
-                                                {{ number_format((float) $result->score, 2) }}
-                                            </span>
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2">
-                                            <span class="font-bold text-emerald-700 dark:text-emerald-300">
-                                                {{ $result->correct_count }}
-                                            </span>
-                                            <span class="text-slate-400">/{{ $result->total_questions }}</span>
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2 whitespace-nowrap">
-                                            <span class="text-red-700 dark:text-red-300">
-                                                {{ $result->wrong_count }}
-                                            </span>
-                                            /
-                                            <span class="text-amber-700 dark:text-amber-300">
-                                                {{ $result->blank_count }}
-                                            </span>
-                                            /
-                                            <span class="text-orange-700 dark:text-orange-300">
-                                                {{ $result->multiple_count }}
-                                            </span>
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2">
-                                            <span
-                                                class="inline-flex max-w-full items-center gap-1 rounded-lg border px-1.5 py-1 text-[9px] font-bold {{ $status['badge'] }}"
-                                                title="{{ $status['label'] }}">
-                                                <span
-                                                    class="h-1.5 w-1.5 shrink-0 rounded-full {{ $status['dot'] }}"></span>
-                                                <span class="truncate">{{ $status['short'] }}</span>
-                                            </span>
-
-                                            @if ($hasMultiple)
-                                                <div class="mt-1 truncate text-[8px] font-bold text-orange-700">
-                                                    Có tô đôi
-                                                </div>
-                                            @endif
-                                        </td>
-
-                                        <td class="col-secondary px-2 py-2 text-slate-500">
-                                            <div class="truncate"
-                                                title="{{ optional($result->graded_at)->format('d/m/Y H:i:s') }}">
-                                                {{ optional($result->graded_at)->format('d/m H:i') }}
-                                            </div>
-                                        </td>
-
-                                        <td class="px-2 py-2 text-right">
-                                            <a href="{{ route('teacher.grading.show', $result) }}"
-                                                class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                                                title="Xem chi tiết bài chấm">
-                                                <x-icon name="visibility" class="text-[14px]" />
-                                            </a>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="12" class="px-3 py-10 text-center text-slate-500">
-                                            Chưa có kết quả nào phù hợp với bộ lọc.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div class="space-y-2 md:hidden">
-                    @forelse ($results as $result)
-                        @php
-                            $warnings = $decodeWarnings($result->warnings ?? []);
-                            $status = $statusMap[$result->status] ?? [
-                                'label' => $result->status,
-                                'short' => $result->status,
-                                'badge' => 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300',
-                                'dot' => 'bg-slate-400',
-                            ];
-                        @endphp
-
-                        <div class="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <div class="truncate text-[13px] font-bold text-slate-900 dark:text-slate-100">
-                                        {{ $result->student_name ?: '--' }}
-                                    </div>
-                                    <div class="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                        {{ $result->student_code }} · {{ $result->exam->subject_code }} · {{ $result->examCode->code }}
-                                    </div>
-                                </div>
-                                <span class="inline-flex shrink-0 items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[14px] font-extrabold text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
-                                    {{ number_format((float) $result->score, 2) }}
-                                </span>
                             </div>
-                            <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                                <span class="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold {{ $status['badge'] }}">
-                                    <span class="h-1.5 w-1.5 rounded-full {{ $status['dot'] }}"></span>
-                                    {{ $status['short'] }}
-                                </span>
-                                <a href="{{ route('teacher.grading.show', $result) }}" class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
-                                    <x-icon name="visibility" class="text-[14px]" />
-                                    Xem
-                                </a>
+                        @empty
+                            <div
+                                class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+                                Chưa có kết quả nào phù hợp với bộ lọc.
                             </div>
-                        </div>
-                    @empty
-                        <div class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-[11px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
-                            Chưa có kết quả nào phù hợp với bộ lọc.
-                        </div>
-                    @endforelse
-                </div>
+                        @endforelse
+                    </div>
 
-                <div class="mt-4">
-                    {{ $results->links() }}
+                    <div class="mt-4">
+                        {{ $results->links() }}
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
         </div>
 
         <section class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -1206,7 +1271,7 @@
                                             => 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
                                         'failed'
                                             => 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300',
-                                        'processing'
+                                        'processing', 'uploading'
                                             => 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300',
                                         default
                                             => 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
@@ -1217,6 +1282,7 @@
                                         'completed_with_warning' => 'Có cảnh báo',
                                         'failed' => 'Thất bại',
                                         'processing' => 'Đang xử lý',
+                                        'uploading' => 'Đang tải ảnh',
                                         default => $batch->status,
                                     };
                                 @endphp
@@ -1253,4 +1319,133 @@
             </section>
         </section>
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('results-filter-form');
+
+            if (!form) {
+                return;
+            }
+
+            // ===== Bộ lọc phụ thuộc: kỳ thi -> mã đề / nhóm thi, mã đề -> nhóm thi =====
+            const exams = @json($examFilterData);
+
+            const initialExamId = @json((string) ($currentFilters['exam_id'] ?? ''));
+            const initialExamCodeId = @json((string) ($currentFilters['exam_code_id'] ?? ''));
+            const initialExamGroupId = @json((string) ($currentFilters['exam_group_id'] ?? ''));
+
+            const examSelect = document.getElementById('results-filter-exam-select');
+            const examCodeSelect = document.getElementById('results-filter-exam-code-select');
+            const examGroupSelect = document.getElementById('results-filter-exam-group-select');
+
+            function setSelectValue(select, value) {
+                if (!select) {
+                    return;
+                }
+
+                select.value = value;
+
+                // Đồng bộ TomSelect (nếu đã khởi tạo) mà không bắn thêm sự kiện change.
+                if (select.tomselect) {
+                    select.tomselect.setValue(value, true);
+                }
+            }
+
+            function rebuildExamCodes(selectedExamId, selectedExamCodeId) {
+                if (!examCodeSelect) {
+                    return;
+                }
+
+                examCodeSelect.innerHTML = '<option value="">Tất cả mã đề</option>';
+
+                const sourceExams = selectedExamId ?
+                    exams.filter((exam) => String(exam.id) === String(selectedExamId)) :
+                    exams;
+
+                sourceExams.forEach((exam) => {
+                    (exam.exam_codes || []).forEach((code) => {
+                        const option = document.createElement('option');
+                        option.value = code.id;
+                        option.textContent = `${exam.subject_code} / ${code.code}`;
+
+                        if (selectedExamCodeId && String(selectedExamCodeId) === String(code.id)) {
+                            option.selected = true;
+                        }
+
+                        examCodeSelect.appendChild(option);
+                    });
+                });
+            }
+
+            function rebuildExamGroups(selectedExamId, selectedExamGroupId, selectedExamCodeId) {
+                if (!examGroupSelect) {
+                    return;
+                }
+
+                examGroupSelect.innerHTML = '<option value="">Tất cả nhóm thi</option>';
+
+                const sourceExams = selectedExamId ?
+                    exams.filter((exam) => String(exam.id) === String(selectedExamId)) :
+                    exams;
+
+                sourceExams.forEach((exam) => {
+                    (exam.exam_groups || []).forEach((group) => {
+                        // Đã chọn mã đề -> chỉ hiện nhóm thi thuộc mã đề đó.
+                        if (selectedExamCodeId &&
+                            String(group.exam_code_id || '') !== String(selectedExamCodeId)) {
+                            return;
+                        }
+
+                        const option = document.createElement('option');
+                        option.value = group.id;
+                        option.textContent =
+                            `${exam.subject_code} / ${group.group_name}${group.exam_code ? ' / ' + group.exam_code : ''}`;
+
+                        if (selectedExamGroupId && String(selectedExamGroupId) === String(group.id)) {
+                            option.selected = true;
+                        }
+
+                        examGroupSelect.appendChild(option);
+                    });
+                });
+            }
+
+            // Thu hẹp danh sách theo bộ lọc hiện tại ngay khi tải trang.
+            rebuildExamCodes(initialExamId, initialExamCodeId);
+            rebuildExamGroups(initialExamId, initialExamGroupId, initialExamCodeId);
+
+            // Đăng ký trước vòng lặp submit bên dưới để chạy trước: xoá lựa chọn phụ thuộc rồi mới submit.
+            if (examSelect) {
+                examSelect.addEventListener('change', function() {
+                    setSelectValue(examCodeSelect, '');
+                    setSelectValue(examGroupSelect, '');
+                });
+            }
+
+            if (examCodeSelect) {
+                examCodeSelect.addEventListener('change', function() {
+                    setSelectValue(examGroupSelect, '');
+                });
+            }
+
+            form.querySelectorAll('select').forEach(function(select) {
+                select.addEventListener('change', function() {
+                    form.submit();
+                });
+            });
+
+            const keywordInput = form.querySelector('input[name="student_code"]');
+            let typingTimer = null;
+
+            if (keywordInput) {
+                keywordInput.addEventListener('input', function() {
+                    clearTimeout(typingTimer);
+
+                    typingTimer = setTimeout(function() {
+                        form.submit();
+                    }, 600);
+                });
+            }
+        });
+    </script>
 @endsection

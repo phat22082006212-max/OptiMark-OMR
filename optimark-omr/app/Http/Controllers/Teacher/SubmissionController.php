@@ -7,9 +7,11 @@ use App\Support\SystemLogWriter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teacher\GradeSubmissionRequest;
 use App\Http\Requests\Teacher\ReviewSubmissionRequest;
+use App\Jobs\GradeQueuedImageJob;
 use App\Models\Exam;
 use App\Models\ExamCode;
 use App\Models\ExamGroup;
+use App\Models\GradingQueueItem;
 use App\Models\Submission;
 use App\Models\SubmissionArtifact;
 use App\Models\SubmissionBatch;
@@ -31,6 +33,10 @@ class SubmissionController extends Controller
     public function index(Request $request): View
     {
         $this->ensurePermission($request, 'submission.upload');
+
+        // Tự chốt các đợt chấm bị "treo" (uploading/processing nhưng không còn ảnh trong hàng đợi),
+        // ví dụ đợt cũ của luồng chấm phía trình duyệt trước đây, hoặc bị ngắt giữa chừng.
+        $this->finalizeIdleBatches($request->user()->id);
 
         $exams = Exam::query()
             ->where('teacher_id', $request->user()->id)
@@ -134,7 +140,41 @@ class SubmissionController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('teacher.grading.index', compact('exams', 'submissions', 'batches', 'stats'));
+        // Chỉ khôi phục hiển thị đợt chấm ĐANG THỰC SỰ chạy trong hàng đợi (còn ảnh pending/processing).
+        // Tránh nhận nhầm các đợt cũ bị treo không còn việc trong hàng đợi.
+        $resumeBatchId = SubmissionBatch::query()
+            ->where('teacher_id', $request->user()->id)
+            ->where('status', 'processing')
+            ->whereHas('queueItems', function ($query) {
+                $query->whereIn('status', ['pending', 'processing']);
+            })
+            ->latest()
+            ->value('id');
+
+        return view('teacher.grading.index', compact('exams', 'submissions', 'batches', 'stats', 'resumeBatchId'));
+    }
+
+    /**
+     * Chốt các đợt chấm bị treo của giảng viên: trạng thái uploading/processing,
+     * đã lâu không cập nhật, và không còn ảnh nào ở hàng đợi (pending/processing).
+     */
+    private function finalizeIdleBatches(int $teacherId): void
+    {
+        $staleBatches = SubmissionBatch::query()
+            ->where('teacher_id', $teacherId)
+            ->whereIn('status', ['uploading', 'processing'])
+            ->where('updated_at', '<', now()->subMinutes(3))
+            ->get(['id']);
+
+        foreach ($staleBatches as $batch) {
+            $hasPending = GradingQueueItem::where('submission_batch_id', $batch->id)
+                ->whereIn('status', ['pending', 'processing'])
+                ->exists();
+
+            if (!$hasPending) {
+                $this->maybeFinalizeBatch($batch->id);
+            }
+        }
     }
 
     public function store(GradeSubmissionRequest $request): JsonResponse
@@ -255,13 +295,16 @@ class SubmissionController extends Controller
 
         [$exam, $examCode, $examGroup] = $context;
 
+        // Đợt chấm bất đồng bộ: tạo ở trạng thái 'uploading' (đang nhận ảnh).
+        // Chỉ chuyển sang 'processing' sau khi client upload xong và bấm dispatch.
         $batch = $this->createBatch(
             $request->user(),
             $request,
             $exam,
             $examCode,
             $examGroup,
-            (int) $request->integer('total_files')
+            (int) $request->integer('total_files'),
+            'uploading'
         );
 
         return response()->json([
@@ -276,20 +319,21 @@ class SubmissionController extends Controller
     }
 
     /**
-     * Bước 2: chấm đúng 1 ảnh vào batch đã tạo. Client gọi tuần tự cho từng ảnh.
+     * Luồng chấm nền - Bước 2: nhận & lưu 1 ảnh vào đợt chấm (CHƯA chấm).
+     * Ảnh được lưu tạm trên disk 'local' + tạo 1 bản ghi hàng đợi trạng thái 'pending'.
      */
-    public function batchGradeOne(Request $request, SubmissionBatch $batch): JsonResponse
+    public function batchUpload(Request $request, SubmissionBatch $batch): JsonResponse
     {
         $this->ensureGradePermission($request);
 
         if ((int) $batch->teacher_id !== (int) $request->user()->id) {
-            abort(403, 'Bạn không có quyền chấm bài cho đợt chấm này.');
+            abort(403, 'Bạn không có quyền tải ảnh cho đợt chấm này.');
         }
 
-        if (!in_array($batch->status, ['processing'], true)) {
+        if ($batch->status !== 'uploading') {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Đợt chấm này đã kết thúc, không thể thêm ảnh.',
+                'message' => 'Đợt chấm này không còn nhận thêm ảnh.',
             ], 422);
         }
 
@@ -297,14 +341,66 @@ class SubmissionController extends Controller
 
         $request->validate([
             'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:' . $maxUploadKb],
-            'index' => ['nullable', 'integer', 'min:0'],
+            'position' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $batch->load(['exam', 'examCode.answerKeys', 'examGroup']);
+        $file = $request->file('image');
+        $position = (int) $request->integer('position');
+
+        $extension = strtolower($file->getClientOriginalExtension());
+
+        if (!in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
+            $extension = 'jpg';
+        }
+
+        $safeName = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+        $safeName = $safeName !== '' ? $safeName : 'answer-sheet';
+
+        $storedName = $position . '_' . uniqid('', false) . '_' . $safeName . '.' . $extension;
+
+        $imagePath = $file->storeAs('grading-pending/' . $batch->id, $storedName, 'local');
+
+        $item = GradingQueueItem::create([
+            'submission_batch_id' => $batch->id,
+            'position' => $position,
+            'image_path' => $imagePath,
+            'original_filename' => $file->getClientOriginalName(),
+            'mime_type' => $file->getClientMimeType(),
+            'status' => 'pending',
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'item' => [
+                'id' => $item->id,
+                'position' => $item->position,
+            ],
+        ]);
+    }
+
+    /**
+     * Luồng chấm nền - Bước 3: chốt danh sách ảnh và đẩy vào hàng đợi.
+     * Sau bước này người dùng có thể đóng trình duyệt; worker sẽ tự chấm.
+     */
+    public function batchDispatch(Request $request, SubmissionBatch $batch): JsonResponse
+    {
+        $this->ensureGradePermission($request);
+
+        if ((int) $batch->teacher_id !== (int) $request->user()->id) {
+            abort(403, 'Bạn không có quyền bắt đầu đợt chấm này.');
+        }
+
+        if ($batch->status !== 'uploading') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Đợt chấm này đã được bắt đầu hoặc đã kết thúc.',
+            ], 422);
+        }
+
+        $batch->load(['exam', 'examCode.answerKeys']);
 
         $exam = $batch->exam;
         $examCode = $batch->examCode;
-        $examGroup = $batch->examGroup;
 
         if (!$exam || !$examCode) {
             return response()->json([
@@ -313,93 +409,243 @@ class SubmissionController extends Controller
             ], 422);
         }
 
-        $answerKeys = $examCode->answerKeys()
-            ->orderBy('question_number')
-            ->pluck('correct_option', 'question_number')
-            ->toArray();
+        $answerKeyCount = $examCode->answerKeys()->count();
 
-        if (count($answerKeys) !== (int) $exam->question_count) {
+        if ($answerKeyCount !== (int) $exam->question_count) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Mã đề này chưa nhập đủ đáp án đúng nên chưa thể chấm bài.',
             ], 422);
         }
 
-        $aiUrl = rtrim((string) config('services.omr_ai.url'), '/');
+        $items = $batch->queueItems()->where('status', 'pending')->orderBy('position')->get();
 
-        if (!$aiUrl) {
+        if ($items->isEmpty()) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Chưa cấu hình địa chỉ AI Server.',
-            ], 500);
+                'message' => 'Chưa có ảnh nào được tải lên để chấm.',
+            ], 422);
         }
 
-        $storeOriginalImage = SystemSetting::boolValue('omr_store_original_image', true);
-        $storeAnnotatedImage = SystemSetting::boolValue('omr_store_annotated_image', true);
+        $batch->update([
+            'total_files' => $items->count(),
+            'status' => 'processing',
+            'started_at' => now(),
+        ]);
 
-        $result = $this->gradeSingleImage(
-            $request->user(),
-            $batch,
-            $exam,
-            $examCode,
-            $examGroup,
-            $answerKeys,
-            $request->file('image'),
-            (int) $request->integer('index'),
-            $aiUrl,
-            $storeOriginalImage,
-            $storeAnnotatedImage
-        );
-
-        $batch->refresh();
-
-        return response()->json([
-            'status' => $result['submission'] !== null ? 'success' : 'error',
-            'submission' => $result['submission'],
-            'error' => $result['error'],
-            'batch' => [
-                'id' => $batch->id,
-                'total_files' => $batch->total_files,
-                'processed_files' => $batch->processed_files,
-                'success_files' => $batch->success_files,
-                'warning_files' => $batch->warning_files,
-                'error_files' => $batch->error_files,
-                'status' => $batch->status,
-            ],
-        ], $result['submission'] !== null ? 200 : 200);
-    }
-
-    /**
-     * Bước 3: kết thúc batch, chốt trạng thái + ghi log + cập nhật trạng thái kỳ thi.
-     */
-    public function batchFinish(Request $request, SubmissionBatch $batch): JsonResponse
-    {
-        $this->ensureGradePermission($request);
-
-        if ((int) $batch->teacher_id !== (int) $request->user()->id) {
-            abort(403, 'Bạn không có quyền kết thúc đợt chấm này.');
+        foreach ($items as $item) {
+            GradeQueuedImageJob::dispatch($item->id);
         }
-
-        $batch->load(['exam', 'examCode', 'examGroup']);
-
-        $batchSummary = $this->finalizeBatch(
-            $batch,
-            $batch->exam,
-            $batch->examCode,
-            $batch->examGroup,
-            []
-        );
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Đã kết thúc đợt chấm.',
-            'batch' => $batchSummary,
+            'message' => 'Đã đưa ' . $items->count() . ' ảnh vào hàng đợi chấm.',
+            'batch' => $this->batchStatusPayload($batch->fresh()),
         ]);
     }
 
     /**
-     * Chấm lại một ảnh lỗi bằng ảnh mới: xoá bản ghi lỗi cũ, chấm lại như ảnh mới
-     * vào đúng đợt chấm, cập nhật lại bộ đếm & trạng thái batch.
+     * Trả về tiến trình + kết quả của đợt chấm để client poll (không cần giữ trình duyệt).
+     */
+    public function batchStatus(Request $request, SubmissionBatch $batch): JsonResponse
+    {
+        $this->ensureGradePermission($request);
+
+        if ((int) $batch->teacher_id !== (int) $request->user()->id) {
+            abort(403, 'Bạn không có quyền xem đợt chấm này.');
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'batch' => $this->batchStatusPayload($batch),
+            'submissions' => $this->batchSubmissionsPayload($batch),
+            'errors' => $this->batchErrorsPayload($batch),
+            'items' => $batch->queueItems()
+                ->orderBy('position')
+                ->get()
+                ->map(fn(GradingQueueItem $item) => [
+                    'position' => $item->position,
+                    'filename' => $item->original_filename,
+                    'status' => $item->status,
+                ])
+                ->all(),
+        ]);
+    }
+
+    /**
+     * Chấm 1 ảnh trong hàng đợi (gọi từ GradeQueuedImageJob, chạy trong worker).
+     * Tái sử dụng toàn bộ logic chấm hiện có qua gradeSingleImage().
+     */
+    public function processQueueItem(GradingQueueItem $item): void
+    {
+        if ($item->status === 'done') {
+            return;
+        }
+
+        $batch = SubmissionBatch::with(['exam', 'examCode.answerKeys', 'examGroup', 'teacher'])
+            ->find($item->submission_batch_id);
+
+        if (!$batch) {
+            return;
+        }
+
+        $item->update(['status' => 'processing', 'attempts' => $item->attempts + 1]);
+
+        $exam = $batch->exam;
+        $examCode = $batch->examCode;
+        $examGroup = $batch->examGroup;
+        $user = $batch->teacher;
+
+        $absolutePath = Storage::disk('local')->path($item->image_path);
+
+        try {
+            if (!$exam || !$examCode || !$user || !is_file($absolutePath)) {
+                throw new \RuntimeException('Thiếu dữ liệu để chấm (kỳ thi/mã đề/ảnh).');
+            }
+
+            $aiUrl = rtrim((string) config('services.omr_ai.url'), '/');
+
+            if ($aiUrl === '') {
+                throw new \RuntimeException('Chưa cấu hình địa chỉ AI Server.');
+            }
+
+            $answerKeys = $examCode->answerKeys()
+                ->orderBy('question_number')
+                ->pluck('correct_option', 'question_number')
+                ->toArray();
+
+            // Dựng lại UploadedFile từ ảnh đã lưu để tái dùng gradeSingleImage() nguyên vẹn.
+            $uploaded = new \Illuminate\Http\UploadedFile(
+                $absolutePath,
+                $item->original_filename ?: basename($absolutePath),
+                $item->mime_type ?: null,
+                null,
+                true
+            );
+
+            $result = $this->gradeSingleImage(
+                $user,
+                $batch,
+                $exam,
+                $examCode,
+                $examGroup,
+                $answerKeys,
+                $uploaded,
+                (int) $item->position,
+                $aiUrl,
+                SystemSetting::boolValue('omr_store_original_image', true),
+                SystemSetting::boolValue('omr_store_annotated_image', true)
+            );
+
+            $item->update([
+                'status' => 'done',
+                'submission_id' => $result['submission']['id'] ?? null,
+                'error_message' => $result['error']['message'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            // Không gọi được gradeSingleImage -> tự tăng bộ đếm để đợt chấm vẫn kết thúc được.
+            $batch->increment('processed_files');
+            $batch->increment('error_files');
+            $item->update(['status' => 'error', 'error_message' => $e->getMessage()]);
+        } finally {
+            // Xoá ảnh tạm để tiết kiệm dung lượng.
+            try {
+                Storage::disk('local')->delete($item->image_path);
+            } catch (\Throwable $e) {
+                // bỏ qua
+            }
+
+            $this->maybeFinalizeBatch($item->submission_batch_id);
+        }
+    }
+
+    /**
+     * Chốt đợt chấm khi không còn ảnh nào ở trạng thái chờ/đang chấm.
+     */
+    public function maybeFinalizeBatch(int $batchId): void
+    {
+        $remaining = GradingQueueItem::where('submission_batch_id', $batchId)
+            ->whereIn('status', ['pending', 'processing'])
+            ->count();
+
+        if ($remaining > 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($batchId) {
+            $locked = SubmissionBatch::whereKey($batchId)->lockForUpdate()->first();
+
+            if (!$locked || !in_array($locked->status, ['processing', 'uploading'], true)) {
+                return;
+            }
+
+            $locked->load(['exam', 'examCode', 'examGroup']);
+
+            $this->finalizeBatch($locked, $locked->exam, $locked->examCode, $locked->examGroup, []);
+        });
+    }
+
+    private function batchStatusPayload(SubmissionBatch $batch): array
+    {
+        return [
+            'id' => $batch->id,
+            'total_files' => (int) $batch->total_files,
+            'processed_files' => (int) $batch->processed_files,
+            'success_files' => (int) $batch->success_files,
+            'warning_files' => (int) $batch->warning_files,
+            'error_files' => (int) $batch->error_files,
+            'status' => $batch->status,
+            // Trạng thái kết thúc để client biết dừng poll.
+            'is_finished' => in_array($batch->status, ['completed', 'completed_with_warning', 'failed'], true),
+        ];
+    }
+
+    private function batchSubmissionsPayload(SubmissionBatch $batch): array
+    {
+        return $batch->submissions()
+            ->orderBy('id')
+            ->get()
+            ->map(function (Submission $submission) {
+                return [
+                    'id' => $submission->id,
+                    'student_code' => $submission->student_code,
+                    'detected_exam_code' => $submission->detected_exam_code,
+                    'sheet_number' => $submission->sheet_number,
+                    'score' => $submission->score,
+                    'correct_count' => $submission->correct_count,
+                    'wrong_count' => $submission->wrong_count,
+                    'blank_count' => $submission->blank_count,
+                    'multiple_count' => $submission->multiple_count,
+                    'status' => $submission->status,
+                    'original_filename' => $submission->original_filename,
+                    'original_image_url' => $submission->original_image_path
+                        ? asset('storage/' . ltrim($submission->original_image_path, '/'))
+                        : null,
+                    'annotated_image_url' => $submission->annotated_image_path
+                        ? asset('storage/' . ltrim($submission->annotated_image_path, '/'))
+                        : null,
+                ];
+            })
+            ->all();
+    }
+
+    private function batchErrorsPayload(SubmissionBatch $batch): array
+    {
+        return $batch->queueItems()
+            ->where('status', 'error')
+            ->orderBy('position')
+            ->get()
+            ->map(fn(GradingQueueItem $item) => [
+                'filename' => $item->original_filename,
+                'message' => $item->error_message ?: 'Không chấm được ảnh này.',
+            ])
+            ->all();
+    }
+
+    /**
+     * Chấm lại một bài bằng ảnh mới (ảnh lỗi hoặc bài đã chấm/đã hiệu chỉnh):
+     * xoá bản ghi cũ, chấm lại như ảnh mới vào đúng đợt chấm, rồi tính lại
+     * bộ đếm & trạng thái batch từ dữ liệu thực tế.
      */
     public function regrade(Request $request, Submission $submission): JsonResponse
     {
@@ -411,12 +657,8 @@ class SubmissionController extends Controller
             abort(403, 'Bạn không có quyền chấm lại bài này.');
         }
 
-        if ($submission->status !== 'error') {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Chỉ có thể chấm lại các ảnh đang ở trạng thái lỗi.',
-            ], 422);
-        }
+        // Cho phép chấm lại mọi bài (ảnh lỗi lẫn bài đã chấm/đã hiệu chỉnh) bằng ảnh mới.
+        $oldStatus = (string) $submission->status;
 
         $batch = $submission->batch;
 
@@ -468,8 +710,8 @@ class SubmissionController extends Controller
         $storeOriginalImage = SystemSetting::boolValue('omr_store_original_image', true);
         $storeAnnotatedImage = SystemSetting::boolValue('omr_store_annotated_image', true);
 
-        // Gỡ đóng góp của bản ghi lỗi cũ ra khỏi batch, xoá file + bản ghi cũ.
-        $this->decrementBatchForStatus($batch, 'error');
+        // Xoá file + bản ghi cũ. Bộ đếm batch sẽ được tính lại từ DB sau khi chấm lại
+        // (recomputeBatchStatus) nên không cần trừ thủ công ở đây.
         $this->deleteSubmissionFiles($submission);
         $submission->artifacts()->delete();
         $oldId = $submission->id;
@@ -499,10 +741,10 @@ class SubmissionController extends Controller
             'grading',
             'submission_regrade',
             $succeeded
-                ? "Chấm lại ảnh lỗi thành công trong đợt {$batch->title}."
-                : "Chấm lại ảnh lỗi vẫn thất bại trong đợt {$batch->title}.",
+                ? "Chấm lại bài thành công trong đợt {$batch->title}."
+                : "Chấm lại bài vẫn thất bại trong đợt {$batch->title}.",
             $batch,
-            ['old_submission_id' => $oldId, 'status' => 'error'],
+            ['old_submission_id' => $oldId, 'status' => $oldStatus],
             [
                 'batch_id' => $batch->id,
                 'new_submission_id' => $result['submission']['id'] ?? ($result['error']['submission_id'] ?? null),
@@ -529,26 +771,6 @@ class SubmissionController extends Controller
         ]);
     }
 
-    private function batchBucket(string $status): string
-    {
-        return match ($status) {
-            'graded' => 'success_files',
-            'warning', 'manual_review' => 'warning_files',
-            default => 'error_files',
-        };
-    }
-
-    private function decrementBatchForStatus(SubmissionBatch $batch, string $status): void
-    {
-        $bucket = $this->batchBucket($status);
-        $batch->refresh();
-
-        $batch->update([
-            'processed_files' => max(0, (int) $batch->processed_files - 1),
-            $bucket => max(0, (int) $batch->{$bucket} - 1),
-        ]);
-    }
-
     private function deleteSubmissionFiles(Submission $submission): void
     {
         $paths = [
@@ -568,17 +790,36 @@ class SubmissionController extends Controller
         }
     }
 
+    /**
+     * Tính lại toàn bộ bộ đếm của đợt chấm từ trạng thái thực tế của các bài trong đợt,
+     * rồi cập nhật trạng thái cuối. Dùng sau khi chấm lại 1 bài để tránh lệch bộ đếm
+     * (bài "reviewed" không cập nhật bộ đếm lúc hiệu chỉnh nên không thể trừ thủ công).
+     */
     private function recomputeBatchStatus(SubmissionBatch $batch, Exam $exam): void
     {
-        $batch->refresh();
+        $counts = $batch->submissions()
+            ->getQuery()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        // Bài đã hiệu chỉnh (reviewed) là kết quả hợp lệ -> tính vào nhóm thành công.
+        $successFiles = (int) ($counts['graded'] ?? 0) + (int) ($counts['reviewed'] ?? 0);
+        $warningFiles = (int) ($counts['warning'] ?? 0) + (int) ($counts['manual_review'] ?? 0);
+        $errorFiles = (int) ($counts['error'] ?? 0);
+        $processedFiles = $successFiles + $warningFiles + $errorFiles;
 
         $finalStatus = match (true) {
-            (int) $batch->error_files > 0 && (int) $batch->success_files === 0 && (int) $batch->warning_files === 0 => 'failed',
-            (int) $batch->warning_files > 0 || (int) $batch->error_files > 0 => 'completed_with_warning',
+            $errorFiles > 0 && $successFiles === 0 && $warningFiles === 0 => 'failed',
+            $warningFiles > 0 || $errorFiles > 0 => 'completed_with_warning',
             default => 'completed',
         };
 
         $batch->update([
+            'processed_files' => $processedFiles,
+            'success_files' => $successFiles,
+            'warning_files' => $warningFiles,
+            'error_files' => $errorFiles,
             'status' => $finalStatus,
             'finished_at' => now(),
         ]);
@@ -681,7 +922,8 @@ class SubmissionController extends Controller
         Exam $exam,
         ExamCode $examCode,
         ?ExamGroup $examGroup,
-        int $totalFiles
+        int $totalFiles,
+        string $status = 'processing'
     ): SubmissionBatch {
         $batchTitle = trim((string) $request->input('batch_title', ''));
 
@@ -701,7 +943,7 @@ class SubmissionController extends Controller
             'success_files' => 0,
             'warning_files' => 0,
             'error_files' => 0,
-            'status' => 'processing',
+            'status' => $status,
             'started_at' => now(),
         ]);
     }
@@ -818,6 +1060,22 @@ class SubmissionController extends Controller
                 }
             }
 
+            // MSSV còn "?" nghĩa là AI đọc lỗi một vài cột số (vị trí được giữ nguyên,
+            // không dồn số lại). Bắt buộc kiểm tra thủ công để giảng viên sửa đúng cột.
+            $hasUncertainStudentCode = str_contains($studentCode, '?');
+
+            if ($hasUncertainStudentCode) {
+                $alreadyHasUncertainWarning = collect($warnings)
+                    ->contains(fn($warning) => ($warning['type'] ?? '') === 'uncertain_student_code');
+
+                if (!$alreadyHasUncertainWarning) {
+                    $warnings[] = [
+                        'type' => 'uncertain_student_code',
+                        'message' => "AI đọc MSSV chưa chắc chắn ({$studentCode}), ký tự \"?\" là cột đọc lỗi. Cần nhập lại đúng MSSV.",
+                    ];
+                }
+            }
+
             if ($detectedExamCode !== '' && $detectedExamCode !== (string) $examCode->code) {
                 $alreadyHasMismatchWarning = collect($warnings)
                     ->contains(fn($warning) => ($warning['type'] ?? '') === 'exam_code_mismatch');
@@ -876,8 +1134,11 @@ class SubmissionController extends Controller
             $hasMissingStudentCode = collect($warnings)
                 ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'missing_student_code');
 
+            $hasUncertainStudentCodeWarning = collect($warnings)
+                ->contains(fn($warning) => is_array($warning) && ($warning['type'] ?? '') === 'uncertain_student_code');
+
             $status = match (true) {
-                $hasExamCodeMismatch || $hasMissingStudentCode => 'manual_review',
+                $hasExamCodeMismatch || $hasMissingStudentCode || $hasUncertainStudentCodeWarning => 'manual_review',
                 count($warnings) > 0 || $multipleCount > 0 => 'warning',
                 default => 'graded',
             };

@@ -81,6 +81,9 @@
             : (filled($currentFilters['batch_id'])
                 ? 'Đợt #' . $currentFilters['batch_id']
                 : null);
+
+        // $resumeBatchId (đợt chấm đang chạy nền để khôi phục hiển thị) do controller truyền sang.
+        $resumeBatchId = $resumeBatchId ?? null;
     @endphp
 
     <div class="space-y-4">
@@ -361,8 +364,8 @@
                                     </div>
 
                                     <p class="mt-1 max-w-[360px] text-[11px] leading-5 text-slate-500 dark:text-slate-400">
-                                        Có thể chọn nhiều ảnh cùng lúc. Hỗ trợ JPG, JPEG, PNG. Tối đa 50 ảnh/lần, mỗi ảnh
-                                        tối đa 10MB.
+                                        Chọn nhiều ảnh, hoặc cả một thư mục ảnh. Hỗ trợ JPG, JPEG, PNG.
+                                        Tối đa 50 ảnh/lần, mỗi ảnh tối đa 10MB.
                                     </p>
 
                                     <div class="mt-4 flex flex-wrap justify-center gap-2">
@@ -379,6 +382,16 @@
                                         </span>
                                     </div>
                                 </label>
+
+                                {{-- Chọn cả thư mục ảnh: lấy toàn bộ ảnh JPG/PNG trong thư mục --}}
+                                <input id="answer-sheet-folder" type="file" webkitdirectory directory multiple
+                                    class="hidden">
+
+                                <button type="button" id="btn-pick-folder"
+                                    class="mt-2 inline-flex h-9 w-full items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">
+                                    <x-icon name="folder_open" class="text-[15px]" />
+                                    Hoặc chọn cả thư mục ảnh
+                                </button>
 
                                 <div id="selected-file-card"
                                     class="mt-3 hidden rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
@@ -417,6 +430,21 @@
 
                                         <div id="grade-progress-list"
                                             class="max-h-[260px] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                                        </div>
+
+                                        {{-- Cảnh báo khi worker chấm nền có vẻ chưa chạy (đợt bị treo, tiến trình không tăng) --}}
+                                        <div id="grade-worker-warning"
+                                            class="hidden border-t border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
+                                            <div class="flex items-center gap-2 text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                                                <x-icon name="warning" class="text-[15px]" />
+                                                Worker chấm nền có vẻ chưa chạy
+                                            </div>
+                                            <p class="mt-1 text-[10px] leading-4 text-amber-700 dark:text-amber-300">
+                                                Ảnh đã vào hàng đợi nhưng chưa được chấm. Hãy mở
+                                                <span class="font-mono font-bold">start-queue-worker.bat</span>
+                                                và đảm bảo AI Server đang chạy. Đợt chấm sẽ tự tiếp tục ngay khi
+                                                worker hoạt động — bạn không cần chấm lại từ đầu.
+                                            </p>
                                         </div>
                                     </div>
                                     <div class="flex items-start gap-3">
@@ -566,7 +594,7 @@
                                                 => 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
                                             'failed'
                                                 => 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300',
-                                            'processing'
+                                            'processing', 'uploading'
                                                 => 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300',
                                             default
                                                 => 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300',
@@ -577,6 +605,7 @@
                                             'completed_with_warning' => 'Có cảnh báo',
                                             'failed' => 'Thất bại',
                                             'processing' => 'Đang xử lý',
+                                            'uploading' => 'Đang tải ảnh',
                                             default => $batch->status,
                                         };
                                         $isCurrentBatch =
@@ -837,7 +866,7 @@
                                     $statusLabel = match ($submission->status) {
                                         'graded' => 'OK',
                                         'warning' => 'Cảnh báo',
-                                        'manual_review' => 'Kiểm tra',
+                                        'manual_review' => 'Cần kiểm tra',
                                         'reviewed' => 'Đã sửa',
                                         'error' => 'Lỗi',
                                         default => $submission->status,
@@ -973,11 +1002,23 @@
                                                 <x-icon name="edit" class="text-[14px]" />
                                             </button>
                                         @else
-                                            <a href="{{ route('teacher.grading.show', array_merge(['submission' => $submission->id], request()->query())) }}"
-                                                class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                                                title="Xem chi tiết">
-                                                <x-icon name="visibility" class="text-[14px]" />
-                                            </a>
+                                            <div class="inline-flex items-center justify-end gap-1">
+                                                <a href="{{ route('teacher.grading.show', array_merge(['submission' => $submission->id], request()->query())) }}"
+                                                    class="ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                                    title="Xem chi tiết">
+                                                    <x-icon name="visibility" class="text-[14px]" />
+                                                </a>
+
+                                                <button type="button"
+                                                    class="js-error-view ui-hover-lift inline-flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                                    title="Chấm lại bài này bằng ảnh mới"
+                                                    data-mode="regrade"
+                                                    data-filename="{{ $submission->original_filename ?: $submission->student_code }}"
+                                                    data-image-url="{{ $originalImageUrl }}"
+                                                    data-regrade-url="{{ route('teacher.grading.regrade', $submission->id) }}">
+                                                    <x-icon name="restart_alt" class="text-[14px]" />
+                                                </button>
+                                            </div>
                                         @endif
                                     </td>
                                 </tr>
@@ -1042,7 +1083,7 @@
                             $statusLabel = match ($submission->status) {
                                 'graded' => 'OK',
                                 'warning' => 'Cảnh báo',
-                                'manual_review' => 'Kiểm tra',
+                                'manual_review' => 'Cần kiểm tra',
                                 'reviewed' => 'Đã sửa',
                                 'error' => 'Lỗi',
                                 default => $submission->status,
@@ -1100,11 +1141,23 @@
                                             class="text-orange-700 dark:text-orange-300">{{ $submission->multiple_count }}</span>
                                     </div>
 
-                                    <a href="{{ route('teacher.grading.show', array_merge(['submission' => $submission->id], request()->query())) }}"
-                                        class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
-                                        <x-icon name="visibility" class="text-[14px]" />
-                                        Xem
-                                    </a>
+                                    <div class="flex shrink-0 items-center gap-2">
+                                        <button type="button"
+                                            class="js-error-view inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                            data-mode="regrade"
+                                            data-filename="{{ $submission->original_filename ?: $submission->student_code }}"
+                                            data-image-url="{{ $originalImageUrl }}"
+                                            data-regrade-url="{{ route('teacher.grading.regrade', $submission->id) }}">
+                                            <x-icon name="restart_alt" class="text-[14px]" />
+                                            Chấm lại
+                                        </button>
+
+                                        <a href="{{ route('teacher.grading.show', array_merge(['submission' => $submission->id], request()->query())) }}"
+                                            class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 dark:border-sky-900 dark:bg-slate-900 dark:text-sky-300">
+                                            <x-icon name="visibility" class="text-[14px]" />
+                                            Xem
+                                        </a>
+                                    </div>
                                 @endif
                             </div>
 
@@ -1145,9 +1198,10 @@
             class="w-full max-w-[520px] rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div class="flex items-start justify-between border-b border-slate-200 p-4 dark:border-slate-800">
                 <div class="min-w-0">
-                    <h3 class="flex items-center gap-2 text-[14px] font-bold text-rose-700 dark:text-rose-300">
+                    <h3 id="error-image-title"
+                        class="flex items-center gap-2 text-[14px] font-bold text-rose-700 dark:text-rose-300">
                         <x-icon name="image" class="text-[17px]" />
-                        Ảnh không chấm được
+                        <span id="error-image-title-text">Ảnh không chấm được</span>
                     </h3>
                     <p id="error-image-filename" class="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
                         --
@@ -1161,9 +1215,10 @@
             </div>
 
             <div class="space-y-3 p-4">
-                <div
+                <div id="error-image-reason-box"
                     class="rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] leading-5 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
-                    <span class="font-bold">Lý do: </span><span id="error-image-message">--</span>
+                    <span id="error-image-reason-label" class="font-bold">Lý do: </span><span
+                        id="error-image-message">--</span>
                 </div>
 
                 <div
@@ -1221,6 +1276,8 @@
 
             const gradeForm = document.getElementById('grade-form');
             const imageInput = document.getElementById('answer-sheet-image');
+            const folderInput = document.getElementById('answer-sheet-folder');
+            const btnPickFolder = document.getElementById('btn-pick-folder');
             const btnGrade = document.getElementById('btn-grade');
             const btnResetForm = document.getElementById('btn-reset-form');
             const btnClearFile = document.getElementById('btn-clear-file');
@@ -1247,6 +1304,7 @@
             const gradeProgressPercent = document.getElementById('grade-progress-percent');
             const gradeProgressBar = document.getElementById('grade-progress-bar');
             const gradeProgressList = document.getElementById('grade-progress-list');
+            const workerWarning = document.getElementById('grade-worker-warning');
 
             function addLog(message, type = 'info') {
                 if (!aiLog) return;
@@ -1383,6 +1441,9 @@
                     if (successItem) {
                         const isWarning = successItem.status === 'warning' || successItem.status ===
                             'manual_review';
+                        const successLabel = successItem.status === 'warning'
+                            ? 'Cảnh báo'
+                            : (successItem.status === 'manual_review' ? 'Cần kiểm tra' : 'Thành công');
 
                         row.innerHTML = `
                 <div class="min-w-0">
@@ -1400,7 +1461,7 @@
                     class="shrink-0 rounded-lg border px-2 py-1 font-bold ${isWarning
                         ? 'border-amber-200 bg-amber-50 text-amber-700'
                         : 'border-emerald-200 bg-emerald-50 text-emerald-700'}">
-                    ${isWarning ? 'Cần kiểm tra' : 'Thành công'}
+                    ${successLabel}
                 </a>
             `;
 
@@ -1469,9 +1530,38 @@
                 return `${(bytes / 1024).toFixed(1)} KB`;
             }
 
+            // ===== Helper đồng bộ giá trị/disabled với TomSelect =====
+            // TomSelect bọc <select> nên gán .value trực tiếp KHÔNG cập nhật hiển thị.
+            function setSelectValueTS(el, value) {
+                if (!el) return;
+
+                el.value = value;
+
+                const ts = el.tomselect;
+                if (ts) {
+                    // Đảm bảo option tồn tại trong TomSelect trước khi set.
+                    if (value && !ts.options[value]) {
+                        const opt = Array.from(el.options).find((o) => String(o.value) === String(value));
+                        if (opt) ts.addOption({ value: opt.value, text: opt.textContent.trim() });
+                    }
+                    ts.setValue(value, true); // true = im lặng, không bắn change
+                }
+            }
+
+            function setSelectDisabledTS(el, disabled) {
+                if (!el) return;
+
+                el.disabled = disabled;
+
+                const ts = el.tomselect;
+                if (ts) {
+                    disabled ? ts.disable() : ts.enable();
+                }
+            }
+
             function resetExamCodes() {
                 examCodeSelect.innerHTML = '<option value="">-- Chọn mã đề --</option>';
-                examCodeSelect.disabled = true;
+                setSelectDisabledTS(examCodeSelect, true);
                 examCodeHelper.textContent = 'Mã đề phải có đủ đáp án đúng trước khi chấm.';
             }
 
@@ -1481,7 +1571,7 @@
                 }
 
                 examGroupSelect.innerHTML = '<option value="">-- Không chọn nhóm thi --</option>';
-                examGroupSelect.disabled = true;
+                setSelectDisabledTS(examGroupSelect, true);
 
                 if (examGroupHelper) {
                     examGroupHelper.textContent = 'Chọn nhóm thi để hệ thống tự lấy mã đề của nhóm.';
@@ -1490,6 +1580,7 @@
 
             function resetFile() {
                 imageInput.value = '';
+                if (folderInput) folderInput.value = '';
                 selectedFileCard.classList.add('hidden');
                 selectedFileName.textContent = '';
                 selectedFileMeta.textContent = '';
@@ -1577,7 +1668,7 @@
                     examCodeSelect.appendChild(option);
                 });
 
-                examCodeSelect.disabled = false;
+                setSelectDisabledTS(examCodeSelect, false);
                 examCodeHelper.textContent = `Có ${exam.exam_codes.length} mã đề khả dụng.`;
                 addLog(`Đã tải ${exam.exam_codes.length} mã đề cho ${exam.subject_code}.`, 'success');
 
@@ -1596,7 +1687,7 @@
                         examGroupSelect.appendChild(option);
                     });
 
-                    examGroupSelect.disabled = false;
+                    setSelectDisabledTS(examGroupSelect, false);
                     examGroupHelper.textContent =
                         `Có ${exam.exam_groups.length} nhóm thi. Chọn nhóm để tự lấy mã đề.`;
 
@@ -1613,22 +1704,31 @@
 
                 // Không chọn nhóm -> mở khoá để chọn mã đề tự do.
                 if (!examGroupSelect.value) {
-                    examCodeSelect.disabled = false;
+                    setSelectDisabledTS(examCodeSelect, false);
                     examCodeHelper.textContent = 'Mã đề phải có đủ đáp án đúng trước khi chấm.';
                     return;
                 }
 
-                const selectedOption = examGroupSelect.selectedOptions[0];
-                const examCodeId = selectedOption ? selectedOption.dataset.examCodeId : '';
+                // Tra mã đề của nhóm từ dữ liệu (bền hơn đọc data-attr trên option đã bị TomSelect dựng lại).
+                const groupId = examGroupSelect.value;
+                let examCodeId = '';
+
+                for (const exam of exams) {
+                    const group = (exam.exam_groups || []).find((g) => String(g.id) === String(groupId));
+                    if (group) {
+                        examCodeId = group.exam_code_id ? String(group.exam_code_id) : '';
+                        break;
+                    }
+                }
 
                 if (examCodeId) {
-                    // Nhóm thi gắn cứng 1 mã đề -> điền tự động & KHOÁ, tránh mâu thuẫn.
-                    examCodeSelect.value = examCodeId;
-                    examCodeSelect.disabled = true;
+                    // Nhóm thi gắn cứng 1 mã đề -> điền tự động (đồng bộ TomSelect) & KHOÁ, tránh mâu thuẫn.
+                    setSelectValueTS(examCodeSelect, examCodeId);
+                    setSelectDisabledTS(examCodeSelect, true);
                     examCodeHelper.textContent =
                         'Mã đề lấy theo nhóm thi nên không thể đổi. Bỏ chọn nhóm nếu muốn chọn mã đề khác.';
                 } else {
-                    examCodeSelect.disabled = false;
+                    setSelectDisabledTS(examCodeSelect, false);
                     examCodeHelper.textContent = 'Nhóm thi này chưa gắn mã đề.';
                 }
             }
@@ -1659,7 +1759,7 @@
                 });
             }
 
-            function rebuildFilterExamGroups(selectedExamId = '', selectedExamGroupId = '') {
+            function rebuildFilterExamGroups(selectedExamId = '', selectedExamGroupId = '', selectedExamCodeId = '') {
                 if (!filterExamGroupSelect) {
                     return;
                 }
@@ -1672,6 +1772,12 @@
 
                 sourceExams.forEach((exam) => {
                     (exam.exam_groups || []).forEach((group) => {
+                        // Đã chọn mã đề -> chỉ hiện nhóm thi thuộc mã đề đó.
+                        if (selectedExamCodeId &&
+                            String(group.exam_code_id || '') !== String(selectedExamCodeId)) {
+                            return;
+                        }
+
                         const option = document.createElement('option');
                         option.value = group.id;
                         option.textContent =
@@ -1689,11 +1795,16 @@
 
             if (filterExamSelect && filterExamCodeSelect) {
                 rebuildFilterExamCodes(initialFilterExamId, initialFilterExamCodeId);
-                rebuildFilterExamGroups(initialFilterExamId, initialFilterExamGroupId);
+                rebuildFilterExamGroups(initialFilterExamId, initialFilterExamGroupId, initialFilterExamCodeId);
 
                 filterExamSelect.addEventListener('change', () => {
                     rebuildFilterExamCodes(filterExamSelect.value, '');
-                    rebuildFilterExamGroups(filterExamSelect.value, '');
+                    rebuildFilterExamGroups(filterExamSelect.value, '', '');
+                });
+
+                // Chọn mã đề -> nhóm thi chỉ còn nhóm của mã đề đó.
+                filterExamCodeSelect.addEventListener('change', () => {
+                    rebuildFilterExamGroups(filterExamSelect.value, '', filterExamCodeSelect.value);
                 });
             }
 
@@ -1703,6 +1814,87 @@
 
             if (examGroupSelect) {
                 examGroupSelect.addEventListener('change', applySelectedExamGroup);
+            }
+
+            // Chọn cả thư mục ảnh: lọc ảnh JPG/PNG rồi đưa vào input ảnh chính (tái dùng logic sẵn có).
+            function isImageFile(file) {
+                const name = (file.name || '').toLowerCase();
+                return /\.(jpe?g|png)$/.test(name) ||
+                    file.type === 'image/jpeg' || file.type === 'image/png';
+            }
+
+            // Đưa danh sách ảnh (từ thư mục) vào input ảnh chính -> dùng lại toàn bộ luồng upload/validate.
+            function funnelFolderImages(images, skipped = 0) {
+                if (!images.length) {
+                    showToast('Không có ảnh', 'Thư mục đã chọn không chứa ảnh JPG/PNG nào.', 'warning');
+                    addLog('Thư mục không có ảnh JPG/PNG.', 'warning');
+                    return;
+                }
+
+                // Sắp xếp theo tên (số tự nhiên) để thứ tự phiếu ổn định.
+                images.sort((a, b) => {
+                    const na = a.webkitRelativePath || a.name;
+                    const nb = b.webkitRelativePath || b.name;
+                    return na.localeCompare(nb, 'vi', { numeric: true, sensitivity: 'base' });
+                });
+
+                const dt = new DataTransfer();
+                images.forEach((file) => dt.items.add(file));
+                imageInput.files = dt.files;
+                if (folderInput) folderInput.value = '';
+
+                addLog(
+                    `Đã lấy ${images.length} ảnh từ thư mục${skipped > 0 ? ` (bỏ qua ${skipped} file không phải ảnh)` : ''}.`,
+                    'info'
+                );
+
+                imageInput.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            // Đọc đệ quy các ảnh trong thư mục qua File System Access API
+            // (picker gọn, KHÔNG có cảnh báo "This will upload all files..." của trình duyệt).
+            async function collectImagesFromDir(dirHandle, out) {
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file') {
+                        const file = await entry.getFile();
+                        if (isImageFile(file)) out.push(file);
+                    } else if (entry.kind === 'directory') {
+                        await collectImagesFromDir(entry, out);
+                    }
+                }
+            }
+
+            if (btnPickFolder) {
+                btnPickFolder.addEventListener('click', async () => {
+                    // Ưu tiên File System Access API (Chrome/Edge): không có cảnh báo tải lên của trình duyệt.
+                    if (typeof window.showDirectoryPicker === 'function') {
+                        try {
+                            const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+                            const images = [];
+                            await collectImagesFromDir(dirHandle, images);
+                            funnelFolderImages(images);
+                        } catch (error) {
+                            // Người dùng bấm huỷ -> bỏ qua; lỗi khác -> fallback input thư mục.
+                            if (error && error.name !== 'AbortError') {
+                                folderInput?.click();
+                            }
+                        }
+                        return;
+                    }
+
+                    // Trình duyệt không hỗ trợ (Firefox/Safari) -> dùng input webkitdirectory
+                    // (trình duyệt có thể vẫn hiện cảnh báo bảo mật, không tắt được).
+                    folderInput?.click();
+                });
+            }
+
+            if (folderInput) {
+                folderInput.addEventListener('change', () => {
+                    const all = folderInput.files ? Array.from(folderInput.files) : [];
+                    const images = all.filter(isImageFile);
+                    funnelFolderImages(images, all.length - images.length);
+                    folderInput.value = '';
+                });
             }
 
             imageInput.addEventListener('change', () => {
@@ -1755,6 +1947,257 @@
                 btnResetForm.addEventListener('click', resetForm);
             }
 
+            // ============ Chấm nền qua hàng đợi (không phụ thuộc trình duyệt) ============
+            const uploadUrlTemplate = @json(route('teacher.grading.batch-upload', ['batch' => '__BATCH__']));
+            const dispatchUrlTemplate = @json(route('teacher.grading.batch-dispatch', ['batch' => '__BATCH__']));
+            const statusUrlTemplate = @json(route('teacher.grading.batch-status', ['batch' => '__BATCH__']));
+            const resumeBatchId = @json($resumeBatchId);
+
+            let statusPollTimer = null;
+            let statusPollActive = false;
+            let wakeLock = null;
+            let uploadingInProgress = false;
+
+            // Chỉ cảnh báo khi người dùng định rời đi TRONG LÚC đang tải ảnh lên (chưa vào hàng đợi).
+            // Sau khi đã "Server đang chấm", đóng trang thoải mái nên không cảnh báo.
+            window.addEventListener('beforeunload', (event) => {
+                if (uploadingInProgress) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
+
+            // Wake Lock: giữ màn hình không tắt khi đang chấm/đang theo dõi tiến trình.
+            async function requestWakeLock() {
+                try {
+                    if ('wakeLock' in navigator) {
+                        wakeLock = await navigator.wakeLock.request('screen');
+                    }
+                } catch (error) {
+                    // Không hỗ trợ/bị từ chối -> bỏ qua, không ảnh hưởng chấm nền.
+                }
+            }
+
+            async function releaseWakeLock() {
+                try {
+                    await wakeLock?.release?.();
+                } catch (error) {
+                    // bỏ qua
+                }
+                wakeLock = null;
+            }
+
+            // Trình duyệt tự nhả wake lock khi ẩn tab; xin lại khi quay lại tab và còn đang poll.
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && statusPollActive) {
+                    requestWakeLock();
+                }
+            });
+
+            function stopStatusPolling() {
+                statusPollActive = false;
+                if (statusPollTimer) {
+                    clearTimeout(statusPollTimer);
+                    statusPollTimer = null;
+                }
+            }
+
+            // Dựng khung danh sách tiến trình từ danh sách ảnh của đợt (dùng khi khôi phục).
+            function prepareProgressFromItems(items) {
+                if (!gradeProgressList) return;
+                if (selectedFileCard) selectedFileCard.classList.remove('hidden');
+                gradeProgressPanel.classList.remove('hidden');
+
+                gradeProgressList.innerHTML = (items || []).map((item, index) => {
+                    const name = item.filename || `Ảnh ${index + 1}`;
+                    const label = item.status === 'done' ? 'Đã chấm' :
+                        (item.status === 'error' ? 'Lỗi' : 'Chờ xử lý');
+                    return `
+            <div class="flex items-center justify-between gap-3 px-3 py-2 text-[10px]" data-progress-file="${escapeHtml(name)}">
+                <div class="min-w-0">
+                    <div class="truncate font-bold text-slate-800 dark:text-slate-100" title="${escapeHtml(name)}">
+                        ${index + 1}. ${escapeHtml(name)}
+                    </div>
+                    <div class="mt-0.5 text-slate-500 dark:text-slate-400">Đang chờ server chấm...</div>
+                </div>
+                <span class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                    ${label}
+                </span>
+            </div>`;
+                }).join('');
+            }
+
+            // Poll trạng thái đợt chấm mỗi 2.5s cho tới khi kết thúc.
+            async function startStatusPolling(batchId) {
+                stopStatusPolling();
+                statusPollActive = true;
+                workerWarning?.classList.add('hidden');
+                const statusUrl = window.sameOriginUrl(statusUrlTemplate.replace('__BATCH__', batchId));
+
+                // Theo dõi "treo": nếu processed_files không nhích sau nhiều lần poll
+                // (~15s) thì nhiều khả năng worker chấm nền chưa chạy -> hiện cảnh báo.
+                let lastProcessed = -1;
+                let stalledTicks = 0;
+                const STALL_LIMIT = 6;
+
+                const tick = async () => {
+                    if (!statusPollActive) return;
+
+                    try {
+                        const res = await fetch(statusUrl, {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+                        const data = await window.readJsonResponse(res);
+
+                        if (res.ok && data.status === 'success' && data.batch) {
+                            const b = data.batch;
+                            const subs = data.submissions || [];
+                            const errs = data.errors || [];
+
+                            renderGradeProgressResult(subs, errs, b);
+
+                            const percent = b.total_files > 0 ?
+                                Math.round((b.processed_files / b.total_files) * 100) : 5;
+                            window.aiProgress?.set(Math.min(99, Math.max(46, percent)),
+                                `Server đang chấm ${b.processed_files}/${b.total_files} ảnh...`);
+
+                            if (b.is_finished) {
+                                workerWarning?.classList.add('hidden');
+                                stopStatusPolling();
+                                await releaseWakeLock();
+                                onBatchFinished(b, subs, errs);
+                                return;
+                            }
+
+                            // Cập nhật trạng thái treo.
+                            if (b.processed_files === lastProcessed) {
+                                stalledTicks++;
+                            } else {
+                                stalledTicks = 0;
+                                lastProcessed = b.processed_files;
+                            }
+
+                            if (workerWarning) {
+                                const stalled = stalledTicks >= STALL_LIMIT &&
+                                    b.processed_files < b.total_files;
+                                workerWarning.classList.toggle('hidden', !stalled);
+                            }
+                        }
+                    } catch (error) {
+                        // Mạng người dùng lỗi tạm thời -> worker vẫn chạy, thử lại lần sau.
+                    }
+
+                    if (statusPollActive) {
+                        statusPollTimer = setTimeout(tick, 2500);
+                    }
+                };
+
+                await tick();
+            }
+
+            // Hiển thị kết quả cuối cùng khi đợt chấm kết thúc.
+            function onBatchFinished(batch, submissions, errors) {
+                renderGradeProgressResult(submissions, errors, batch);
+
+                const firstSubmission = submissions[0] || null;
+
+                if (!firstSubmission) {
+                    window.aiProgress?.fail('Đợt chấm đã xong nhưng không có bài thành công.');
+                    showToast('Đã kết thúc đợt chấm',
+                        `Không có bài nào chấm thành công. ${errors.length} ảnh lỗi.`, 'warning', 8000);
+                    addLog('Đợt chấm xong, không có bài thành công.', 'warning');
+                    setTimeout(() => window.location.reload(), 2600);
+                    return;
+                }
+
+                window.aiProgress?.finish(`Đã chấm xong ${batch.processed_files}/${batch.total_files} phiếu!`);
+
+                emptyState.classList.add('hidden');
+                resultCard.classList.remove('hidden');
+
+                resultStudentCode.textContent = firstSubmission.student_code || '--';
+                resultScore.textContent = firstSubmission.score ?? '--';
+                if (resultSheetNumber) {
+                    resultSheetNumber.textContent = firstSubmission.sheet_number || '--';
+                }
+                resultCorrect.textContent = firstSubmission.correct_count ?? '--';
+                resultWrong.textContent = firstSubmission.wrong_count ?? '--';
+                resultBlank.textContent = firstSubmission.blank_count ?? '--';
+                if (resultMultiple) {
+                    resultMultiple.textContent = firstSubmission.multiple_count ?? '--';
+                }
+
+                const warningSubmissions = submissions.filter((item) => {
+                    return item.status === 'warning' || item.status === 'manual_review';
+                });
+
+                if (warningSubmissions.length > 0 || errors.length > 0) {
+                    warningBox.classList.remove('hidden');
+                    const warningHtml = warningSubmissions.slice(0, 5).map((item) => {
+                        return `<div>${item.original_filename || item.student_code}: cần kiểm tra lại (${item.status}).</div>`;
+                    }).join('');
+                    const errorHtml = errors.slice(0, 5).map((item) => {
+                        return `<div>${item.filename || 'Ảnh'}: ${item.message || 'Lỗi xử lý.'}</div>`;
+                    }).join('');
+                    warningBox.innerHTML = `
+                        <div class="mb-1 font-bold">Có cảnh báo trong đợt chấm</div>
+                        ${warningHtml}
+                        ${errorHtml}
+                    `;
+                } else {
+                    warningBox.classList.add('hidden');
+                    warningBox.innerHTML = '';
+                }
+
+                addLog(
+                    `Batch #${batch.id}: ${batch.processed_files}/${batch.total_files} ảnh. Thành công: ${batch.success_files}, cảnh báo: ${batch.warning_files}, lỗi: ${batch.error_files}.`,
+                    batch.error_files > 0 || batch.warning_files > 0 ? 'warning' : 'success'
+                );
+
+                showToast('Đã chấm xong đợt',
+                    `Đã chấm ${batch.processed_files}/${batch.total_files} phiếu.`,
+                    batch.error_files > 0 || batch.warning_files > 0 ? 'warning' : 'success', 8000);
+
+                setTimeout(() => window.location.reload(), 3600);
+            }
+
+            // Khi mở lại trang mà còn đợt chấm đang chạy nền -> tự hiển thị & theo dõi tiếp.
+            async function resumeActiveBatch() {
+                if (!resumeBatchId) return;
+
+                const statusUrl = window.sameOriginUrl(statusUrlTemplate.replace('__BATCH__', resumeBatchId));
+
+                try {
+                    const res = await fetch(statusUrl, {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    const data = await window.readJsonResponse(res);
+
+                    if (!res.ok || data.status !== 'success' || !data.batch || data.batch.is_finished) {
+                        return;
+                    }
+
+                    prepareProgressFromItems(data.items || []);
+                    renderGradeProgressResult(data.submissions || [], data.errors || [], data.batch);
+
+                    window.aiProgress?.start({
+                        title: 'Đang chấm bài (nền)',
+                        subtitle: 'Một đợt chấm đang chạy trên server.',
+                        status: 'Đang đồng bộ tiến trình...',
+                        icon: 'fact_check',
+                        cap: 99,
+                    });
+
+                    showToast('Có đợt chấm đang chạy',
+                        'Hệ thống đang chấm một đợt trên server. Đang hiển thị tiến trình...', 'info', 6000);
+
+                    await requestWakeLock();
+                    startStatusPolling(resumeBatchId);
+                } catch (error) {
+                    // bỏ qua
+                }
+            }
+
             gradeForm.addEventListener('submit', async (event) => {
                 event.preventDefault();
 
@@ -1798,7 +2241,7 @@
                 btnGrade.classList.add('opacity-60', 'cursor-not-allowed');
 
                 prepareGradeProgress(files);
-                addLog(`Bắt đầu chấm ${files.length} ảnh (tuần tự từng ảnh).`, 'info');
+                addLog(`Bắt đầu chấm ${files.length} ảnh.`, 'info');
 
                 window.aiProgress?.start({
                     title: 'Đang chấm bài',
@@ -1809,15 +2252,11 @@
                 });
 
                 const csrfToken = @json(csrf_token());
-                const gradeUrlTemplate = @json(route('teacher.grading.batch-grade', ['batch' => '__BATCH__']));
-                const finishUrlTemplate = @json(route('teacher.grading.batch-finish', ['batch' => '__BATCH__']));
 
-                const submissions = [];
-                const errors = [];
-                let batch = null;
+                await requestWakeLock();
 
                 try {
-                    // Bước 1: tạo đợt chấm (batch) trống.
+                    // Bước 1: tạo đợt chấm ở trạng thái "đang nhận ảnh".
                     const startForm = new FormData();
                     startForm.append('exam_code_id', examCodeSelect.value);
 
@@ -1844,186 +2283,81 @@
                         throw new Error(startData.message || 'Không tạo được đợt chấm.');
                     }
 
-                    batch = startData.batch;
-                    const batchId = batch.id;
-                    const gradeUrl = window.sameOriginUrl(gradeUrlTemplate.replace('__BATCH__',
-                        batchId));
-                    const finishUrl = window.sameOriginUrl(finishUrlTemplate.replace('__BATCH__',
-                        batchId));
+                    const batchId = startData.batch.id;
+                    const uploadUrl = window.sameOriginUrl(uploadUrlTemplate.replace('__BATCH__', batchId));
+                    const dispatchUrl = window.sameOriginUrl(dispatchUrlTemplate.replace('__BATCH__', batchId));
 
-                    setGradeProgress(2,
-                        `Đã tạo đợt chấm #${batchId}, bắt đầu xử lý ${files.length} ảnh.`);
-                    window.aiProgress?.set(2, `Bắt đầu chấm ${files.length} phiếu...`);
-
-                    // Bước 2: chấm tuần tự từng ảnh, cập nhật % thật sau mỗi ảnh.
+                    // Bước 2: tải TẤT CẢ ảnh lên server (chưa chấm). Nhanh vì không gọi AI.
+                    // Trong lúc này PHẢI giữ trình duyệt mở (ảnh đang được gửi từ máy bạn lên server).
+                    uploadingInProgress = true;
                     for (let i = 0; i < files.length; i++) {
-                        const file = files[i];
+                        const uploadPercent = Math.round((i / files.length) * 40);
+                        const uploadMsg =
+                            `Đang tải ảnh ${i + 1}/${files.length} lên máy chủ (vui lòng CHƯA đóng trang)...`;
+                        window.aiProgress?.set(uploadPercent, uploadMsg);
+                        setGradeProgress(uploadPercent, uploadMsg);
 
-                        window.aiProgress?.set(
-                            Math.max(2, Math.round((i / files.length) * 100)),
-                            `Đang chấm phiếu ${i + 1}/${files.length}...`
-                        );
+                        const uploadForm = new FormData();
+                        uploadForm.append('image', files[i]);
+                        uploadForm.append('position', String(i));
 
-                        const fd = new FormData();
-                        fd.append('image', file);
-                        fd.append('index', String(i));
-
-                        try {
-                            const res = await fetch(gradeUrl, {
-                                method: 'POST',
-                                headers: {
-                                    'X-CSRF-TOKEN': csrfToken,
-                                    'Accept': 'application/json',
-                                },
-                                body: fd,
-                            });
-                            const data = await window.readJsonResponse(res);
-
-                            if (res.ok && data.submission) {
-                                submissions.push(data.submission);
-                                addLog(
-                                    `${data.submission.original_filename || data.submission.student_code}: điểm ${data.submission.score}, trạng thái ${data.submission.status}.`,
-                                    data.submission.status === 'graded' ? 'success' : 'warning'
-                                );
-                            } else {
-                                const errItem = data.error || {
-                                    filename: file.name,
-                                    message: data.message || 'Lỗi xử lý.'
-                                };
-                                errors.push(errItem);
-                                addLog(`${errItem.filename || file.name}: ${errItem.message || 'Lỗi xử lý.'}`,
-                                    'error');
-                            }
-
-                            if (data.batch) {
-                                batch = {
-                                    ...batch,
-                                    ...data.batch
-                                };
-                            }
-                        } catch (err) {
-                            const errItem = {
-                                filename: file.name,
-                                message: err?.message || 'Lỗi kết nối.'
-                            };
-                            errors.push(errItem);
-                            addLog(`${file.name}: ${errItem.message}`, 'error');
-                        }
-
-                        const donePercent = Math.round(((i + 1) / files.length) * 100);
-                        // Giữ < 100% cho tới khi finish để tránh nhảy 100 sớm.
-                        window.aiProgress?.set(Math.min(99, donePercent),
-                            `Đã chấm ${i + 1}/${files.length} phiếu...`);
-                        renderGradeProgressResult(submissions, errors, batch);
-                    }
-
-                    // Bước 3: kết thúc đợt chấm (chốt trạng thái + ghi log).
-                    try {
-                        const finRes = await fetch(finishUrl, {
+                        const upRes = await fetch(uploadUrl, {
                             method: 'POST',
                             headers: {
                                 'X-CSRF-TOKEN': csrfToken,
                                 'Accept': 'application/json',
                             },
-                            body: new FormData(),
+                            body: uploadForm,
                         });
-                        const finData = await window.readJsonResponse(finRes);
 
-                        if (finRes.ok && finData.batch) {
-                            batch = finData.batch;
+                        if (!upRes.ok) {
+                            const upData = await window.readJsonResponse(upRes);
+                            throw new Error(upData.message || `Không tải được ảnh ${files[i].name}.`);
                         }
-                    } catch (err) {
-                        addLog('Không gọi được bước kết thúc đợt chấm, nhưng các phiếu đã được lưu.',
-                            'warning');
                     }
 
-                    renderGradeProgressResult(submissions, errors, batch);
-
-                    const firstSubmission = submissions[0] || null;
-
-                    if (!firstSubmission) {
-                        window.aiProgress?.fail('Không có bài nào được chấm thành công.');
-                        showToast('Không có bài thành công', 'Không có bài nào được chấm thành công.',
-                            'error');
-                        addLog('Không có bài nào được chấm thành công.', 'error');
-                        return;
-                    }
-
-                    window.aiProgress?.finish(
-                        `Đã chấm xong ${submissions.length}/${files.length} phiếu!`
-                    );
-
-                    emptyState.classList.add('hidden');
-                    resultCard.classList.remove('hidden');
-
-                    resultStudentCode.textContent = firstSubmission.student_code || '--';
-                    resultScore.textContent = firstSubmission.score ?? '--';
-                    if (resultSheetNumber) {
-                        resultSheetNumber.textContent = firstSubmission.sheet_number || '--';
-                    }
-                    resultCorrect.textContent = firstSubmission.correct_count ?? '--';
-                    resultWrong.textContent = firstSubmission.wrong_count ?? '--';
-                    resultBlank.textContent = firstSubmission.blank_count ?? '--';
-
-                    if (resultMultiple) {
-                        resultMultiple.textContent = firstSubmission.multiple_count ?? '--';
-                    }
-
-                    const warningSubmissions = submissions.filter((item) => {
-                        return item.status === 'warning' || item.status === 'manual_review';
+                    // Bước 3: đưa đợt chấm vào hàng đợi server.
+                    window.aiProgress?.set(44, 'Đang đưa vào hàng đợi chấm...');
+                    const dispatchRes = await fetch(dispatchUrl, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': csrfToken,
+                            'Accept': 'application/json',
+                        },
+                        body: new FormData(),
                     });
+                    const dispatchData = await window.readJsonResponse(dispatchRes);
 
-                    if (warningSubmissions.length > 0 || errors.length > 0) {
-                        warningBox.classList.remove('hidden');
-
-                        const warningHtml = warningSubmissions
-                            .slice(0, 5)
-                            .map((item) => {
-                                return `<div>${item.original_filename || item.student_code}: cần kiểm tra lại (${item.status}).</div>`;
-                            })
-                            .join('');
-
-                        const errorHtml = errors
-                            .slice(0, 5)
-                            .map((item) => {
-                                return `<div>${item.filename || 'Ảnh'}: ${item.message || 'Lỗi xử lý.'}</div>`;
-                            })
-                            .join('');
-
-                        warningBox.innerHTML = `
-                            <div class="mb-1 font-bold">Có cảnh báo trong đợt chấm</div>
-                            ${warningHtml}
-                            ${errorHtml}
-                        `;
-                    } else {
-                        warningBox.classList.add('hidden');
-                        warningBox.innerHTML = '';
+                    if (!dispatchRes.ok || dispatchData.status !== 'success') {
+                        throw new Error(dispatchData.message || 'Không đưa được đợt chấm vào hàng đợi.');
                     }
 
-                    if (batch) {
-                        addLog(
-                            `Batch #${batch.id}: ${batch.processed_files}/${batch.total_files} ảnh. Thành công: ${batch.success_files}, cảnh báo: ${batch.warning_files}, lỗi: ${batch.error_files}.`,
-                            batch.error_files > 0 || batch.warning_files > 0 ? 'warning' : 'success'
-                        );
-                    }
-
+                    // Đã tải xong + vào hàng đợi -> từ đây worker server tự chấm, có thể đóng trang.
+                    uploadingInProgress = false;
+                    window.aiProgress?.set(46,
+                        'Đã tải xong! Server đang chấm — giờ bạn có thể đóng trang / tắt màn hình.');
+                    addLog('Đã tải xong ảnh và đưa vào hàng đợi. Server đang chấm nền — không cần giữ trình duyệt.',
+                        'success');
                     showToast(
-                        'Đã xử lý đợt chấm',
-                        `Đã chấm ${submissions.length}/${files.length} phiếu thành công.`,
-                        batch && (batch.error_files > 0 || batch.warning_files > 0) ? 'warning' :
+                        'Đã tải xong — server đang chấm',
+                        'Toàn bộ ảnh đã lên server. GIỜ bạn có thể tắt màn hình hoặc đóng trang, hệ thống vẫn chấm tiếp. Quay lại trang này để xem kết quả.',
                         'success',
-                        8000
+                        9000
                     );
 
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 3600);
+                    // Cho phép rời đi ngay: không khoá nút nữa.
+                    btnGrade.disabled = false;
+                    btnGrade.classList.remove('opacity-60', 'cursor-not-allowed');
+
+                    // Bước 4: theo dõi tiến trình (poll). Đóng trang cũng không sao — worker vẫn chạy.
+                    startStatusPolling(batchId);
                 } catch (error) {
+                    uploadingInProgress = false;
                     const detail = error?.message || 'Không thể kết nối tới máy chủ.';
                     window.aiProgress?.fail(detail);
                     showToast('Chấm bài thất bại', detail, 'error', 8000);
                     addLog(detail, 'error');
-                } finally {
+                    await releaseWakeLock();
                     btnGrade.disabled = false;
                     btnGrade.classList.remove('opacity-60', 'cursor-not-allowed');
                 }
@@ -2031,6 +2365,9 @@
 
             resetExamCodes();
             resetExamGroups();
+
+            // Nếu còn đợt chấm đang chạy nền -> tự khôi phục hiển thị & theo dõi tiếp.
+            resumeActiveBatch();
 
             let initialExamId = preselectedExamId;
             let initialExamCodeId = preselectedExamCodeId;
@@ -2059,16 +2396,26 @@
             }
 
             if (initialExamId) {
-                examSelect.value = initialExamId;
+                setSelectValueTS(examSelect, initialExamId);
                 loadExamCodesForSelectedExam(initialExamCodeId, initialExamGroupId);
             }
 
             // ===== Modal xem ảnh lỗi & chấm lại =====
             const errorModal = document.getElementById('error-image-modal');
+            const errorModalTitleText = document.getElementById('error-image-title-text');
             const errorModalFilename = document.getElementById('error-image-filename');
+            const errorModalReasonBox = document.getElementById('error-image-reason-box');
+            const errorModalReasonLabel = document.getElementById('error-image-reason-label');
             const errorModalMessage = document.getElementById('error-image-message');
             const errorModalPreview = document.getElementById('error-image-preview');
             const errorModalNoImage = document.getElementById('error-image-noimage');
+
+            const reasonBoxRoseClasses = ['border-rose-200', 'bg-rose-50', 'text-rose-700',
+                'dark:border-rose-900', 'dark:bg-rose-950/40', 'dark:text-rose-300'
+            ];
+            const reasonBoxAmberClasses = ['border-amber-200', 'bg-amber-50', 'text-amber-700',
+                'dark:border-amber-900', 'dark:bg-amber-950/40', 'dark:text-amber-300'
+            ];
             const errorRegradeForm = document.getElementById('error-regrade-form');
             const errorRegradeImage = document.getElementById('error-regrade-image');
             const btnSubmitRegrade = document.getElementById('btn-submit-regrade');
@@ -2080,9 +2427,28 @@
             function openErrorModal(data) {
                 if (!errorModal) return;
 
+                const isRegrade = data.mode === 'regrade';
+
                 currentRegradeUrl = data.regradeUrl || '';
-                errorModalFilename.textContent = data.filename || 'Ảnh lỗi';
-                errorModalMessage.textContent = data.message || 'AI không chấm được ảnh này.';
+
+                if (errorModalTitleText) {
+                    errorModalTitleText.textContent = isRegrade ? 'Chấm lại bài thi' : 'Ảnh không chấm được';
+                }
+
+                errorModalFilename.textContent = data.filename || (isRegrade ? 'Bài đã chấm' : 'Ảnh lỗi');
+
+                if (errorModalReasonLabel) {
+                    errorModalReasonLabel.textContent = isRegrade ? 'Lưu ý: ' : 'Lý do: ';
+                }
+
+                errorModalMessage.textContent = isRegrade ?
+                    'Chọn ảnh mới để chấm lại. Bản chấm cũ (kể cả lịch sử hiệu chỉnh) sẽ được thay thế.' :
+                    (data.message || 'AI không chấm được ảnh này.');
+
+                if (errorModalReasonBox) {
+                    errorModalReasonBox.classList.remove(...reasonBoxRoseClasses, ...reasonBoxAmberClasses);
+                    errorModalReasonBox.classList.add(...(isRegrade ? reasonBoxAmberClasses : reasonBoxRoseClasses));
+                }
 
                 if (data.imageUrl) {
                     errorModalPreview.src = data.imageUrl;
@@ -2112,6 +2478,7 @@
                 if (!btn) return;
 
                 openErrorModal({
+                    mode: btn.dataset.mode,
                     filename: btn.dataset.filename,
                     message: btn.dataset.message,
                     imageUrl: btn.dataset.imageUrl,

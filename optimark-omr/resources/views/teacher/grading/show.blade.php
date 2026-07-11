@@ -74,7 +74,8 @@
                 return '';
             }
 
-            $digits = preg_replace('/\D/', '', $value);
+            // Giữ dấu '?' để đánh dấu cột AI đọc chưa chắc chắn, tránh dồn các chữ số lại.
+            $digits = preg_replace('/[^0-9?]/', '', $value);
 
             return strlen($digits) > $maxLength ? substr($digits, -$maxLength) : $digits;
         };
@@ -352,6 +353,14 @@
                             <x-icon name="leaderboard" class="text-[15px]" />
                             Xem kết quả
                         </a>
+
+                        @if ($canUploadSubmission)
+                            <button type="button" id="btn-open-regrade"
+                                class="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                <x-icon name="restart_alt" class="text-[15px]" />
+                                Chấm lại
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -430,6 +439,8 @@
                                         => 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
                                     'missing_student_code'
                                         => 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200',
+                                    'uncertain_student_code'
+                                        => 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200',
                                     'exam_code_mismatch'
                                         => 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200',
                                     default
@@ -440,6 +451,7 @@
                                     'multiple' => 'Tô nhiều đáp án',
                                     'blank' => 'Bỏ trống',
                                     'missing_student_code' => 'Chưa đọc được MSSV',
+                                    'uncertain_student_code' => 'MSSV đọc lỗi cột',
                                     'exam_code_mismatch' => 'Sai mã đề',
                                     default => 'Cảnh báo',
                                 };
@@ -549,7 +561,8 @@
                                 <div class="omr-digit-grid">
                                     @foreach ($digitFields as $field)
                                         @php
-                                            $fieldValue = preg_replace('/\D/', '', (string) $field['value']);
+                                            // Giữ '?' làm cột trống (AI đọc chưa chắc chắn) để không dồn số.
+                                            $fieldValue = preg_replace('/[^0-9?]/', '', (string) $field['value']);
                                             $fieldDigits = str_split(
                                                 str_pad($fieldValue, $field['length'], ' ', STR_PAD_RIGHT),
                                             );
@@ -1359,4 +1372,169 @@
             setReviewMode(false);
         });
     </script>
+
+    @if ($canUploadSubmission)
+        {{-- Modal chấm lại bài bằng ảnh mới --}}
+        <div id="regrade-modal" class="fixed inset-0 z-[9997] hidden items-center justify-center bg-slate-900/50 px-4">
+            <div
+                class="w-full max-w-[520px] rounded-lg border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                <div class="flex items-start justify-between border-b border-slate-200 p-4 dark:border-slate-800">
+                    <div class="min-w-0">
+                        <h3 class="flex items-center gap-2 text-[14px] font-bold text-amber-700 dark:text-amber-300">
+                            <x-icon name="restart_alt" class="text-[17px]" />
+                            Chấm lại bài thi
+                        </h3>
+                        <p class="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {{ $submission->original_filename ?: $submission->student_code }}
+                        </p>
+                    </div>
+
+                    <button type="button"
+                        class="js-regrade-close flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200">
+                        <x-icon name="close" class="text-[17px]" />
+                    </button>
+                </div>
+
+                <div class="space-y-3 p-4">
+                    <div
+                        class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] leading-5 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                        <span class="font-bold">Lưu ý: </span>Chọn ảnh mới để chấm lại. Bản chấm hiện tại (kể cả lịch sử
+                        hiệu chỉnh) sẽ được thay thế bằng kết quả mới.
+                    </div>
+
+                    <form id="regrade-form">
+                        <label
+                            class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Chọn ảnh mới để chấm lại
+                        </label>
+                        <input id="regrade-image" name="image" type="file"
+                            accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="app-input">
+
+                        <div class="mt-4 flex justify-end gap-2">
+                            <button type="button" class="js-regrade-close app-btn-secondary ui-hover-lift">
+                                Đóng
+                            </button>
+
+                            <button type="submit" id="btn-submit-regrade-detail" class="app-btn-primary ui-hover-lift">
+                                <x-icon name="restart_alt" class="text-[15px]" />
+                                Chấm lại ảnh này
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const modal = document.getElementById('regrade-modal');
+                const openBtn = document.getElementById('btn-open-regrade');
+                const closeBtns = Array.from(document.querySelectorAll('.js-regrade-close'));
+                const form = document.getElementById('regrade-form');
+                const imageInput = document.getElementById('regrade-image');
+                const submitBtn = document.getElementById('btn-submit-regrade-detail');
+
+                const regradeUrl = @json(route('teacher.grading.regrade', $submission));
+                const showUrlTemplate = @json(route('teacher.grading.show', ['submission' => '__ID__']));
+                const backToGradingUrl = @json($backToGradingUrl);
+
+                if (!modal || !openBtn) {
+                    return;
+                }
+
+                function openModal() {
+                    if (form) form.reset();
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                }
+
+                function closeModal() {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }
+
+                openBtn.addEventListener('click', openModal);
+                closeBtns.forEach((btn) => btn.addEventListener('click', closeModal));
+                modal.addEventListener('click', (event) => {
+                    if (event.target === modal) closeModal();
+                });
+
+                if (form) {
+                    form.addEventListener('submit', async (event) => {
+                        event.preventDefault();
+
+                        if (!imageInput || !imageInput.files || imageInput.files.length === 0) {
+                            if (typeof showToast === 'function') {
+                                showToast('Thiếu ảnh', 'Vui lòng chọn ảnh mới để chấm lại.', 'warning');
+                            }
+                            return;
+                        }
+
+                        const fd = new FormData();
+                        fd.append('image', imageInput.files[0]);
+
+                        submitBtn.disabled = true;
+                        submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+                        closeModal();
+                        window.aiProgress?.start({
+                            title: 'Đang chấm lại',
+                            subtitle: 'AI đang chấm lại ảnh phiếu mới.',
+                            status: 'Đang gửi ảnh sang AI Server...',
+                            icon: 'restart_alt',
+                        });
+
+                        try {
+                            const res = await fetch(window.sameOriginUrl(regradeUrl), {
+                                method: 'POST',
+                                headers: {
+                                    'X-CSRF-TOKEN': @json(csrf_token()),
+                                    'Accept': 'application/json',
+                                },
+                                body: fd,
+                            });
+                            const data = await window.readJsonResponse(res);
+
+                            if (res.ok && data.status === 'success') {
+                                window.aiProgress?.finish('Đã chấm lại thành công!');
+                                if (typeof showToast === 'function') {
+                                    showToast('Đã chấm lại', data.message || 'Đã chấm lại ảnh thành công.',
+                                        'success');
+                                }
+
+                                const newId = data.submission?.id;
+                                setTimeout(() => {
+                                    // Bản ghi cũ đã bị thay bằng bản mới (id khác) -> mở bài mới, hoặc quay về danh sách.
+                                    window.location.href = newId ?
+                                        showUrlTemplate.replace('__ID__', newId) :
+                                        backToGradingUrl;
+                                }, 1200);
+                            } else {
+                                window.aiProgress?.fail(data.message || 'Vẫn không chấm được ảnh này.');
+                                if (typeof showToast === 'function') {
+                                    showToast('Chấm lại thất bại', data.message ||
+                                        'Ảnh mới vẫn không chấm được. Vui lòng thử ảnh rõ hơn.', 'error',
+                                        8000);
+                                }
+
+                                // Bài cũ đã bị xoá/thay thế -> quay về danh sách để tránh trang 404.
+                                setTimeout(() => {
+                                    window.location.href = backToGradingUrl;
+                                }, 1600);
+                            }
+                        } catch (error) {
+                            const detail = error?.message || 'Không thể kết nối tới máy chủ.';
+                            window.aiProgress?.fail(detail);
+                            if (typeof showToast === 'function') {
+                                showToast('Chấm lại thất bại', detail, 'error', 8000);
+                            }
+                        } finally {
+                            submitBtn.disabled = false;
+                            submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                        }
+                    });
+                }
+            });
+        </script>
+    @endif
 @endsection

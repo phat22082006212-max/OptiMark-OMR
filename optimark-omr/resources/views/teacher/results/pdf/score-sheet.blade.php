@@ -1,6 +1,6 @@
 @php
-    $exam = $examCode->exam ?? null;
     $examGroup = $examGroup ?? null;
+    $exam = $examCode->exam ?? ($examGroup->exam ?? null);
 
     $subjectCode = $exam->subject_code ?? '';
     $subjectName = $exam->subject_name ?? '';
@@ -13,9 +13,7 @@
         ->values()
         ->implode(', ');
 
-    $examGroupText = trim(implode(' - ', array_filter([
-        $examGroup->group_name ?? null,
-    ])));
+    $examGroupText = trim(implode(' - ', array_filter([$examGroup->group_name ?? null])));
 
     $classGroups = $examGroupText ?: ($classGroupsFromStudents ?: '........');
 
@@ -28,9 +26,7 @@
     $creditCount = $exam->credit_count ?? ($exam->credits ?? '');
 
     $examDate = '';
-
     $examDateSource = $examGroup->exam_date ?? null;
-
     if (!empty($examDateSource)) {
         try {
             $examDate = \Carbon\Carbon::parse($examDateSource)->format('d/m/Y');
@@ -40,7 +36,6 @@
     }
 
     $examShift = $examGroup->exam_shift ?? '';
-
     $examRoom = $examGroup->exam_room ?? '';
 
     $processPercent = $exam->process_percent ?? null;
@@ -50,17 +45,13 @@
 
     $processText = $processPercent !== null && $processPercent !== '' ? "%KT {$processPercent} CBGD:" : '%KT ... CBGD:';
 
+    // Thống kê cho phần chân phiếu
+    $submittedCount = collect($rows)->filter(fn($r) => !empty($r['submission']))->count();
+    $absentCount = max(0, count($rows) - $submittedCount);
+
     $rowsPerPage = 33;
     $pages = collect($rows)->chunk($rowsPerPage)->values();
     $totalPages = max(1, $pages->count());
-
-    $makeBlankRows = function ($count) {
-        if ($count <= 0) {
-            return collect();
-        }
-
-        return collect(range(1, $count))->map(fn() => null);
-    };
 @endphp
 
 <!DOCTYPE html>
@@ -219,29 +210,42 @@
             line-height: 1.1;
         }
 
+        /* ==== Chân phiếu theo mẫu chính thức ==== */
+        .note-line {
+            margin: 8px 0 6px;
+            font-size: 10px;
+        }
+
         .footer-table {
-            margin-top: 12px;
+            margin-top: 4px;
         }
 
         .footer-table td {
             border: none;
-            height: 54px;
-            text-align: center;
             vertical-align: top;
-            font-weight: bold;
             font-size: 10px;
         }
 
-        .footer-table span {
+        .summary-cell {
+            width: 22%;
+            font-weight: normal;
+            line-height: 1.9;
+            text-align: left;
+        }
+
+        .sign-cell {
+            text-align: center;
+            font-weight: bold;
+            height: 52px;
+        }
+
+        .sign-cell span {
             font-weight: normal;
             font-size: 9px;
         }
 
-        .extra-title {
-            margin: 8px 0 5px;
-            font-weight: bold;
-            color: #b91c1c;
-            font-size: 11px;
+        .sign-row2 {
+            padding-top: 10px;
         }
     </style>
 </head>
@@ -250,7 +254,6 @@
     @foreach ($pages as $pageIndex => $pageRows)
         @php
             $currentPage = $pageIndex + 1;
-            $blankRows = $makeBlankRows($rowsPerPage - $pageRows->count());
         @endphp
 
         <div class="page">
@@ -272,33 +275,26 @@
                     <td class="info-subject">
                         Học phần: <strong>{{ $subjectText }}</strong>
                     </td>
-
                     <td class="info-group">
                         Nhóm: {{ $classGroups ?: '........' }}
                     </td>
-
                     <td class="info-credit">
                         Số TC: {{ $creditCount ?: '........' }}
                     </td>
-
                     <td class="info-page">
                         Trang {{ $currentPage }}/{{ $totalPages }}
                     </td>
                 </tr>
-
                 <tr>
                     <td>
                         Ngày thi: {{ $examDate ?: '..................' }}
                     </td>
-
                     <td>
                         Ca thi: {{ $examShift ?: '..........' }}
                     </td>
-
                     <td>
                         Phòng thi: {{ $examRoom ?: '..........' }}
                     </td>
-
                     <td>
                         {{ $processText }} {{ $lecturerName ?: '..................' }}
                     </td>
@@ -327,11 +323,7 @@
                         @php
                             $student = $row['student'];
                             $submission = $row['submission'];
-
                             $note = '';
-                            if (($row['status'] ?? '') !== 'matched') {
-                                $note = $row['status_label'] ?? '';
-                            }
                         @endphp
 
                         <tr>
@@ -352,36 +344,30 @@
                             <td class="note">{{ $note }}</td>
                         </tr>
                     @endforeach
-
-                    @foreach ($blankRows as $blank)
-                        <tr>
-                            <td class="center">&nbsp;</td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                        </tr>
-                    @endforeach
                 </tbody>
             </table>
 
             @if ($currentPage === $totalPages)
+                <div class="note-line">
+                    <strong>Ghi chú:</strong> Những sinh viên chưa đóng học phí thì không đủ điều kiện dự thi.
+                </div>
+
                 <table class="footer-table">
                     <tr>
-                        <td>
-                            CÁN BỘ CHẤM THI 1<br>
-                            <span>(Ký và ghi rõ họ tên)</span>
+                        <td class="summary-cell">
+                            Số SV vắng thi: {{ $absentCount }}<br>
+                            Số bài thi: {{ $submittedCount }}<br>
+                            Số tờ giấy thi: ......
                         </td>
-                        <td>
-                            CÁN BỘ CHẤM THI 2<br>
-                            <span>(Ký và ghi rõ họ tên)</span>
-                        </td>
+                        <td class="sign-cell">CÁN BỘ COI THI 1<br><span>(Ký, ghi rõ họ tên)</span></td>
+                        <td class="sign-cell">CB CHẤM THI 1<br><span>(Ký, ghi rõ họ tên)</span></td>
+                        <td class="sign-cell">TRƯỞNG BỘ MÔN<br><span>(Ký, ghi rõ họ tên)</span></td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td class="sign-cell sign-row2">CÁN BỘ COI THI 2<br><span>(Ký, ghi rõ họ tên)</span></td>
+                        <td class="sign-cell sign-row2">CB CHẤM THI 2<br><span>(Ký, ghi rõ họ tên)</span></td>
+                        <td class="sign-cell sign-row2">TRƯỞNG KHOA<br><span>(Ký, ghi rõ họ tên)</span></td>
                     </tr>
                 </table>
             @endif

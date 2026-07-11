@@ -16,6 +16,18 @@ use Illuminate\Support\Facades\Mail;
 
 class ExamGroupResultController extends Controller
 {
+    /**
+     * Lưới an toàn: các URL công bố/hủy công bố/gửi thông báo chỉ nhận POST (bấm bằng nút
+     * trên trang kỳ thi). Nếu vì lý do nào đó bị mở bằng GET (ví dụ trợ lý AI lỡ đưa thành
+     * link), chuyển hướng về trang kỳ thi kèm nhắc nhở thay vì hiện lỗi 405.
+     */
+    public function redirectActionToExam(ExamGroup $examGroup): RedirectResponse
+    {
+        return redirect()
+            ->route('teacher.exams.show', $examGroup->exam_id)
+            ->with('warning', 'Thao tác công bố/hủy công bố/gửi thông báo điểm phải bấm bằng nút trong nhóm thi trên trang kỳ thi, không mở trực tiếp bằng đường link.');
+    }
+
     public function publish(Request $request, ExamGroup $examGroup): RedirectResponse
     {
         $this->ensurePermission($request, 'result.publish');

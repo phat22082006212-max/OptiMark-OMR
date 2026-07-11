@@ -21,6 +21,21 @@ ANSWER_PART_NAMES = [
     "answer_col_5",
 ]
 
+# ROI cố định của 8 vùng trong hệ toạ độ template (ảnh đã align), đo trung vị từ 112 ảnh thật.
+# Mỗi giá trị là (x1, y1, x2, y2) theo TỈ LỆ chiều rộng/cao ảnh đã align (std < 0.002 -> rất ổn định).
+# Nhờ align đưa mọi ảnh về đúng khung template nên có thể cắt thẳng theo ROI này,
+# không phải dò lại từng vùng -> bỏ hẳn điểm gãy "Không tìm thấy khối trên / 5 cột đáp án".
+PART_ROI_RATIOS = {
+    "student_id":   (0.4188, 0.0996, 0.7544, 0.3173),
+    "exam_code":    (0.7506, 0.0987, 0.8500, 0.3164),
+    "sheet_number": (0.8644, 0.0982, 0.9319, 0.3164),
+    "answer_col_1": (0.0619, 0.5624, 0.2500, 0.9743),
+    "answer_col_2": (0.2263, 0.5615, 0.4250, 0.9697),
+    "answer_col_3": (0.4019, 0.5613, 0.6000, 0.9699),
+    "answer_col_4": (0.5766, 0.5615, 0.7756, 0.9772),
+    "answer_col_5": (0.7519, 0.5615, 0.9513, 0.9878),
+}
+
 
 def align_image(img, template_img):
     if img is None or template_img is None:
@@ -549,6 +564,51 @@ def save_debug_boxes(image, items, out_path):
     cv2.imwrite(out_path, debug)
 
 
+def safe_refine_top_box(image, box, pad=2):
+    """Refine vùng số theo đường kẻ, nhưng nếu kết quả lệch/méo bất thường thì giữ ROI gốc."""
+    ox, oy, ow, oh = box
+
+    rx, ry, rw, rh = refine_box_by_grid_lines(image, box, pad=pad)
+
+    too_small = rw < ow * 0.75 or rh < oh * 0.75
+    too_big = rw > ow * 1.30 or rh > oh * 1.30
+    shifted = (abs((ox + ow / 2) - (rx + rw / 2)) > ow * 0.25
+               or abs((oy + oh / 2) - (ry + rh / 2)) > oh * 0.25)
+
+    if too_small or too_big or shifted:
+        return box
+
+    return (rx, ry, rw, rh)
+
+
+def parts_from_fixed_roi(image):
+    """
+    Cắt 8 vùng theo ROI template cố định (ảnh đã align), rồi refine nhẹ có bảo vệ.
+
+    Không dò lại bằng line-component nên không có điểm gãy trả None.
+    """
+    h_img, w_img = image.shape[:2]
+    top_names = set(TOP_PART_NAMES)
+
+    items = []
+
+    for name, (x1r, y1r, x2r, y2r) in PART_ROI_RATIOS.items():
+        x = int(round(x1r * w_img))
+        y = int(round(y1r * h_img))
+        w = int(round((x2r - x1r) * w_img))
+        h = int(round((y2r - y1r) * h_img))
+        base_box = (x, y, w, h)
+
+        if name in top_names:
+            box = safe_refine_top_box(image, base_box, pad=2)
+        else:
+            box = safe_refine_answer_box(image, base_box, pad=8)
+
+        items.append({"box": box, "name": name})
+
+    return items
+
+
 def _extract_parts_form2_core(image, template_img=None, debug_path=None):
     if image is None:
         return None, [], []
@@ -570,43 +630,9 @@ def _extract_parts_form2_core(image, template_img=None, debug_path=None):
         print("Căn chỉnh thất bại.")
         return None, [], []
 
-    top_items = find_top_boxes(paper)
-
-    if top_items is None:
-        print("Không tìm thấy khối trên.")
-        return paper, [], []
-
-    answer_items = find_answer_boxes(paper)
-
-    if answer_items is None:
-        print("Không tìm thấy 5 cột đáp án.")
-        return paper, [], []
-
-    refined_top = []
-
-    for index, item in enumerate(top_items):
-        new_box = refine_box_by_grid_lines(paper, item["box"], pad=2)
-        name = TOP_PART_NAMES[index] if index < len(TOP_PART_NAMES) else f"top_{index + 1}"
-
-        refined_top.append({
-            **item,
-            "box": new_box,
-            "name": name,
-        })
-
-    refined_answers = []
-
-    for index, item in enumerate(answer_items):
-        new_box = safe_refine_answer_box(paper, item["box"], pad=8)
-        name = ANSWER_PART_NAMES[index] if index < len(ANSWER_PART_NAMES) else f"answer_col_{index + 1}"
-
-        refined_answers.append({
-            **item,
-            "box": new_box,
-            "name": name,
-        })
-
-    final_items = refined_top + refined_answers
+    # Ảnh đã align về đúng khung template -> cắt trực tiếp 8 vùng theo ROI cố định.
+    # (Không còn dò lại bằng find_top_boxes/find_answer_boxes nên không có điểm gãy trả None.)
+    final_items = parts_from_fixed_roi(paper)
 
     if debug_path is not None:
         save_debug_boxes(paper, final_items, debug_path)

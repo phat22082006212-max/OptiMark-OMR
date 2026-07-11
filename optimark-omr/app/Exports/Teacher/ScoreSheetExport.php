@@ -180,11 +180,9 @@ class ScoreSheetExport implements FromArray, WithColumnFormatting, WithEvents, W
             $student = $row['student'];
             $submission = $row['submission'];
 
+            // Cột Ghi chú luôn để trống trên phiếu ghi điểm,
+            // không in trạng thái bài thi (Ngoài kho, Trùng bài...).
             $note = '';
-
-            if (($row['status'] ?? '') !== 'matched') {
-                $note = (string) ($row['status_label'] ?? $row['note'] ?? '');
-            }
 
             $data[] = [
                 $student->sheet_number ?: $orderNumber,

@@ -25,6 +25,17 @@ YOLO_IMGSZ = 640
 FILLED_CLASS_NAME = "bubble_filled"
 EMPTY_CLASS_NAME = "bubble_empty"
 
+# ===== Hình học lưới TUYỆT ĐỐI (đo từ ~50 ảnh thật, rất ổn định) =====
+# Nhờ ảnh đã được align về template + crop refine theo đường kẻ, vị trí các hàng
+# luôn nằm ở tỉ lệ cố định trong crop. Ta neo chữ số/câu theo vị trí tuyệt đối này,
+# KHÔNG phụ thuộc YOLO có detect đủ hàng hay không -> tránh lỗi lệch khối (vd 113->002).
+DIGIT_ROW0_RATIO = 0.1409    # tâm hàng số 0 ~ 14.09% chiều cao crop vùng số
+DIGIT_STEP_RATIO = 0.0872    # bước giữa 2 hàng ~ 8.72% chiều cao crop vùng số
+
+ANSWER_ROW0_RATIO = 0.0336   # tâm câu đầu ~ 3.36% chiều cao crop cột đáp án
+ANSWER_STEP_RATIO = 0.0479   # bước giữa 2 câu ~ 4.79% chiều cao crop cột đáp án
+ANSWER_COL_RATIOS = [0.353, 0.516, 0.678, 0.840]  # A B C D (chỉ dùng khi cluster cột thất bại)
+
 
 class YoloAnswerScanner:
     def __init__(self):
@@ -108,6 +119,53 @@ class YoloAnswerScanner:
         clusters.append(float(np.mean(current_cluster)))
 
         return clusters
+
+    def _build_row_lattice(
+        self,
+        cys: List[float],
+        crop_h: int,
+        n_rows: int,
+        geo_y0_ratio: float,
+        geo_step_ratio: float,
+        cluster_thr_ratio: float,
+    ) -> Tuple[float, float]:
+        """
+        Dựng lưới n_rows hàng đều nhau theo VỊ TRÍ TUYỆT ĐỐI trong crop.
+
+        Trả về (y0, step): tâm hàng thứ k = y0 + k * step.
+
+        - step: ưu tiên đo từ dữ liệu (trung vị các khoảng cách hàng nhỏ), thiếu dữ liệu
+          hoặc bất thường thì lấy theo hình học crop.
+        - y0: neo hàng 0 tuyệt đối bằng cách suy ra chỉ số hàng thật của cụm trên cùng
+          qua hình học -> dù thiếu vài hàng trên vẫn không lệch khối.
+        """
+        geo_y0 = geo_y0_ratio * crop_h
+        geo_step = geo_step_ratio * crop_h
+
+        row_clusters = sorted(
+            self._get_1d_clusters(cys, threshold=max(4, crop_h * cluster_thr_ratio))
+        )
+
+        if len(row_clusters) >= max(4, n_rows // 3):
+            gaps = np.diff(row_clusters)
+            base = gaps[gaps < np.median(gaps) * 1.5]
+            step = float(np.median(base)) if len(base) else geo_step
+        else:
+            step = geo_step
+
+        # Chống bước hàng vô lý (lệch quá xa hình học) -> tin hình học.
+        if step < geo_step * 0.7 or step > geo_step * 1.3:
+            step = geo_step
+
+        if row_clusters:
+            anchor = row_clusters[0]
+            anchor_row = int(round((anchor - geo_y0) / step))
+            anchor_row = max(0, min(n_rows - 1, anchor_row))
+            y0 = anchor - anchor_row * step
+        else:
+            y0 = geo_y0
+
+        return y0, step
 
     def scan(self, image_bytes: bytes, question_count: int, exam_code: str = "") -> Dict:
         timestamp = int(time.time())
@@ -335,27 +393,26 @@ class YoloAnswerScanner:
             })
             return "", warnings
 
-        # Lấy tất cả bubble để tìm lưới số.
+        # Cột lấy theo cụm cx (cột số hầu như luôn đủ bubble nên cluster đáng tin).
         cxs = [b["cx"] for b in boxes_data]
         cys = [b["cy"] for b in boxes_data]
 
-        col_centers = self._get_1d_clusters(cxs, threshold=max(6, w * 0.035))
-        row_centers = self._get_1d_clusters(cys, threshold=max(6, h * 0.035))
+        col_centers = sorted(self._get_1d_clusters(cxs, threshold=max(6, w * 0.035)))
 
-        col_centers = sorted(col_centers)
-        row_centers = sorted(row_centers)
-
-        # Vùng mã sinh viên/mã đề/STT thường có 10 dòng số 0-9.
-        # Nếu model detect nhiều hơn 10 cụm do nhiễu, lấy 10 cụm lớn đầu theo thứ tự từ trên xuống.
-        if len(row_centers) > 10:
-            row_centers = row_centers[:10]
-
-        if len(row_centers) < 8 or len(col_centers) < 1:
+        if len(col_centers) < 1:
             warnings.append({
                 "type": f"{field_name}_grid_error",
                 "message": f"AI không xác định được lưới {field_label}.",
             })
             return "", warnings
+
+        # Hàng đọc theo LƯỚI TUYỆT ĐỐI 10 hàng (số 0-9), neo theo hình học crop.
+        # Không phụ thuộc detect đủ 10 hàng -> hết lỗi lệch khối kiểu 113 -> 002.
+        row_y0, row_step = self._build_row_lattice(
+            cys, h, n_rows=10,
+            geo_y0_ratio=DIGIT_ROW0_RATIO, geo_step_ratio=DIGIT_STEP_RATIO,
+            cluster_thr_ratio=0.02,
+        )
 
         filled_by_col = {}
 
@@ -364,7 +421,7 @@ class YoloAnswerScanner:
             is_filled = b["cls_id"] == self.filled_class_id
 
             nearest_col = int(np.argmin([abs(b["cx"] - x) for x in col_centers]))
-            nearest_row = int(np.argmin([abs(b["cy"] - y) for y in row_centers]))
+            nearest_row = int(round((b["cy"] - row_y0) / row_step))
 
             if nearest_row < 0 or nearest_row > 9:
                 continue
@@ -448,7 +505,14 @@ class YoloAnswerScanner:
             best_digit = next(iter(best_by_digit.keys()))
             digits.append(best_digit)
 
-        value = "".join(digits).replace("?", "")
+        # GIỮ NGUYÊN vị trí từng cột: cột đọc lỗi (trống/tô đôi) là "?" đứng đúng chỗ,
+        # KHÔNG xoá và dồn số lại (tránh làm MSSV/mã đề/STT bị lệch và ngắn đi).
+        value = "".join(digits)
+
+        # Nếu cả dãy chỉ toàn "?" (không đọc được số nào) thì coi như bỏ trống,
+        # để phía sau xử lý theo luồng "chưa đọc được" thay vì lưu chuỗi "?????".
+        if value.replace("?", "") == "":
+            value = ""
 
         if has_issue:
             warnings.append({
@@ -456,7 +520,7 @@ class YoloAnswerScanner:
                 "field": field_name,
                 "raw_digits": digits,
                 "value": value,
-                "message": f"{field_label} đọc chưa chắc chắn: {''.join(digits)}.",
+                "message": f"{field_label} đọc chưa chắc chắn: {''.join(digits)}. Cần kiểm tra lại.",
             })
 
         self._draw_field_value(
@@ -497,31 +561,21 @@ class YoloAnswerScanner:
             col_centers = sorted(col_centers)
             col_source = "dynamic"
         else:
-            col_centers = [w * 0.30, w * 0.46, w * 0.62, w * 0.78]
+            col_centers = [w * r for r in ANSWER_COL_RATIOS]
             col_source = "fallback"
 
-        row_centers = self._get_1d_clusters(cys, threshold=h * 0.025)
-        row_centers = sorted(row_centers)
-
-        row_step = h / QUESTIONS_PER_COLUMN
-
-        if len(row_centers) >= 2:
-            diffs = np.diff(row_centers)
-            valid_diffs = diffs[diffs > h * 0.02]
-
-            if len(valid_diffs) > 0:
-                row_step = float(np.median(valid_diffs))
-
-        if len(row_centers) >= 15:
-            row_centers_for_map = row_centers[:QUESTIONS_PER_COLUMN]
-            row_source = "dynamic"
-        else:
-            row_centers_for_map = []
-            row_source = "fallback"
+        # Hàng đọc theo LƯỚI TUYỆT ĐỐI 20 câu, neo theo hình học crop.
+        # Đồng nhất với vùng số: không phụ thuộc detect đủ hàng -> không lệch câu.
+        row_y0, row_step = self._build_row_lattice(
+            cys, h, n_rows=QUESTIONS_PER_COLUMN,
+            geo_y0_ratio=ANSWER_ROW0_RATIO, geo_step_ratio=ANSWER_STEP_RATIO,
+            cluster_thr_ratio=0.012,
+        )
+        row_source = "lattice"
 
         self._draw_debug_text(
             debug_img,
-            f"cols={col_source}:{len(col_centers)} rows={row_source}:{len(row_centers)} conf={self._safe_conf():.2f}",
+            f"cols={col_source}:{len(col_centers)} rows={row_source}:{QUESTIONS_PER_COLUMN} conf={self._safe_conf():.2f}",
             x=5,
             y=16,
             color=(255, 0, 0),
@@ -571,23 +625,20 @@ class YoloAnswerScanner:
 
             option = ANSWER_OPTIONS[col_index]
 
-            if len(row_centers_for_map) >= 15:
-                dist_to_rows = [abs(b["cy"] - row_y) for row_y in row_centers_for_map]
-                row_idx = int(np.argmin(dist_to_rows))
-                min_row_dist = dist_to_rows[row_idx]
+            # Map cy -> câu theo lưới tuyệt đối; loại box lệch quá nửa bước hàng.
+            row_pos = (b["cy"] - row_y0) / row_step
+            row_idx = int(round(row_pos))
 
-                if min_row_dist > row_step * 0.55:
-                    self._draw_local_and_global_box(
-                        debug_img,
-                        annotated_img,
-                        part_box,
-                        b,
-                        f"OUT-ROW {cls_name}",
-                        (120, 120, 120),
-                    )
-                    continue
-            else:
-                row_idx = int(round((b["cy"] - h / 2.0) / row_step + 9.5))
+            if abs(row_pos - row_idx) > 0.55:
+                self._draw_local_and_global_box(
+                    debug_img,
+                    annotated_img,
+                    part_box,
+                    b,
+                    f"OUT-ROW {cls_name}",
+                    (120, 120, 120),
+                )
+                continue
 
             if not (0 <= row_idx < QUESTIONS_PER_COLUMN):
                 self._draw_local_and_global_box(

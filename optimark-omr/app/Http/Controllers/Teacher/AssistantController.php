@@ -16,6 +16,7 @@ use Illuminate\View\View;
 use Illuminate\Support\Facades\Cache;
 use App\Models\SystemSetting;
 use App\Support\AssistantPrompts;
+use App\Support\AssistantActionExecutor;
 
 class AssistantController extends Controller
 {
@@ -308,34 +309,102 @@ class AssistantController extends Controller
         );
 
         try {
-            $response = Http::timeout(70)
-                ->withHeaders($this->anthropicHeaders($apiKey))
-                ->post($this->assistantBaseUrl() . '/v1/messages', [
-                    'model' => $this->assistantModel(),
-                    'max_tokens' => $this->assistantMaxTokens(),
-                    'system' => $this->systemPrompt($context),
-                    'messages' => $historyMessages,
-                ]);
+            $executor = new AssistantActionExecutor();
+            $tools = $this->assistantActionsEnabled() ? $executor->toolDefinitions($teacher) : [];
 
-            if (!$response->successful()) {
-                return $this->storeAssistantReplyAndRespond(
-                    conversation: $conversation,
-                    reply: 'Trợ lý đang tạm thời không phản hồi được. Vui lòng kiểm tra API key, model hoặc proxy Claude.',
-                    model: $this->assistantModel(),
-                    inputTokens: 0,
-                    outputTokens: 0,
-                    meta: [
-                        'status' => $response->status(),
-                        'body' => mb_substr($response->body(), 0, 500),
-                        'stage' => 'final_answer',
-                    ],
-                    status: 502,
-                    ok: false,
-                    debug: app()->isLocal() ? $response->json() : null
-                );
+            if (!empty($tools)) {
+                $context .= $this->assistantActionInstructions();
             }
 
-            $json = $response->json();
+            $payload = [
+                'model' => $this->assistantModel(),
+                'max_tokens' => $this->assistantMaxTokens(),
+                'system' => $this->systemPrompt($context),
+            ];
+
+            if (!empty($tools)) {
+                $payload['tools'] = $tools;
+            }
+
+            $messages = $historyMessages;
+            $inputTokens = 0;
+            $outputTokens = 0;
+            $model = $this->assistantModel();
+            $json = null;
+            $actionsPerformed = [];
+            $maxLoops = 4;
+
+            for ($loop = 0; $loop < $maxLoops; $loop++) {
+                $response = Http::timeout(70)
+                    ->withHeaders($this->anthropicHeaders($apiKey))
+                    ->post($this->assistantBaseUrl() . '/v1/messages', $payload + ['messages' => $messages]);
+
+                if (!$response->successful()) {
+                    return $this->storeAssistantReplyAndRespond(
+                        conversation: $conversation,
+                        reply: 'Trợ lý đang tạm thời không phản hồi được. Vui lòng kiểm tra API key, model hoặc proxy Claude.',
+                        model: $this->assistantModel(),
+                        inputTokens: 0,
+                        outputTokens: 0,
+                        meta: [
+                            'status' => $response->status(),
+                            'body' => mb_substr($response->body(), 0, 500),
+                            'stage' => 'final_answer',
+                        ],
+                        status: 502,
+                        ok: false,
+                        debug: app()->isLocal() ? $response->json() : null
+                    );
+                }
+
+                $json = $response->json();
+
+                $usage = $json['usage'] ?? [];
+                $inputTokens += (int) ($usage['input_tokens'] ?? 0);
+                $outputTokens += (int) ($usage['output_tokens'] ?? 0);
+                $model = (string) ($json['model'] ?? $model);
+
+                // Không còn yêu cầu chạy công cụ -> đây là câu trả lời cuối.
+                if (($json['stop_reason'] ?? null) !== 'tool_use') {
+                    break;
+                }
+
+                // Model yêu cầu chạy công cụ: thực thi rồi trả kết quả lại cho model.
+                $messages[] = ['role' => 'assistant', 'content' => $json['content'] ?? []];
+
+                $toolResults = [];
+
+                foreach (($json['content'] ?? []) as $block) {
+                    if (($block['type'] ?? '') !== 'tool_use') {
+                        continue;
+                    }
+
+                    $this->updateAssistantProgress(
+                        teacherId: $teacherId,
+                        requestId: $requestId,
+                        stage: 'action',
+                        title: 'Đang thực hiện thao tác',
+                        detail: 'Trợ lý đang thực hiện: ' . ($block['name'] ?? 'thao tác')
+                    );
+
+                    $result = $executor->execute(
+                        $teacher,
+                        (string) ($block['name'] ?? ''),
+                        (array) ($block['input'] ?? [])
+                    );
+
+                    $actionsPerformed[] = ['name' => $block['name'] ?? '', 'ok' => (bool) $result['ok']];
+
+                    $toolResults[] = [
+                        'type' => 'tool_result',
+                        'tool_use_id' => $block['id'] ?? '',
+                        'content' => $result['message'],
+                        'is_error' => !$result['ok'],
+                    ];
+                }
+
+                $messages[] = ['role' => 'user', 'content' => $toolResults];
+            }
 
             $reply = collect($json['content'] ?? [])
                 ->where('type', 'text')
@@ -344,16 +413,9 @@ class AssistantController extends Controller
 
             $reply = trim($reply) !== ''
                 ? trim($reply)
-                : 'Trợ lý chưa tạo được phản hồi phù hợp.';
+                : (count($actionsPerformed) > 0 ? 'Đã xử lý xong thao tác.' : 'Trợ lý chưa tạo được phản hồi phù hợp.');
 
             $reply = $this->cleanAssistantReply($reply);
-
-            $usage = $json['usage'] ?? [];
-            $inputTokens = (int) ($usage['input_tokens'] ?? 0);
-            $outputTokens = (int) ($usage['output_tokens'] ?? 0);
-            $totalTokens = $inputTokens + $outputTokens;
-
-            $model = (string) ($json['model'] ?? $this->assistantModel());
 
             $this->updateAssistantProgress(
                 teacherId: $teacherId,
@@ -373,6 +435,7 @@ class AssistantController extends Controller
                 meta: [
                     'id' => $json['id'] ?? null,
                     'stop_reason' => $json['stop_reason'] ?? null,
+                    'actions' => $actionsPerformed,
                 ]
             );
         } catch (\Throwable $exception) {
@@ -605,6 +668,22 @@ class AssistantController extends Controller
         return max(128, min($tokens, 8192));
     }
 
+    private function assistantActionsEnabled(): bool
+    {
+        return $this->settingBool('assistant_allow_actions', true);
+    }
+
+    private function assistantActionInstructions(): string
+    {
+        return "\n\nKHẢ NĂNG THỰC HIỆN THAO TÁC (rất quan trọng):\n"
+            . "- Bạn được cấp một số công cụ (tools) để TẠO kỳ thi, TẠO mã đề, TẠO nhóm thi, SỬA thông tin kỳ thi cho đúng giảng viên hiện tại.\n"
+            . "- Nếu thiếu thông tin bắt buộc, hãy HỎI THÊM; tuyệt đối không tự bịa dữ liệu.\n"
+            . "- TRƯỚC KHI gọi bất kỳ công cụ ghi dữ liệu nào, hãy TÓM TẮT lại thông tin sẽ tạo/sửa rồi HỎI \"Thầy/cô xác nhận thực hiện không?\". CHỈ gọi công cụ SAU KHI giảng viên đã đồng ý (ví dụ: ok / đồng ý / xác nhận / tạo đi).\n"
+            . "- Muốn tạo mã đề, tạo nhóm thi hoặc sửa kỳ thi thì cần exam_id: lấy từ danh sách kỳ thi phía trên (các dòng bắt đầu bằng 'exam_id ...'). Nếu chưa chắc là kỳ thi nào, hãy hỏi lại.\n"
+            . "- Sau khi công cụ chạy xong, báo lại kết quả ngắn gọn bằng tiếng Việt kèm link trang liên quan nếu có.\n"
+            . "- Bạn KHÔNG tự công bố điểm / gửi email / xoá dữ liệu. Với các việc đó, hãy hướng dẫn giảng viên bấm đúng nút trên giao diện.";
+    }
+
     private function defaultAssistantSystemPrompt(): string
     {
         return AssistantPrompts::system();
@@ -799,9 +878,6 @@ PROMPT;
         foreach ($groups as $group) {
             $published = $group->results_published_at ? 'đã công bố' : 'chưa công bố';
             $examUrl = "/teacher/exams/{$group->exam_id}";
-            $publishUrl = "/teacher/exam-groups/{$group->id}/publish-results";
-            $unpublishUrl = "/teacher/exam-groups/{$group->id}/unpublish-results";
-            $notifyUrl = "/teacher/exam-groups/{$group->id}/send-result-notifications";
 
             $submissionCount = DB::table('submissions')
                 ->where('exam_group_id', $group->id)
@@ -817,7 +893,7 @@ PROMPT;
                 ->where('status', 'warning')
                 ->count();
 
-            $lines[] = "- exam_group_id {$group->id}, {$group->subject_code} - {$group->subject_name}, nhóm {$group->group_name}: {$published}, {$submissionCount} bài, {$warningCount} warning, {$blockCount} manual_review. Link kỳ thi: {$examUrl}. Công bố: {$publishUrl}. Hủy công bố: {$unpublishUrl}. Gửi thông báo: {$notifyUrl}.";
+            $lines[] = "- exam_group_id {$group->id}, {$group->subject_code} - {$group->subject_name}, nhóm {$group->group_name}: {$published}, {$submissionCount} bài, {$warningCount} warning, {$blockCount} manual_review. Link kỳ thi (mở trang): {$examUrl}. Việc công bố / hủy công bố / gửi email thông báo điểm được thực hiện bằng NÚT ngay trong nhóm thi ở trang kỳ thi này (thao tác POST, KHÔNG có đường link để bấm).";
         }
 
         $recentBatches = DB::table('submission_batches')
@@ -857,7 +933,8 @@ PROMPT;
         $lines[] = '- Thiếu MSSV hoặc sai mã đề là manual_review, cần kiểm tra trước khi công bố.';
         $lines[] = '- Giảng viên chỉ được xem/sửa dữ liệu có teacher_id là tài khoản hiện tại.';
         $lines[] = '- Điểm sinh viên chỉ hiển thị khi examGroup.results_published_at != null.';
-        $lines[] = '- Khi trả lời, nếu người dùng muốn thao tác, hãy đưa link nội bộ phù hợp từ context.';
+        $lines[] = '- Khi trả lời, CHỈ đưa link tới các TRANG mở bằng GET (ví dụ trang kỳ thi, trang chấm bài, trang kết quả) để người dùng bấm mở.';
+        $lines[] = '- TUYỆT ĐỐI KHÔNG đưa URL của thao tác POST/PUT/DELETE (công bố điểm, hủy công bố, gửi email, tạo/xóa mã đề, xóa nhóm thi...) thành đường link để người dùng bấm — bấm vào các URL đó sẽ báo lỗi "GET method not supported". Với những thao tác này, hãy hướng dẫn: mở trang kỳ thi tương ứng rồi bấm đúng nút (ví dụ nút "Công bố") ngay trong nhóm thi.';
 
         return implode("\n", $lines);
     }
@@ -887,9 +964,10 @@ PROMPT;
         $lines[] = '- Quét đáp án bằng AI: POST /teacher/exam-codes/{exam_code_id}/answer-keys/scan-ai';
         $lines[] = '- Chi tiết bài chấm/review: /teacher/grading/{submission_id}';
         $lines[] = '- Lưu review bài chấm: PUT /teacher/grading/{submission_id}/review';
-        $lines[] = '- Công bố điểm nhóm thi: POST /teacher/exam-groups/{exam_group_id}/publish-results';
-        $lines[] = '- Hủy công bố điểm nhóm thi: POST /teacher/exam-groups/{exam_group_id}/unpublish-results';
-        $lines[] = '- Gửi email thông báo kết quả: POST /teacher/exam-groups/{exam_group_id}/send-result-notifications';
+        $lines[] = '- Công bố điểm nhóm thi: POST /teacher/exam-groups/{exam_group_id}/publish-results (làm bằng nút "Công bố" trên trang kỳ thi; KHÔNG đưa URL này thành link cho người dùng bấm).';
+        $lines[] = '- Hủy công bố điểm nhóm thi: POST /teacher/exam-groups/{exam_group_id}/unpublish-results (làm bằng nút "Hủy" trên trang kỳ thi; KHÔNG đưa thành link).';
+        $lines[] = '- Gửi email thông báo kết quả: POST /teacher/exam-groups/{exam_group_id}/send-result-notifications (làm bằng nút "Gửi mail" trên trang kỳ thi; KHÔNG đưa thành link).';
+        $lines[] = 'LƯU Ý CHUNG: các dòng ghi POST/PUT/DELETE ở trên là hành động thực hiện bằng nút trong giao diện, KHÔNG phải đường link để bấm mở.';
 
         return implode("\n", $lines);
     }
@@ -1259,6 +1337,9 @@ Bắt buộc an toàn:
 - Chỉ được tạo SELECT.
 - Không được tạo INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, CREATE, REPLACE, GRANT, REVOKE.
 - Không được dùng UNION.
+- Chỉ dùng đúng 1 câu SELECT phẳng: KHÔNG dùng subquery/truy vấn con lồng nhau.
+- KHÔNG dùng toán tử OR (chỉ dùng AND) để điều kiện lọc theo giảng viên luôn có hiệu lực.
+- Chỉ nối bảng bằng JOIN ... ON ... tường minh; KHÔNG nối bảng bằng dấu phẩy và KHÔNG self-join (không tham chiếu cùng một bảng hai lần).
 - Không được dùng information_schema, mysql, performance_schema.
 - Không được truy vấn password, remember_token, secret, token.
 - Chỉ dùng các bảng/column trong schema.
@@ -1351,8 +1432,33 @@ PROMPT;
         $normalized = preg_replace('/\s+/u', ' ', mb_strtolower($sql));
         $normalizedNoBacktick = str_replace('`', '', $normalized);
 
-        if (!str_starts_with($normalizedNoBacktick, 'select ')) {
+        // Bỏ nội dung trong dấu nháy để việc dò từ khóa không bị đánh lừa bởi dữ liệu
+        // (ví dụ tên sinh viên có chữ "or", "delete", hay chuỗi chứa dấu ";").
+        $stripped = preg_replace("/'[^']*'/", "''", $normalizedNoBacktick);
+        $stripped = preg_replace('/"[^"]*"/', '""', (string) $stripped);
+        $stripped = is_string($stripped) ? $stripped : $normalizedNoBacktick;
+
+        if (!str_starts_with($stripped, 'select ')) {
             return 'Chỉ cho phép SELECT.';
+        }
+
+        // Chỉ cho đúng 1 SELECT: chặn subquery/derived table có thể lách điều kiện lọc theo giảng viên
+        // (ví dụ: ... WHERE score > (SELECT MAX(score) FROM submissions) — phần con không bị scope).
+        if (preg_match_all('/\bselect\b/i', $stripped) > 1) {
+            return 'Không cho phép truy vấn con (subquery). Chỉ dùng 1 câu SELECT phẳng.';
+        }
+
+        // Chặn OR: tránh mẫu "teacher_id = X OR 1=1" vô hiệu hóa điều kiện lọc theo giảng viên.
+        if (preg_match('/\bor\b/i', $stripped) || str_contains($stripped, '||')) {
+            return 'Không cho phép toán tử OR để tránh vượt qua điều kiện lọc theo giảng viên.';
+        }
+
+        // Chặn comma-join kiểu cũ (FROM a, b): chỉ cho JOIN tường minh để kiểm soát phạm vi.
+        // Comma-join có thể tạo bảng thứ hai KHÔNG được scope mà regex bảng không phát hiện.
+        if (preg_match('/\bfrom\b(.*?)(?:\bwhere\b|\bgroup\s+by\b|\border\s+by\b|\bhaving\b|\blimit\b|$)/is', $stripped, $fromRegion)) {
+            if (str_contains($fromRegion[1], ',')) {
+                return 'Không cho phép nối bảng bằng dấu phẩy (comma-join). Hãy dùng JOIN ... ON ... tường minh.';
+            }
         }
 
         $forbiddenPatterns = [
@@ -1380,20 +1486,26 @@ PROMPT;
         ];
 
         foreach ($forbiddenPatterns as $pattern) {
-            if (preg_match($pattern, $sql)) {
+            if (preg_match($pattern, $stripped)) {
                 return 'SQL chứa từ khóa hoặc mẫu bị cấm.';
             }
         }
 
-        preg_match_all('/\b(?:from|join)\s+`?([a-zA-Z0-9_]+)`?/i', $sql, $tableMatches);
+        preg_match_all('/\b(?:from|join)\s+([a-zA-Z0-9_]+)/i', $stripped, $tableMatches);
 
-        $usedTables = collect($tableMatches[1] ?? [])
-            ->map(fn($table) => strtolower($table))
-            ->unique()
-            ->values();
+        $rawTables = collect($tableMatches[1] ?? [])
+            ->map(fn($table) => strtolower($table));
+
+        $usedTables = $rawTables->unique()->values();
 
         if ($usedTables->count() === 0) {
             return 'Không xác định được bảng trong SQL.';
+        }
+
+        // Chặn self-join (cùng một bảng xuất hiện nhiều lần): chỉ cần 1 alias có teacher_id là
+        // "qua" được kiểm tra scope, trong khi alias còn lại vẫn đọc dữ liệu của giảng viên khác.
+        if ($rawTables->count() !== $usedTables->count()) {
+            return 'Không cho phép tham chiếu cùng một bảng nhiều lần (self-join) trong SQL của trợ lý.';
         }
 
         foreach ($usedTables as $table) {

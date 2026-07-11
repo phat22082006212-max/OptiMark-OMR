@@ -17,6 +17,12 @@ class StudentCodeHelper
 
     public static function matchKey(?string $studentCode): string
     {
+        // MSSV còn ký tự "?" nghĩa là AI đọc chưa chắc chắn một vài cột số.
+        // Không dùng để ghép sinh viên để tránh ghép nhầm sang MSSV khác.
+        if (str_contains((string) $studentCode, '?')) {
+            return '';
+        }
+
         $digits = self::digitsOnly($studentCode);
 
         if (strlen($digits) < 10) {

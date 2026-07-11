@@ -63,20 +63,13 @@
                 @enderror
             </div>
 
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
                 <label for="remember_me"
                     class="inline-flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-slate-300 transition hover:text-white">
                     <input id="remember_me" type="checkbox" name="remember"
                         class="h-4 w-4 rounded-lg border-white/30 bg-white/[0.14] text-cyan-500 focus:ring-cyan-400 focus:ring-offset-[#06152f]">
                     Ghi nhớ đăng nhập
                 </label>
-
-                @if (Route::has('password.request'))
-                    <a class="text-[12px] font-bold text-cyan-200 transition hover:text-white hover:underline"
-                        href="{{ route('password.request') }}">
-                        Quên mật khẩu?
-                    </a>
-                @endif
             </div>
 
             <button type="submit"
